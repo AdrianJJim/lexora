@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { formatDbError } from "@/lib/supabase/db-errors";
 import { clientSchema, type ClientFormInput } from "@/lib/validation/crm";
 
 export interface CrmActionResult<T = undefined> {
@@ -49,7 +50,10 @@ export async function createClientAction(
     .single();
 
   if (error || !data) {
-    return { ok: false, error: "No se pudo guardar el cliente." };
+    return {
+      ok: false,
+      error: formatDbError("No se pudo guardar el cliente.", error),
+    };
   }
 
   revalidatePath("/app");
@@ -96,7 +100,10 @@ export async function updateClientAction(
     .eq("user_id", user.id);
 
   if (error) {
-    return { ok: false, error: "No se pudo actualizar la ficha del cliente." };
+    return {
+      ok: false,
+      error: formatDbError("No se pudo actualizar la ficha del cliente.", error),
+    };
   }
 
   revalidatePath("/app");
@@ -124,7 +131,10 @@ export async function deleteClientAction(
     .eq("user_id", user.id);
 
   if (error) {
-    return { ok: false, error: "No se pudo eliminar el cliente." };
+    return {
+      ok: false,
+      error: formatDbError("No se pudo eliminar el cliente.", error),
+    };
   }
 
   revalidatePath("/app");

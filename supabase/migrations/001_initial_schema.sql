@@ -344,38 +344,45 @@ values (
 )
 on conflict (id) do nothing;
 
-drop policy if exists "storage_documents_select_own" on storage.objects;
-create policy "storage_documents_select_own"
-  on storage.objects for select
-  to authenticated
-  using (
-    bucket_id = 'documents'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+do $$
+begin
+  drop policy if exists "storage_documents_select_own" on storage.objects;
+  create policy "storage_documents_select_own"
+    on storage.objects for select
+    to authenticated
+    using (
+      bucket_id = 'documents'
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
 
-drop policy if exists "storage_documents_insert_own" on storage.objects;
-create policy "storage_documents_insert_own"
-  on storage.objects for insert
-  to authenticated
-  with check (
-    bucket_id = 'documents'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+  drop policy if exists "storage_documents_insert_own" on storage.objects;
+  create policy "storage_documents_insert_own"
+    on storage.objects for insert
+    to authenticated
+    with check (
+      bucket_id = 'documents'
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
 
-drop policy if exists "storage_documents_update_own" on storage.objects;
-create policy "storage_documents_update_own"
-  on storage.objects for update
-  to authenticated
-  using (
-    bucket_id = 'documents'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+  drop policy if exists "storage_documents_update_own" on storage.objects;
+  create policy "storage_documents_update_own"
+    on storage.objects for update
+    to authenticated
+    using (
+      bucket_id = 'documents'
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
 
-drop policy if exists "storage_documents_delete_own" on storage.objects;
-create policy "storage_documents_delete_own"
-  on storage.objects for delete
-  to authenticated
-  using (
-    bucket_id = 'documents'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+  drop policy if exists "storage_documents_delete_own" on storage.objects;
+  create policy "storage_documents_delete_own"
+    on storage.objects for delete
+    to authenticated
+    using (
+      bucket_id = 'documents'
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
+exception
+  when insufficient_privilege then
+    raise notice 'Storage policies omitted due to insufficient_privilege; configure them in Supabase Storage UI.';
+end;
+$$;

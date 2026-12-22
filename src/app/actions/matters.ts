@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { formatDbError } from "@/lib/supabase/db-errors";
 import {
   matterActivitySchema,
   matterSchema,
@@ -80,7 +81,10 @@ export async function createMatterAction(
       .single();
 
     if (clientError || !createdClient) {
-      return { ok: false, error: "No se pudo crear el cliente nuevo." };
+      return {
+        ok: false,
+        error: formatDbError("No se pudo crear el cliente nuevo.", clientError),
+      };
     }
     resolvedClientId = createdClient.id;
   }
@@ -117,7 +121,10 @@ export async function createMatterAction(
         error: `Ya existe un expediente con la referencia ${referenceNumber}.`,
       };
     }
-    return { ok: false, error: "No se pudo crear el expediente." };
+    return {
+      ok: false,
+      error: formatDbError("No se pudo crear el expediente.", error),
+    };
   }
 
   // Registrar apertura en bitácora automáticamente
