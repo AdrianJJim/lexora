@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowUpDown,
   Building2,
   Mail,
   Pencil,
@@ -11,13 +12,16 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  ShieldX,
   Trash2,
   User,
   Users,
+  X,
 } from "lucide-react";
-import type { Client, ClientStatus } from "@/types/database";
+import type { Client, ClientStatus, ClientType } from "@/types/database";
 import {
   CLIENT_TYPE_LABELS,
+  formatShortDate,
   normalizePhone,
   normalizeSearchText,
 } from "@/lib/crm/constants";
@@ -30,6 +34,15 @@ export interface ClientWithCounts extends Client {
   matters_count: number;
 }
 
+type RgpdFilter = "all" | "signed" | "unsigned";
+type SortOption =
+  | "date_desc"
+  | "date_asc"
+  | "name_asc"
+  | "name_desc"
+  | "matters_desc"
+  | "matters_asc";
+
 interface ClientsManagerProps {
   clients: ClientWithCounts[];
 }
@@ -38,6 +51,9 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ClientStatus | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<ClientType | "all">("all");
+  const [rgpdFilter, setRgpdFilter] = useState<RgpdFilter>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("date_desc");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deletingClient, setDeletingClient] = useState<ClientWithCounts | null>(
@@ -46,12 +62,27 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const hasActiveFilters =
+    query.trim() !== "" ||
+    statusFilter !== "all" ||
+    typeFilter !== "all" ||
+    rgpdFilter !== "all";
+
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
     const qPhone = normalizePhone(query);
 
-    return clients.filter((client) => {
+    const matching = clients.filter((client) => {
       if (statusFilter !== "all" && client.status !== statusFilter) {
+        return false;
+      }
+      if (typeFilter !== "all" && client.client_type !== typeFilter) {
+        return false;
+      }
+      if (rgpdFilter === "signed" && !client.rgpd_consent) {
+        return false;
+      }
+      if (rgpdFilter === "unsigned" && client.rgpd_consent) {
         return false;
       }
       if (!q) return true;
@@ -67,7 +98,32 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
 
       return false;
     });
-  }, [clients, query, statusFilter]);
+
+    return [...matching].sort((a, b) => {
+      switch (sortBy) {
+        case "date_asc":
+          return (
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          );
+        case "date_desc":
+          return (
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        case "name_asc":
+          return a.full_name.localeCompare(b.full_name, "es", {
+            sensitivity: "base",
+          });
+        case "name_desc":
+          return b.full_name.localeCompare(a.full_name, "es", {
+            sensitivity: "base",
+          });
+        case "matters_desc":
+          return b.matters_count - a.matters_count;
+        case "matters_asc":
+          return a.matters_count - b.matters_count;
+      }
+    });
+  }, [clients, query, statusFilter, typeFilter, rgpdFilter, sortBy]);
 
   function openNew() {
     setEditingClient(null);
@@ -77,6 +133,13 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
   function openEdit(client: Client) {
     setEditingClient(client);
     setDrawerOpen(true);
+  }
+
+  function resetFilters() {
+    setQuery("");
+    setStatusFilter("all");
+    setTypeFilter("all");
+    setRgpdFilter("all");
   }
 
   async function handleConfirmDelete() {
@@ -119,48 +182,108 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
         </button>
       </div>
 
-      {/* Barra de filtros */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-[440px]">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, NIF, correo, teléfono o ciudad..."
-            aria-label="Buscar clientes"
-            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-          />
+      {/* Barra de búsqueda, filtros y ordenación */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative flex-1 max-w-[440px]">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nombre, NIF, correo, teléfono o ciudad..."
+              aria-label="Buscar clientes"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                ["all", "Todos"],
+                ["active", "Activos"],
+                ["potential", "Potenciales"],
+                ["inactive", "Inactivos"],
+              ] as const
+            ).map(([value, label]) => {
+              const selected = statusFilter === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setStatusFilter(value)}
+                  className={`rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] ${
+                    selected
+                      ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+                      : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              ["all", "Todos"],
-              ["active", "Activos"],
-              ["potential", "Potenciales"],
-              ["inactive", "Inactivos"],
-            ] as const
-          ).map(([value, label]) => {
-            const selected = statusFilter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setStatusFilter(value)}
-                className={`rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] ${
-                  selected
-                    ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
-                    : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+        {/* Fila de filtros de tipo, RGPD y ordenación */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={typeFilter}
+            onChange={(e) =>
+              setTypeFilter(e.target.value as ClientType | "all")
+            }
+            aria-label="Filtrar por tipo de cliente"
+            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+          >
+            <option value="all">Tipo: Todos</option>
+            <option value="individual">Solo particulares</option>
+            <option value="company">Solo empresas</option>
+          </select>
+
+          <select
+            value={rgpdFilter}
+            onChange={(e) => setRgpdFilter(e.target.value as RgpdFilter)}
+            aria-label="Filtrar por estado de RGPD"
+            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+          >
+            <option value="all">RGPD: Todos</option>
+            <option value="signed">RGPD firmado</option>
+            <option value="unsigned">RGPD pendiente</option>
+          </select>
+
+          <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <ArrowUpDown
+              className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
+              aria-hidden="true"
+            />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label="Ordenar clientes"
+              className="bg-transparent py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="date_desc">Fecha de alta (más recientes)</option>
+              <option value="date_asc">Fecha de alta (más antiguos)</option>
+              <option value="name_asc">Nombre (A - Z)</option>
+              <option value="name_desc">Nombre (Z - A)</option>
+              <option value="matters_desc">Expedientes (mayor a menor)</option>
+              <option value="matters_asc">Expedientes (menor a mayor)</option>
+            </select>
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Quitar filtros</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -213,6 +336,7 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                     <th className="px-4 py-3">Cliente</th>
                     <th className="px-4 py-3">NIF / CIF</th>
                     <th className="px-4 py-3">Contacto</th>
+                    <th className="px-4 py-3">Alta</th>
                     <th className="px-4 py-3">Expedientes</th>
                     <th className="px-4 py-3">Estado</th>
                     <th className="px-4 py-3 text-right">Acciones</th>
@@ -240,15 +364,22 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                             <p className="font-semibold text-[var(--dd-text-primary)] group-hover:text-[var(--dd-primary)] transition-colors">
                               {client.full_name}
                             </p>
-                            <p className="flex items-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
+                            <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
                               <span>{CLIENT_TYPE_LABELS[client.client_type]}</span>
                               {client.city && <span>· {client.city}</span>}
-                              {client.rgpd_consent && (
+                              {client.rgpd_consent ? (
                                 <span
-                                  title="RGPD registrado"
+                                  title="RGPD firmado"
                                   className="inline-flex items-center gap-0.5 text-[var(--dd-success)]"
                                 >
                                   · <ShieldCheck className="h-3 w-3" /> RGPD
+                                </span>
+                              ) : (
+                                <span
+                                  title="RGPD pendiente de firma"
+                                  className="inline-flex items-center gap-0.5 text-[var(--dd-danger)]"
+                                >
+                                  · <ShieldX className="h-3 w-3" /> RGPD
                                 </span>
                               )}
                             </p>
@@ -274,6 +405,9 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                           </p>
                         )}
                         {!client.phone && !client.email && <span>—</span>}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)] tabular-nums whitespace-nowrap">
+                        {formatShortDate(client.created_at)}
                       </td>
                       <td className="px-4 py-3.5 tabular-nums">
                         <Link
@@ -325,17 +459,33 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                     <p className="font-semibold text-[var(--dd-text-primary)] truncate">
                       {client.full_name}
                     </p>
-                    <p className="text-xs text-[var(--dd-text-muted)]">
-                      {CLIENT_TYPE_LABELS[client.client_type]}
-                      {client.tax_id ? ` · ${client.tax_id}` : ""}
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
+                      <span>{CLIENT_TYPE_LABELS[client.client_type]}</span>
+                      {client.tax_id && <span>· {client.tax_id}</span>}
+                      {client.rgpd_consent ? (
+                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-success)]">
+                          · <ShieldCheck className="h-3 w-3" /> RGPD
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-danger)]">
+                          · <ShieldX className="h-3 w-3" /> RGPD
+                        </span>
+                      )}
                     </p>
                   </Link>
                   <ClientStatusBadge status={client.status} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--dd-text-secondary)]">
-                  {client.phone && <span className="tabular-nums">{client.phone}</span>}
-                  {client.email && <span className="truncate">{client.email}</span>}
+                  {client.phone && (
+                    <span className="tabular-nums">{client.phone}</span>
+                  )}
+                  {client.email && (
+                    <span className="truncate">{client.email}</span>
+                  )}
+                  <span className="text-[var(--dd-text-muted)] tabular-nums">
+                    Alta: {formatShortDate(client.created_at)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-2.5 text-xs">

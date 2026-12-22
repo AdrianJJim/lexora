@@ -15,6 +15,7 @@ import {
   Phone,
   Plus,
   ShieldCheck,
+  ShieldX,
   Trash2,
   Upload,
   User,
@@ -104,9 +105,16 @@ export function ClientDetailView({
                     · {client.tax_id}
                   </span>
                 )}
-                {client.rgpd_consent && (
+                <span className="tabular-nums">
+                  · Alta {formatShortDate(client.created_at)}
+                </span>
+                {client.rgpd_consent ? (
                   <span className="inline-flex items-center gap-1 text-[var(--dd-success)]">
-                    · <ShieldCheck className="h-3.5 w-3.5" /> RGPD registrado
+                    · <ShieldCheck className="h-3.5 w-3.5" /> RGPD
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[var(--dd-danger)]">
+                    · <ShieldX className="h-3.5 w-3.5" /> RGPD
                   </span>
                 )}
               </div>
