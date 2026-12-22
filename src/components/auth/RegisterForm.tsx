@@ -31,6 +31,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [statusLabel, setStatusLabel] = useState("Creando cuenta...");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -60,6 +61,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
     }
 
     setLoading(true);
+    setStatusLabel("Creando cuenta...");
     try {
       const supabase = createClient();
       const fullName = `${parsed.data.firstName} ${parsed.data.lastName}`.trim();
@@ -79,21 +81,24 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
 
       if (signUpError) {
         setError(mapAuthError(signUpError.message));
+        setLoading(false);
         return;
       }
 
       if (data.session) {
         document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
-        router.push("/app");
-        router.refresh();
-      } else {
-        setNotice(
-          "Cuenta creada. Revisa tu bandeja de entrada para confirmar el correo y poder iniciar sesión."
-        );
+        setStatusLabel("Preparando tu despacho...");
+        // Una sola navegación limpia; mantenemos el spinner hasta entrar a /app
+        router.replace("/app");
+        return;
       }
+
+      setNotice(
+        "Cuenta creada. Revisa tu bandeja de entrada para confirmar el correo y poder iniciar sesión."
+      );
+      setLoading(false);
     } catch {
       setError("No se pudo conectar con el servicio de registro.");
-    } finally {
       setLoading(false);
     }
   }
@@ -236,12 +241,13 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         <button
           type="submit"
           disabled={loading}
+          aria-busy={loading}
           className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
         >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Creando despacho...</span>
+              <span>{statusLabel}</span>
             </>
           ) : (
             <>

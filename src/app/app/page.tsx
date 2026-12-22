@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +19,14 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user, profile] = await Promise.all([
+    createServerSupabaseClient(),
+    getCurrentUser(),
+    getCurrentProfile(),
+  ]);
 
-  const [profileRes, clientsRes, mattersRes, documentsRes, deadlinesRes] =
+  const [clientsRes, mattersRes, documentsRes, deadlinesRes] =
     await Promise.all([
-      supabase
-        .from("profiles")
-        .select("first_name, full_name, firm_name")
-        .eq("id", user?.id ?? "")
-        .maybeSingle(),
       supabase.from("clients").select("*", { count: "exact", head: true }),
       supabase
         .from("matters")
@@ -43,8 +40,8 @@ export default async function DashboardPage() {
     ]);
 
   const firstName =
-    profileRes.data?.first_name ||
-    (profileRes.data?.full_name || user?.email?.split("@")[0] || "Abogado/a")
+    profile?.first_name ||
+    (profile?.full_name || user?.email?.split("@")[0] || "Abogado/a")
       .split(" ")[0];
 
   const kpis = [

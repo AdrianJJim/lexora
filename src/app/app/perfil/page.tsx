@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 import { ProfileSettings } from "@/components/profile/ProfileSettings";
 
 export const dynamic = "force-dynamic";
@@ -10,20 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default async function PerfilPage() {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("first_name, last_name, full_name, firm_name, bar_number, avatar_url")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = await getCurrentProfile();
 
   const fallbackFull =
     profile?.full_name ||

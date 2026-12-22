@@ -32,6 +32,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [statusLabel, setStatusLabel] = useState("Entrando al despacho...");
   const [error, setError] = useState<string | null>(
     oauthError ? "No se pudo completar el acceso con Google. Inténtalo de nuevo." : null
   );
@@ -71,6 +72,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
     }
 
     setLoading(true);
+    setStatusLabel("Verificando credenciales...");
     try {
       const supabase = createClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -80,6 +82,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
       if (signInError) {
         setError(mapAuthError(signInError.message));
+        setLoading(false);
         return;
       }
 
@@ -103,12 +106,12 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         }
       }
 
+      setStatusLabel("Entrando al despacho...");
       const safeNext = nextPath.startsWith("/app") ? nextPath : "/app";
-      router.push(safeNext);
-      router.refresh();
+      // Una sola navegación limpia sin doble renderizado; mantenemos loading=true hasta que cargue /app
+      router.replace(safeNext);
     } catch {
       setError("Error de conexión con el servidor de autenticación.");
-    } finally {
       setLoading(false);
     }
   }
@@ -211,12 +214,13 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         <button
           type="submit"
           disabled={loading}
+          aria-busy={loading}
           className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
         >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Accediendo...</span>
+              <span>{statusLabel}</span>
             </>
           ) : (
             <>
