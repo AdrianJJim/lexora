@@ -4,21 +4,17 @@ import { getSupabaseConfig } from "./config";
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
-const PUBLIC_PATHS = ["/login", "/register", "/api/health"];
-
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`)
-  );
+function isProtectedPath(pathname: string): boolean {
+  return pathname === "/app" || pathname.startsWith("/app/");
 }
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const config = getSupabaseConfig();
 
-  // If Supabase is not configured yet, keep /login, /register and /api/health accessible
+  // Landing ("/"), login, register, oauth callback, and public APIs are accessible without auth.
   if (!config) {
-    if (pathname === "/" || pathname.startsWith("/app")) {
+    if (isProtectedPath(pathname)) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       return NextResponse.redirect(loginUrl);
@@ -45,20 +41,37 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
+  // Enforce "Recuérdame" = false: if user logged in without Remember Me,
+  // `lexora-remember=0` persists while `lexora-session-alive` is a session cookie
+  // that expires when the browser closes.
+  const rememberCookie = request.cookies.get("lexora-remember")?.value;
+  const sessionAliveCookie = request.cookies.get("lexora-session-alive")?.value;
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && !isPublicPath(pathname)) {
+  if (user && rememberCookie === "0" && !sessionAliveCookie) {
+    await supabase.auth.signOut();
+    supabaseResponse.cookies.delete("lexora-remember");
+    if (isProtectedPath(pathname)) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      const redirectResponse = NextResponse.redirect(loginUrl);
+      redirectResponse.cookies.delete("lexora-remember");
+      return redirectResponse;
+    }
+    return supabaseResponse;
+  }
+
+  if (!user && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    if (pathname !== "/") {
-      loginUrl.searchParams.set("next", pathname);
-    }
+    loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname === "/" || pathname === "/login" || pathname === "/register")) {
+  if (user && (pathname === "/login" || pathname === "/register")) {
     const appUrl = request.nextUrl.clone();
     appUrl.pathname = "/app";
     appUrl.search = "";

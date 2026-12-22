@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -13,21 +13,40 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loginSchema, mapAuthError } from "@/lib/validation/auth";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 
 interface LoginFormProps {
   supabaseConfigured: boolean;
 }
 
+const REMEMBERED_EMAIL_KEY = "lexora-remembered-email";
+
 export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/app";
+  const oauthError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    oauthError ? "No se pudo completar el acceso con Google. Inténtalo de nuevo." : null
+  );
+
+  useEffect(() => {
+    try {
+      const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +62,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
     const parsed = loginSchema.safeParse({
       email,
       password,
+      rememberMe,
     });
 
     if (!parsed.success) {
@@ -63,6 +83,26 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         return;
       }
 
+      // Persist "Recuérdame" preference and session-scoped cookie when unchecked
+      if (parsed.data.rememberMe) {
+        document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+        document.cookie = "lexora-session-alive=; path=/; max-age=0; samesite=lax";
+        try {
+          window.localStorage.setItem(REMEMBERED_EMAIL_KEY, parsed.data.email);
+        } catch {
+          // ignore
+        }
+      } else {
+        document.cookie = `lexora-remember=0; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+        // Session cookie (sin max-age): expira al cerrar el navegador
+        document.cookie = "lexora-session-alive=1; path=/; samesite=lax";
+        try {
+          window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+        } catch {
+          // ignore
+        }
+      }
+
       const safeNext = nextPath.startsWith("/app") ? nextPath : "/app";
       router.push(safeNext);
       router.refresh();
@@ -74,7 +114,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {!supabaseConfigured && (
         <div
           role="status"
@@ -86,11 +126,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
           <p className="mt-1 text-[var(--dd-text-secondary)]">
             Configura <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
             y <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{" "}
-            en las variables de entorno y ejecuta{" "}
-            <code className="font-mono text-xs">
-              supabase/migrations/001_initial_schema.sql
-            </code>
-            .
+            en las variables de entorno.
           </p>
         </div>
       )}
@@ -104,6 +140,21 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
           <span>{error}</span>
         </div>
       )}
+
+      <GoogleAuthButton
+        mode="login"
+        supabaseConfigured={supabaseConfigured}
+        onError={setError}
+        nextPath={nextPath}
+      />
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+          o entra con tu correo
+        </span>
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
@@ -120,7 +171,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="abogado@despacho.es"
+            placeholder="Correo electrónico"
             className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] transition-colors focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
@@ -140,7 +191,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Introduce tu contraseña"
+              placeholder="Contraseña"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 pr-11 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] transition-colors focus:border-[var(--dd-primary)] focus:outline-none"
             />
             <button
@@ -157,6 +208,20 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
             </button>
           </div>
         </div>
+
+        <label
+          htmlFor="login-remember"
+          className="inline-flex items-center gap-2.5 text-sm text-[var(--dd-text-secondary)] cursor-pointer select-none"
+        >
+          <input
+            id="login-remember"
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            className="h-4 w-4 rounded border-[var(--dd-border)] accent-[var(--dd-primary)] cursor-pointer"
+          />
+          <span>Recuérdame en este dispositivo</span>
+        </label>
 
         <button
           type="submit"
@@ -189,7 +254,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
         <ShieldCheck className="h-3.5 w-3.5 text-[var(--dd-success)]" aria-hidden="true" />
-        <span>Sesión protegida y aislamiento de datos por usuario (RLS)</span>
+        <span>Sesión protegida</span>
       </p>
     </div>
   );

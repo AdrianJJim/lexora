@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Scale, FolderSearch, Clock, Sparkles } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
@@ -36,7 +37,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
       <header className="flex h-[var(--dd-topbar-height)] items-center justify-between border-b border-[var(--dd-border-subtle)] px-4 sm:px-8">
-        <LexoraLogo />
+        <Link href="/" aria-label="Volver a la página principal de Lexora">
+          <LexoraLogo />
+        </Link>
         <ThemeToggle />
       </header>
 

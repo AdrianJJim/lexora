@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { RegisterForm } from "@/components/auth/RegisterForm";
@@ -16,7 +17,9 @@ export default function RegisterPage() {
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
       <header className="flex h-[var(--dd-topbar-height)] items-center justify-between border-b border-[var(--dd-border-subtle)] px-4 sm:px-8">
-        <LexoraLogo />
+        <Link href="/" aria-label="Volver a la página principal de Lexora">
+          <LexoraLogo />
+        </Link>
         <ThemeToggle />
       </header>
 

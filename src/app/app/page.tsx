@@ -27,7 +27,7 @@ export default async function DashboardPage() {
     await Promise.all([
       supabase
         .from("profiles")
-        .select("full_name, firm_name")
+        .select("first_name, full_name, firm_name")
         .eq("id", user?.id ?? "")
         .maybeSingle(),
       supabase.from("clients").select("*", { count: "exact", head: true }),
@@ -43,6 +43,7 @@ export default async function DashboardPage() {
     ]);
 
   const firstName =
+    profileRes.data?.first_name ||
     (profileRes.data?.full_name || user?.email?.split("@")[0] || "Abogado/a")
       .split(" ")[0];
 

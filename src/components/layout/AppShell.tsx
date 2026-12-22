@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Search,
+  Settings,
   Sparkles,
   Users,
   X,
@@ -54,6 +55,7 @@ interface AppShellProps {
   userName: string;
   firmName: string;
   userEmail: string;
+  avatarUrl?: string;
   children: ReactNode;
 }
 
@@ -64,6 +66,7 @@ function getSectionTitle(pathname: string): string {
   if (pathname.startsWith("/app/documentos")) return "Documentos";
   if (pathname.startsWith("/app/plazos")) return "Plazos y tareas";
   if (pathname.startsWith("/app/asistente")) return "Asistente IA";
+  if (pathname.startsWith("/app/perfil")) return "Mi perfil";
   return "Despacho";
 }
 
@@ -71,6 +74,7 @@ export function AppShell({
   userName,
   firmName,
   userEmail,
+  avatarUrl = "",
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -83,8 +87,28 @@ export function AppShell({
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
+  const isProfileActive = pathname.startsWith("/app/perfil");
+
+  const renderAvatar = () => (
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarUrl}
+          alt={userName}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span>{initials}</span>
+      )}
+    </div>
+  );
+
   const renderNav = (onNavigate?: () => void) => (
-    <nav aria-label="Navegación principal" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    <nav
+      aria-label="Navegación principal"
+      className="flex-1 space-y-6 overflow-y-auto px-3 py-4"
+    >
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="space-y-1">
           <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
@@ -139,10 +163,16 @@ export function AppShell({
         {renderNav()}
 
         <div className="border-t border-[var(--dd-border-subtle)] p-3">
-          <div className="flex items-center gap-3 rounded-[var(--dd-radius-md)] bg-[var(--dd-surface-raised)] p-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
-              {initials}
-            </div>
+          <Link
+            href="/app/perfil"
+            title="Editar perfil, foto y contraseña"
+            className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] border p-2.5 transition-colors ${
+              isProfileActive
+                ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)]"
+                : "border-transparent bg-[var(--dd-surface-raised)] hover:border-[var(--dd-border)] hover:bg-[var(--dd-surface-hover)]"
+            }`}
+          >
+            {renderAvatar()}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
                 {userName || "Abogado/a"}
@@ -151,7 +181,15 @@ export function AppShell({
                 {firmName}
               </p>
             </div>
-          </div>
+            <Settings
+              className={`h-4 w-4 shrink-0 transition-colors ${
+                isProfileActive
+                  ? "text-[var(--dd-primary)]"
+                  : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+              }`}
+              aria-hidden="true"
+            />
+          </Link>
           <form action={signOutAction} className="mt-2">
             <button
               type="submit"
@@ -186,16 +224,26 @@ export function AppShell({
             </div>
             {renderNav(() => setMobileMenuOpen(false))}
             <div className="border-t border-[var(--dd-border-subtle)] p-3">
-              <p className="truncate px-1 text-xs font-semibold text-[var(--dd-text-primary)]">
-                {userName}
-              </p>
-              <p className="truncate px-1 text-xs text-[var(--dd-text-muted)]">
-                {userEmail}
-              </p>
-              <form action={signOutAction} className="mt-3">
+              <Link
+                href="/app/perfil"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 rounded-[var(--dd-radius-md)] bg-[var(--dd-surface-raised)] p-2.5"
+              >
+                {renderAvatar()}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
+                    {userName}
+                  </p>
+                  <p className="truncate text-xs text-[var(--dd-text-muted)]">
+                    Editar perfil
+                  </p>
+                </div>
+                <Settings className="h-4 w-4 text-[var(--dd-text-muted)]" aria-hidden="true" />
+              </Link>
+              <form action={signOutAction} className="mt-2.5">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2.5 text-sm font-medium text-[var(--dd-text-primary)]"
+                  className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm font-medium text-[var(--dd-text-primary)]"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   <span>Cerrar sesión</span>

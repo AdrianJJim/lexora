@@ -3,9 +3,19 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { mapAuthError, registerSchema } from "@/lib/validation/auth";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
+import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 
 interface RegisterFormProps {
   supabaseConfigured: boolean;
@@ -14,10 +24,12 @@ interface RegisterFormProps {
 export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
   const router = useRouter();
 
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [firmName, setFirmName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,13 +41,14 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
 
     if (!supabaseConfigured) {
       setError(
-        "Supabase aún no está configurado en este entorno. Añade las variables en .env.local."
+        "Supabase aún no está configurado en este entorno. Añade las variables de entorno."
       );
       return;
     }
 
     const parsed = registerSchema.safeParse({
-      fullName,
+      firstName,
+      lastName,
       firmName,
       email,
       password,
@@ -49,12 +62,16 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
     setLoading(true);
     try {
       const supabase = createClient();
+      const fullName = `${parsed.data.firstName} ${parsed.data.lastName}`.trim();
+
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
         options: {
           data: {
-            full_name: parsed.data.fullName,
+            first_name: parsed.data.firstName,
+            last_name: parsed.data.lastName,
+            full_name: fullName,
             firm_name: parsed.data.firmName,
           },
         },
@@ -66,6 +83,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
       }
 
       if (data.session) {
+        document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
         router.push("/app");
         router.refresh();
       } else {
@@ -102,44 +120,78 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         </div>
       )}
 
+      <GoogleAuthButton
+        mode="register"
+        supabaseConfigured={supabaseConfigured}
+        onError={setError}
+      />
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+          o regístrate con tu correo
+        </span>
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
-              htmlFor="register-fullname"
+              htmlFor="register-firstname"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Nombre y apellidos
+              Nombre
             </label>
             <input
-              id="register-fullname"
+              id="register-firstname"
               type="text"
-              autoComplete="name"
+              autoComplete="given-name"
               required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Laura Mendoza"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="Nombre"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
-              htmlFor="register-firm"
+              htmlFor="register-lastname"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Nombre del despacho
+              Apellidos
             </label>
             <input
-              id="register-firm"
+              id="register-lastname"
               type="text"
+              autoComplete="family-name"
               required
-              value={firmName}
-              onChange={(e) => setFirmName(e.target.value)}
-              placeholder="Mendoza Abogados"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="Apellidos"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="register-firm"
+            className="block text-sm font-medium text-[var(--dd-text-primary)]"
+          >
+            Nombre del despacho
+          </label>
+          <input
+            id="register-firm"
+            type="text"
+            autoComplete="organization"
+            required
+            value={firmName}
+            onChange={(e) => setFirmName(e.target.value)}
+            placeholder="Nombre del despacho"
+            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -156,28 +208,43 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="laura@mendozaabogados.es"
+            placeholder="Correo electrónico"
             className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label
             htmlFor="register-password"
             className="block text-sm font-medium text-[var(--dd-text-primary)]"
           >
             Contraseña
           </label>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Mínimo 8 caracteres"
-            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-          />
+          <div className="relative">
+            <input
+              id="register-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Contraseña"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 pr-11 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] transition-colors hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <PasswordRequirements password={password} />
         </div>
 
         <button
@@ -208,6 +275,11 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           Iniciar sesión
         </Link>
       </div>
+
+      <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
+        <ShieldCheck className="h-3.5 w-3.5 text-[var(--dd-success)]" aria-hidden="true" />
+        <span>Sesión protegida</span>
+      </p>
     </div>
   );
 }

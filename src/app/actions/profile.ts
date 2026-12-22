@@ -1,0 +1,159 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  changePasswordSchema,
+  profileUpdateSchema,
+} from "@/lib/validation/auth";
+
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+  message?: string;
+}
+
+export async function updateProfileAction(input: {
+  firstName: string;
+  lastName: string;
+  firmName: string;
+  barNumber?: string;
+}): Promise<ActionResult> {
+  const parsed = profileUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Revisa los datos del perfil.",
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado. Vuelve a iniciar sesión." };
+  }
+
+  const fullName = `${parsed.data.firstName} ${parsed.data.lastName}`.trim();
+
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    id: user.id,
+    first_name: parsed.data.firstName,
+    last_name: parsed.data.lastName,
+    full_name: fullName,
+    firm_name: parsed.data.firmName,
+    bar_number: parsed.data.barNumber,
+  });
+
+  if (profileError) {
+    return {
+      ok: false,
+      error:
+        "No se pudo guardar el perfil. Comprueba que la migración 002 esté aplicada en Supabase.",
+    };
+  }
+
+  await supabase.auth.updateUser({
+    data: {
+      first_name: parsed.data.firstName,
+      last_name: parsed.data.lastName,
+      full_name: fullName,
+      firm_name: parsed.data.firmName,
+    },
+  });
+
+  revalidatePath("/app", "layout");
+  revalidatePath("/app/perfil");
+  return { ok: true, message: "Perfil actualizado correctamente." };
+}
+
+export async function updateAvatarUrlAction(
+  avatarUrl: string
+): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado. Vuelve a iniciar sesión." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ avatar_url: avatarUrl })
+    .eq("id", user.id);
+
+  if (error) {
+    return {
+      ok: false,
+      error: "No se pudo actualizar la foto de perfil en la base de datos.",
+    };
+  }
+
+  await supabase.auth.updateUser({
+    data: { avatar_url: avatarUrl },
+  });
+
+  revalidatePath("/app", "layout");
+  revalidatePath("/app/perfil");
+  return {
+    ok: true,
+    message: avatarUrl
+      ? "Foto de perfil actualizada."
+      : "Foto de perfil eliminada.",
+  };
+}
+
+export async function changePasswordAction(input: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<ActionResult> {
+  const parsed = changePasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Revisa los requisitos de la contraseña.",
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || !user.email) {
+    return { ok: false, error: "Tu sesión ha expirado. Vuelve a iniciar sesión." };
+  }
+
+  // Verificar contraseña actual antes de autorizar el cambio
+  const { error: verifyError } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: parsed.data.currentPassword,
+  });
+
+  if (verifyError) {
+    return {
+      ok: false,
+      error: "La contraseña actual no es correcta.",
+    };
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({
+    password: parsed.data.newPassword,
+  });
+
+  if (updateError) {
+    return {
+      ok: false,
+      error: "No se pudo actualizar la contraseña. Inténtalo de nuevo.",
+    };
+  }
+
+  return { ok: true, message: "Contraseña actualizada correctamente." };
+}

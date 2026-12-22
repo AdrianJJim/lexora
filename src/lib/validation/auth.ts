@@ -1,5 +1,39 @@
 import { z } from "zod";
 
+export const PASSWORD_RULES = [
+  {
+    id: "minLength",
+    label: "Mínimo 8 caracteres",
+    test: (value: string) => value.length >= 8,
+  },
+  {
+    id: "uppercase",
+    label: "Al menos 1 mayúscula (A-Z)",
+    test: (value: string) => /[A-ZÁÉÍÓÚÜÑ]/.test(value),
+  },
+  {
+    id: "number",
+    label: "Al menos 1 número (0-9)",
+    test: (value: string) => /\d/.test(value),
+  },
+  {
+    id: "special",
+    label: "Al menos 1 signo especial (. ! ? @ # ...)",
+    test: (value: string) => /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s]/.test(value),
+  },
+] as const;
+
+export const strongPasswordSchema = z
+  .string()
+  .min(8, "La contraseña debe tener al menos 8 caracteres.")
+  .max(72, "La contraseña no puede superar los 72 caracteres.")
+  .regex(/[A-ZÁÉÍÓÚÜÑ]/, "La contraseña debe incluir al menos una letra mayúscula.")
+  .regex(/\d/, "La contraseña debe incluir al menos un número.")
+  .regex(
+    /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s]/,
+    "La contraseña debe incluir al menos un signo especial (. ! ? @ # etc.)."
+  );
+
 export const loginSchema = z.object({
   email: z
     .string()
@@ -8,15 +42,21 @@ export const loginSchema = z.object({
     .email("El formato del correo electrónico no es válido."),
   password: z
     .string()
-    .min(6, "La contraseña debe tener al menos 6 caracteres."),
+    .min(1, "Introduce tu contraseña."),
+  rememberMe: z.boolean().optional().default(true),
 });
 
 export const registerSchema = z.object({
-  fullName: z
+  firstName: z
     .string()
     .trim()
-    .min(2, "Introduce tu nombre y apellidos.")
-    .max(120, "El nombre es demasiado largo."),
+    .min(2, "Introduce tu nombre.")
+    .max(60, "El nombre es demasiado largo."),
+  lastName: z
+    .string()
+    .trim()
+    .min(2, "Introduce tus apellidos.")
+    .max(80, "Los apellidos son demasiado largos."),
   firmName: z
     .string()
     .trim()
@@ -27,14 +67,80 @@ export const registerSchema = z.object({
     .trim()
     .min(1, "Introduce tu correo electrónico.")
     .email("El formato del correo electrónico no es válido."),
-  password: z
+  password: strongPasswordSchema,
+});
+
+export const profileUpdateSchema = z.object({
+  firstName: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres.")
-    .max(72, "La contraseña no puede superar los 72 caracteres."),
+    .trim()
+    .min(2, "Introduce tu nombre.")
+    .max(60, "El nombre es demasiado largo."),
+  lastName: z
+    .string()
+    .trim()
+    .min(1, "Introduce tus apellidos.")
+    .max(80, "Los apellidos son demasiado largos."),
+  firmName: z
+    .string()
+    .trim()
+    .min(2, "Introduce el nombre del despacho.")
+    .max(120, "El nombre del despacho es demasiado largo."),
+  barNumber: z
+    .string()
+    .trim()
+    .max(40, "El número de colegiado es demasiado largo.")
+    .optional()
+    .default(""),
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Introduce tu contraseña actual para confirmar el cambio."),
+    newPassword: strongPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirma tu nueva contraseña."),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Las nuevas contraseñas no coinciden.",
+    path: ["confirmPassword"],
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: "La nueva contraseña debe ser diferente de la actual.",
+    path: ["newPassword"],
+  });
+
+export const callRequestSchema = z.object({
+  firstName: z.string().trim().min(2, "Introduce tu nombre.").max(60),
+  lastName: z.string().trim().min(2, "Introduce tus apellidos.").max(80),
+  email: z
+    .string()
+    .trim()
+    .email("Introduce un correo electrónico válido."),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Introduce un teléfono de contacto válido.")
+    .max(25),
+  firmName: z.string().trim().max(120).optional().default(""),
+  preferredDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Selecciona una fecha válida."),
+  preferredSlot: z.enum([
+    "09:30 - 11:00",
+    "11:00 - 13:00",
+    "16:00 - 17:30",
+    "17:30 - 19:00",
+  ]),
+  notes: z.string().trim().max(500).optional().default(""),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type CallRequestInput = z.infer<typeof callRequestSchema>;
 
 export function mapAuthError(message: string): string {
   const lower = message.toLowerCase();
@@ -46,6 +152,9 @@ export function mapAuthError(message: string): string {
   }
   if (lower.includes("user already registered")) {
     return "Ya existe una cuenta registrada con este correo electrónico.";
+  }
+  if (lower.includes("provider is not enabled")) {
+    return "El acceso con Google aún no está activado en el proyecto de Supabase.";
   }
   if (lower.includes("rate limit")) {
     return "Demasiados intentos en poco tiempo. Espera unos segundos y vuelve a intentarlo.";
