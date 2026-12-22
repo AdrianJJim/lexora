@@ -39,7 +39,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export function mapAuthError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {
-    return "Correo o contraseña incorrectos. Verifica tus datos o usa la cuenta demo.";
+    return "Correo o contraseña incorrectos. Verifica tus credenciales.";
   }
   if (lower.includes("email not confirmed")) {
     return "Debes confirmar tu correo electrónico antes de iniciar sesión.";

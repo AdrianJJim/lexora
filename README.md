@@ -5,14 +5,14 @@ Aplicación web de gestión para pequeños despachos de abogados construida con 
 ## Estado actual (Fase 1 completada)
 
 - **Identidad visual Graphite & Copper** con cambio instantáneo entre **modo oscuro y modo claro** (WCAG 2.2 AA).
-- **Autenticación con Supabase Auth** (`/login`, `/register`, cierre de sesión, protección de rutas en middleware y botón de acceso rápido a cuenta demo).
+- **Autenticación segura con Supabase Auth** (`/login`, `/register`, cierre de sesión y protección de rutas en middleware, sin credenciales expuestas en el frontend).
 - **Esquema SQL completo con RLS y Storage privado** en `supabase/migrations/001_initial_schema.sql`.
 - **App Shell responsive** (sidebar escritorio + drawer móvil + topbar fija) y panel inicial conectado a Supabase.
 - **Endpoint de estado** en `/api/health`.
 
-## Arranque rápido
+## Arranque y despliegue
 
-Consulta [docs/DEPLOY.md](docs/DEPLOY.md) para conectar Supabase, crear el usuario demo y desplegar en Vercel.
+Consulta [docs/DEPLOY.md](docs/DEPLOY.md) para conectar Supabase y desplegar en Vercel.
 
 ```bash
 npm install

@@ -4,10 +4,7 @@ import { Scale, FolderSearch, Clock, Sparkles } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LoginForm } from "@/components/auth/LoginForm";
-import {
-  getDemoCredentials,
-  isSupabaseConfigured,
-} from "@/lib/supabase/config";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +32,6 @@ const HIGHLIGHTS = [
 
 export default function LoginPage() {
   const supabaseConfigured = isSupabaseConfigured();
-  const demoCredentials = getDemoCredentials();
 
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
@@ -93,7 +89,7 @@ export default function LoginPage() {
                   Accede a tu despacho
                 </h2>
                 <p className="text-sm text-[var(--dd-text-secondary)]">
-                  Introduce tus credenciales o entra directamente con la cuenta demo.
+                  Introduce tu correo electrónico y contraseña para entrar.
                 </p>
               </div>
 
@@ -102,10 +98,7 @@ export default function LoginPage() {
                   <div className="h-48 animate-pulse rounded-[var(--dd-radius-md)] bg-[var(--dd-surface-raised)]" />
                 }
               >
-                <LoginForm
-                  supabaseConfigured={supabaseConfigured}
-                  demoCredentials={demoCredentials}
-                />
+                <LoginForm supabaseConfigured={supabaseConfigured} />
               </Suspense>
             </div>
           </section>

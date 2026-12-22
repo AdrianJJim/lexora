@@ -8,23 +8,17 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   ShieldCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { DemoCredentials } from "@/lib/supabase/config";
 import { loginSchema, mapAuthError } from "@/lib/validation/auth";
 
 interface LoginFormProps {
   supabaseConfigured: boolean;
-  demoCredentials: DemoCredentials | null;
 }
 
-export function LoginForm({
-  supabaseConfigured,
-  demoCredentials,
-}: LoginFormProps) {
+export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/app";
@@ -35,7 +29,8 @@ export function LoginForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function performLogin(targetEmail: string, targetPassword: string) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
 
     if (!supabaseConfigured) {
@@ -46,8 +41,8 @@ export function LoginForm({
     }
 
     const parsed = loginSchema.safeParse({
-      email: targetEmail,
-      password: targetPassword,
+      email,
+      password,
     });
 
     if (!parsed.success) {
@@ -78,18 +73,6 @@ export function LoginForm({
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await performLogin(email, password);
-  }
-
-  async function handleDemoLogin() {
-    if (!demoCredentials) return;
-    setEmail(demoCredentials.email);
-    setPassword(demoCredentials.password);
-    await performLogin(demoCredentials.email, demoCredentials.password);
-  }
-
   return (
     <div className="space-y-6">
       {!supabaseConfigured && (
@@ -101,9 +84,9 @@ export function LoginForm({
             Entorno pendiente de conectar a Supabase
           </p>
           <p className="mt-1 text-[var(--dd-text-secondary)]">
-            Copia <code className="font-mono text-xs">.env.example</code> a{" "}
-            <code className="font-mono text-xs">.env.local</code>, añade las claves
-            de tu proyecto Supabase y ejecuta{" "}
+            Configura <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
+            y <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{" "}
+            en las variables de entorno y ejecuta{" "}
             <code className="font-mono text-xs">
               supabase/migrations/001_initial_schema.sql
             </code>
@@ -194,39 +177,6 @@ export function LoginForm({
         </button>
       </form>
 
-      {demoCredentials && (
-        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-primary-text-on-soft)]">
-                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Acceso de prueba (Demo)</span>
-              </div>
-              <p className="text-xs text-[var(--dd-text-secondary)]">
-                Correo:{" "}
-                <span className="font-mono text-[var(--dd-text-primary)]">
-                  {demoCredentials.email}
-                </span>
-              </p>
-              <p className="text-xs text-[var(--dd-text-secondary)]">
-                Clave:{" "}
-                <span className="font-mono text-[var(--dd-text-primary)]">
-                  {demoCredentials.password}
-                </span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={loading || !supabaseConfigured}
-              className="shrink-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
-            >
-              Entrar demo
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-4 text-sm text-[var(--dd-text-secondary)]">
         <span>¿Primera vez en Lexora?</span>
         <Link
@@ -239,7 +189,7 @@ export function LoginForm({
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
         <ShieldCheck className="h-3.5 w-3.5 text-[var(--dd-success)]" aria-hidden="true" />
-        <span>Datos ficticios de demostración · Aislamiento por usuario (RLS)</span>
+        <span>Sesión protegida y aislamiento de datos por usuario (RLS)</span>
       </p>
     </div>
   );

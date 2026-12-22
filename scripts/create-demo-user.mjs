@@ -1,19 +1,19 @@
 /**
- * Script idempotente para crear (o verificar) la cuenta de demostración en Supabase.
+ * Script administrativo local e idempotente para crear la cuenta de prueba en Supabase.
  * Uso: node --env-file=.env.local scripts/create-demo-user.mjs
- * Requiere NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en .env.local.
+ * Requiere NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEED_USER_EMAIL y SEED_USER_PASSWORD.
+ * Ninguna credencial queda hardcodeada en el código ni expuesta al navegador.
  */
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() || "demo@lexora.es";
-const demoPassword =
-  process.env.NEXT_PUBLIC_DEMO_PASSWORD?.trim() || "LexoraDemo2027!";
+const seedEmail = process.env.SEED_USER_EMAIL?.trim();
+const seedPassword = process.env.SEED_USER_PASSWORD?.trim();
 
-if (!url || !serviceKey) {
+if (!url || !serviceKey || !seedEmail || !seedPassword) {
   console.error(
-    "Faltan NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en .env.local."
+    "Faltan variables en .env.local: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEED_USER_EMAIL y SEED_USER_PASSWORD."
   );
   process.exit(1);
 }
@@ -31,41 +31,41 @@ async function main() {
   }
 
   const existing = listData.users.find(
-    (u) => u.email?.toLowerCase() === demoEmail.toLowerCase()
+    (u) => u.email?.toLowerCase() === seedEmail.toLowerCase()
   );
 
   if (existing) {
     const { error: updateError } = await supabase.auth.admin.updateUserById(
       existing.id,
       {
-        password: demoPassword,
+        password: seedPassword,
         email_confirm: true,
         user_metadata: {
           full_name: "Elena Morales",
-          firm_name: "Morales & Vega Abogados (Demo)",
+          firm_name: "Morales & Vega Abogados",
         },
       }
     );
     if (updateError) throw updateError;
-    console.log(`[OK] Usuario demo actualizado: ${demoEmail} (${existing.id})`);
+    console.log(`[OK] Usuario de prueba actualizado: ${seedEmail}`);
     return;
   }
 
-  const { data, error } = await supabase.auth.admin.createUser({
-    email: demoEmail,
-    password: demoPassword,
+  const { error } = await supabase.auth.admin.createUser({
+    email: seedEmail,
+    password: seedPassword,
     email_confirm: true,
     user_metadata: {
       full_name: "Elena Morales",
-      firm_name: "Morales & Vega Abogados (Demo)",
+      firm_name: "Morales & Vega Abogados",
     },
   });
 
   if (error) throw error;
-  console.log(`[OK] Usuario demo creado: ${demoEmail} (${data.user.id})`);
+  console.log(`[OK] Usuario de prueba creado: ${seedEmail}`);
 }
 
 main().catch((err) => {
-  console.error("[ERROR] No se pudo inicializar el usuario demo:", err.message);
+  console.error("[ERROR] No se pudo inicializar el usuario de prueba:", err.message);
   process.exit(1);
 });
