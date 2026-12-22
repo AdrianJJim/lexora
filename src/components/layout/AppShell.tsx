@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Clock,
   FileText,
   Home,
+  Loader2,
   LogOut,
   Menu,
   Search,
@@ -79,6 +80,25 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [signingOut, startSignOut] = useTransition();
+
+  useEffect(() => {
+    if (!logoutModalOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !signingOut) {
+        setLogoutModalOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [logoutModalOpen, signingOut]);
+
+  function handleConfirmSignOut() {
+    startSignOut(async () => {
+      await signOutAction();
+    });
+  }
 
   const initials = (userName || userEmail || "L")
     .split(" ")
@@ -190,15 +210,16 @@ export function AppShell({
               aria-hidden="true"
             />
           </Link>
-          <form action={signOutAction} className="mt-2">
+          <div className="mt-2">
             <button
-              type="submit"
+              type="button"
+              onClick={() => setLogoutModalOpen(true)}
               className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cerrar sesión</span>
             </button>
-          </form>
+          </div>
         </div>
       </aside>
 
@@ -240,15 +261,19 @@ export function AppShell({
                 </div>
                 <Settings className="h-4 w-4 text-[var(--dd-text-muted)]" aria-hidden="true" />
               </Link>
-              <form action={signOutAction} className="mt-2.5">
+              <div className="mt-2.5">
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setLogoutModalOpen(true);
+                  }}
                   className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm font-medium text-[var(--dd-text-primary)]"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   <span>Cerrar sesión</span>
                 </button>
-              </form>
+              </div>
             </div>
           </aside>
         </div>
@@ -297,6 +322,73 @@ export function AppShell({
           </div>
         </main>
       </div>
+
+      {/* Modal de confirmación de cierre de sesión */}
+      {logoutModalOpen && (
+        <div
+          className="fixed inset-0 z-[var(--dd-z-modal)] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
+        >
+          <div
+            className="fixed inset-0 bg-[var(--dd-surface-overlay)]"
+            onClick={() => {
+              if (!signingOut) setLogoutModalOpen(false);
+            }}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-[420px] rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 shadow-[var(--dd-shadow-modal)] space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] text-[var(--dd-danger)]">
+                <LogOut className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2
+                  id="logout-confirm-title"
+                  className="text-base font-semibold text-[var(--dd-text-primary)]"
+                >
+                  ¿Seguro que quieres cerrar sesión?
+                </h2>
+                <p className="text-sm text-[var(--dd-text-secondary)]">
+                  Tendrás que volver a introducir tus credenciales para acceder a tu
+                  despacho.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => setLogoutModalOpen(false)}
+                className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-4 py-2 text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={signingOut}
+                aria-busy={signingOut}
+                onClick={handleConfirmSignOut}
+                className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-2 text-sm font-semibold text-[var(--dd-danger)] transition-colors hover:bg-[var(--dd-danger)] hover:text-white min-h-[40px]"
+              >
+                {signingOut ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Cerrando sesión...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    <span>Sí, cerrar sesión</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
