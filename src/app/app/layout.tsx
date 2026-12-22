@@ -46,12 +46,15 @@ export default async function AuthenticatedLayout({
       ? user.user_metadata.avatar_url
       : "");
 
+  const emailVerified = Boolean(user.email_confirmed_at);
+
   return (
     <AppShell
       userName={userName}
       firmName={firmName}
       userEmail={user.email ?? ""}
       avatarUrl={avatarUrl}
+      emailVerified={emailVerified}
     >
       {children}
     </AppShell>

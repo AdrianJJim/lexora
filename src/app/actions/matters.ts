@@ -57,6 +57,13 @@ export async function createMatterAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
+  }
 
   let resolvedClientId = parsed.data.clientId?.trim() || "";
 
@@ -164,6 +171,13 @@ export async function updateMatterAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
+  }
 
   const updatePayload: Record<string, string> = {
     title: parsed.data.title,
@@ -220,6 +234,13 @@ export async function updateMatterStatusAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
+  }
 
   const { error } = await supabase
     .from("matters")
@@ -247,6 +268,13 @@ export async function deleteMatterAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
   }
 
   const { error } = await supabase
@@ -284,6 +312,13 @@ export async function addMatterActivityAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
   }
 
   const occurredAt = parsed.data.occurredAt
@@ -326,6 +361,13 @@ export async function deleteMatterActivityAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar expedientes.",
+    };
   }
 
   const { error } = await supabase

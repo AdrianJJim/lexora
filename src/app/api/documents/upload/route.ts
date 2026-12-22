@@ -24,6 +24,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás subir documentos.",
+        },
+        { status: 403 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("file");
     const customName = String(formData.get("name") ?? "").trim();

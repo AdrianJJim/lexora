@@ -30,6 +30,13 @@ export async function createClientAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar clientes.",
+    };
+  }
 
   const { data, error } = await supabase
     .from("clients")
@@ -81,6 +88,13 @@ export async function updateClientAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar clientes.",
+    };
+  }
 
   const { error } = await supabase
     .from("clients")
@@ -122,6 +136,13 @@ export async function deleteClientAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error:
+        "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar clientes.",
+    };
   }
 
   const { error } = await supabase

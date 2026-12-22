@@ -20,6 +20,7 @@ import {
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
+import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { signOutAction } from "@/app/actions/auth";
 
 interface NavItem {
@@ -58,6 +59,7 @@ interface AppShellProps {
   firmName: string;
   userEmail: string;
   avatarUrl?: string;
+  emailVerified?: boolean;
   children: ReactNode;
 }
 
@@ -77,6 +79,7 @@ export function AppShell({
   firmName,
   userEmail,
   avatarUrl = "",
+  emailVerified = true,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -333,6 +336,10 @@ export function AppShell({
             <ThemeToggle />
           </div>
         </header>
+
+        {!emailVerified && userEmail && (
+          <EmailVerificationBanner email={userEmail} />
+        )}
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-[var(--dd-content-max-width)]">
