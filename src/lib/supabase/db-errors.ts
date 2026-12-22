@@ -26,7 +26,7 @@ export function formatDbError(
     code === "42501" ||
     msg.toLowerCase().includes("row-level security")
   ) {
-    return `Permiso denegado por las políticas de seguridad de Supabase (${code || "RLS"}). Revisa las políticas de la migración SQL.`;
+    return `Permiso denegado por Supabase (${code || "RLS"}: ${msg || "revisa políticas"}).`;
   }
 
   if (code === "23505") {
