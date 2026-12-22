@@ -1,0 +1,198 @@
+/* ==========================================================================
+   Lexora — Graphite & Copper Design Tokens (Dark + Light Mode)
+   Basado en DefaultDesign v1.0.0 con variante Light Mode (Alabaster & Copper)
+   Cumplimiento WCAG 2.2 AA en ambos temas.
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 1. Surfaces & Neutrals (Warm Graphite Scale) */
+  --dd-bg: #121211;
+  --dd-surface: #1A1917;
+  --dd-surface-raised: #211F1C;
+  --dd-surface-hover: #282521;
+  --dd-surface-overlay: rgba(12, 12, 11, 0.76);
+
+  /* 2. Borders */
+  --dd-border: #34302B;
+  --dd-border-strong: #494139;
+  --dd-border-subtle: #26231F;
+
+  /* 3. Text Hierarchy */
+  --dd-text-primary: #F2EEE8;
+  --dd-text-secondary: #B7AEA4;
+  --dd-text-muted: #8B8177;
+  --dd-text-on-primary: #121211;
+
+  /* 4. Brand Accent (Brushed Copper) */
+  --dd-primary: #B9825A;
+  --dd-primary-hover: #C99168;
+  --dd-primary-pressed: #9D6B49;
+  --dd-primary-soft: #34271F;
+  --dd-primary-border: #654631;
+  --dd-primary-text-on-soft: #D7A37C;
+
+  /* 5. Semantic States (Independent from Copper) */
+  --dd-success: #6AA37B;
+  --dd-success-soft: #1C2920;
+  --dd-success-border: #324E3B;
+
+  --dd-warning: #CFA052;
+  --dd-warning-soft: #2C2418;
+  --dd-warning-border: #594726;
+
+  --dd-danger: #D47162;
+  --dd-danger-soft: #291A18;
+  --dd-danger-border: #5E342D;
+
+  --dd-info: #938EB8;
+  --dd-info-soft: #22212B;
+  --dd-info-border: #44415B;
+
+  /* 6. Data Visualization / Charts */
+  --dd-chart-1: #B9825A;
+  --dd-chart-2: #6AA37B;
+  --dd-chart-3: #938EB8;
+  --dd-chart-4: #CFA052;
+  --dd-chart-5: #A87982;
+  --dd-chart-6: #7A9492;
+  --dd-chart-grid: #2B2824;
+  --dd-chart-axis: #8B8177;
+
+  /* 7. Typography */
+  --dd-font-sans: var(--font-manrope), "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dd-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --dd-text-xs: 0.75rem;    /* 12px */
+  --dd-text-sm: 0.875rem;   /* 14px */
+  --dd-text-base: 1rem;     /* 16px */
+  --dd-text-lg: 1.25rem;    /* 20px */
+  --dd-text-xl: 1.5rem;     /* 24px */
+  --dd-text-2xl: 2rem;      /* 32px */
+
+  --dd-leading-tight: 1.2;
+  --dd-leading-snug: 1.35;
+  --dd-leading-normal: 1.5;
+  --dd-leading-relaxed: 1.6;
+
+  --dd-weight-regular: 400;
+  --dd-weight-medium: 500;
+  --dd-weight-semibold: 600;
+  --dd-weight-bold: 700;
+
+  --dd-tracking-tight: -0.02em;
+  --dd-tracking-normal: 0em;
+  --dd-tracking-wide: 0.04em;
+
+  /* 8. Spacing Scale (4px base grid) */
+  --dd-space-1: 4px;
+  --dd-space-2: 8px;
+  --dd-space-3: 12px;
+  --dd-space-4: 16px;
+  --dd-space-5: 20px;
+  --dd-space-6: 24px;
+  --dd-space-8: 32px;
+  --dd-space-10: 40px;
+  --dd-space-12: 48px;
+
+  /* 9. Radii */
+  --dd-radius-sm: 6px;
+  --dd-radius-md: 10px;
+  --dd-radius-lg: 14px;
+  --dd-radius-xl: 18px;
+  --dd-radius-full: 9999px;
+
+  /* 10. Borders & Subtle Elevation */
+  --dd-border-width: 1px;
+  --dd-shadow-none: none;
+  --dd-shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --dd-shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.48);
+  --dd-focus-ring: 0 0 0 2px #121211, 0 0 0 4px #C99168;
+  --dd-focus-input: 0 0 0 3px rgba(185, 130, 90, 0.22);
+
+  /* 11. Layout Dimensions */
+  --dd-sidebar-width: 248px;
+  --dd-sidebar-collapsed: 72px;
+  --dd-topbar-height: 60px;
+  --dd-content-max-width: 1320px;
+  --dd-touch-target: 44px;
+
+  /* 12. Motion & Z-Index */
+  --dd-duration-fast: 150ms;
+  --dd-duration-base: 180ms;
+  --dd-duration-slow: 220ms;
+  --dd-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --dd-z-sticky: 20;
+  --dd-z-topbar: 30;
+  --dd-z-sidebar: 40;
+  --dd-z-dropdown: 50;
+  --dd-z-modal: 60;
+  --dd-z-toast: 70;
+}
+
+/* Light Mode — Warm Alabaster & Burnished Copper (WCAG 2.2 AA) */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* 1. Surfaces & Neutrals */
+  --dd-bg: #F6F4EF;
+  --dd-surface: #FFFFFF;
+  --dd-surface-raised: #EFECE5;
+  --dd-surface-hover: #E7E2D8;
+  --dd-surface-overlay: rgba(24, 23, 21, 0.48);
+
+  /* 2. Borders */
+  --dd-border: #DFD9CE;
+  --dd-border-strong: #C6BEB0;
+  --dd-border-subtle: #EDE8E0;
+
+  /* 3. Text Hierarchy */
+  --dd-text-primary: #181715;
+  --dd-text-secondary: #544E47;
+  --dd-text-muted: #726A61;
+  --dd-text-on-primary: #FFFFFF;
+
+  /* 4. Brand Accent (Burnished Copper — contrast 5.76:1 with #FFFFFF) */
+  --dd-primary: #8E5A35;
+  --dd-primary-hover: #7A4C2C;
+  --dd-primary-pressed: #684024;
+  --dd-primary-soft: #F5EAE1;
+  --dd-primary-border: #DEC1AA;
+  --dd-primary-text-on-soft: #754728;
+
+  /* 5. Semantic States */
+  --dd-success: #2F6E47;
+  --dd-success-soft: #EAF4EE;
+  --dd-success-border: #BBDAC6;
+
+  --dd-warning: #8F6214;
+  --dd-warning-soft: #FBF3E2;
+  --dd-warning-border: #E8D19E;
+
+  --dd-danger: #A93B2F;
+  --dd-danger-soft: #FCECEB;
+  --dd-danger-border: #E9C0BB;
+
+  --dd-info: #565082;
+  --dd-info-soft: #EFEFF7;
+  --dd-info-border: #CFCDE5;
+
+  /* 6. Data Visualization / Charts */
+  --dd-chart-1: #8E5A35;
+  --dd-chart-2: #2F6E47;
+  --dd-chart-3: #565082;
+  --dd-chart-4: #8F6214;
+  --dd-chart-5: #8E5B65;
+  --dd-chart-6: #4B6E6C;
+  --dd-chart-grid: #E6E0D6;
+  --dd-chart-axis: #726A61;
+
+  /* 7. Shadows & Focus */
+  --dd-shadow-popover: 0 8px 24px rgba(24, 23, 21, 0.10);
+  --dd-shadow-modal: 0 16px 40px rgba(24, 23, 21, 0.16);
+  --dd-focus-ring: 0 0 0 2px #F6F4EF, 0 0 0 4px #8E5A35;
+  --dd-focus-input: 0 0 0 3px rgba(142, 90, 53, 0.18);
+}

@@ -1,0 +1,148 @@
+export type ClientType = "individual" | "company";
+export type ClientStatus = "active" | "potential" | "inactive";
+
+export type Jurisdiction =
+  | "civil"
+  | "mercantil"
+  | "familia"
+  | "penal"
+  | "social"
+  | "contencioso"
+  | "administrativa"
+  | "extrajudicial";
+
+export type MatterStatus =
+  | "abierto"
+  | "en_tramite"
+  | "suspendido"
+  | "cerrado"
+  | "archivado";
+
+export type ActivityType =
+  | "nota"
+  | "actuacion"
+  | "llamada"
+  | "escrito"
+  | "notificacion"
+  | "ia";
+
+export type DocumentCategory =
+  | "escrito"
+  | "resolucion"
+  | "notificacion_lexnet"
+  | "prueba"
+  | "contrato"
+  | "hoja_encargo"
+  | "otro";
+
+export type DeadlineType = "plazo" | "tarea";
+export type Priority = "baja" | "media" | "alta" | "urgente";
+export type DeadlineStatus = "pendiente" | "completado";
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  firm_name: string;
+  bar_number: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Client {
+  id: string;
+  user_id: string;
+  full_name: string;
+  client_type: ClientType;
+  tax_id: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  status: ClientStatus;
+  rgpd_consent: boolean;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Matter {
+  id: string;
+  user_id: string;
+  client_id: string;
+  reference_number: string;
+  title: string;
+  jurisdiction: Jurisdiction;
+  status: MatterStatus;
+  court: string;
+  case_number: string;
+  nig: string;
+  opposing_party: string;
+  opposing_counsel: string;
+  procurator: string;
+  procedural_phase: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MatterActivity {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  activity_type: ActivityType;
+  title: string;
+  body: string;
+  created_by_ai: boolean;
+  occurred_at: string;
+  created_at: string;
+}
+
+export interface DocumentAiAnalysis {
+  summary: string;
+  document_type?: string;
+  parties?: string[];
+  key_dates?: Array<{ label: string; date: string }>;
+  suggested_deadlines?: Array<{
+    title: string;
+    days?: number;
+    unit?: "habiles" | "naturales" | "meses";
+    due_date?: string;
+    notes?: string;
+  }>;
+  analyzed_at: string;
+}
+
+export interface DocumentRecord {
+  id: string;
+  user_id: string;
+  client_id: string | null;
+  matter_id: string | null;
+  name: string;
+  category: DocumentCategory;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  extracted_text: string;
+  ai_analysis: DocumentAiAnalysis | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Deadline {
+  id: string;
+  user_id: string;
+  matter_id: string | null;
+  title: string;
+  item_type: DeadlineType;
+  due_date: string;
+  grace_date: string | null;
+  jurisdiction: string;
+  calculation_basis: string;
+  priority: Priority;
+  status: DeadlineStatus;
+  completed_at: string | null;
+  notes: string;
+  created_by_ai: boolean;
+  created_at: string;
+  updated_at: string;
+}
