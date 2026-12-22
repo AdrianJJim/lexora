@@ -36,19 +36,21 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
-      <header className="flex h-[var(--dd-topbar-height)] items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] px-4 sm:px-8">
-        <Link href="/" aria-label="Volver a la página principal de Lexora">
-          <LexoraLogo />
-        </Link>
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Volver al inicio</span>
+      <header className="sticky top-0 z-[var(--dd-z-topbar)] border-b border-[var(--dd-border)] bg-[var(--dd-surface)]">
+        <div className="mx-auto flex h-[var(--dd-topbar-height)] w-full max-w-[var(--dd-content-max-width)] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <Link href="/" aria-label="Volver a la página principal de Lexora">
+            <LexoraLogo />
           </Link>
-          <ThemeToggle compact />
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Volver al inicio</span>
+            </Link>
+            <ThemeToggle compact />
+          </div>
         </div>
       </header>
 
