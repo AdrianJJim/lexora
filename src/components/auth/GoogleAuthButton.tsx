@@ -53,9 +53,12 @@ export function GoogleAuthButton({
 
       const supabase = createClient();
       const safeNext = nextPath.startsWith("/app") ? nextPath : "/app";
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-        safeNext
-      )}`;
+      const redirectTo =
+        safeNext === "/app"
+          ? `${window.location.origin}/auth/callback`
+          : `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+              safeNext
+            )}`;
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
