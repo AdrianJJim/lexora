@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   Clock,
   Eye,
   FileText,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/crm/constants";
 import {
   ActivityTypeBadge,
+  Badge,
   DocumentCategoryBadge,
   MatterStatusBadge,
 } from "@/components/ui/StatusBadge";
@@ -46,12 +48,18 @@ import {
   DocumentUploadModal,
   type SimpleClientOption,
 } from "@/components/documents/DocumentUploadModal";
+import { DeadlineFormDrawer } from "@/components/deadlines/DeadlineFormDrawer";
 import {
   addMatterActivityAction,
   deleteMatterAction,
   deleteMatterActivityAction,
   updateMatterStatusAction,
 } from "@/app/actions/matters";
+import {
+  deleteDeadlineAction,
+  toggleDeadlineStatusAction,
+} from "@/app/actions/deadlines";
+import { daysUntilDate } from "@/lib/legal/deadlines";
 
 interface MatterDetailViewProps {
   matter: Matter;
@@ -81,6 +89,9 @@ export function MatterDetailView({
   const [deletingMatter, setDeletingMatter] = useState(false);
   const [deletingDoc, setDeletingDoc] = useState<DocumentRecord | null>(null);
   const [deletingDocBusy, setDeletingDocBusy] = useState(false);
+  const [deadlineDrawerOpen, setDeadlineDrawerOpen] = useState(false);
+  const [editingDeadline, setEditingDeadline] = useState<Deadline | null>(null);
+  const [togglingDeadlineId, setTogglingDeadlineId] = useState<string | null>(null);
 
   // Estado rápido
   const [statusBusy, setStatusBusy] = useState(false);
@@ -678,47 +689,137 @@ export function MatterDetailView({
 
       {/* Contenido de pestaña: Plazos y tareas */}
       {tab === "plazos" && (
-        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border-subtle)] px-5 py-4">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-[var(--dd-primary)]" />
               <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
                 Plazos y tareas del expediente
               </h2>
             </div>
-            <Link
-              href="/app/plazos"
-              className="text-xs font-semibold text-[var(--dd-primary)] hover:underline"
-            >
-              Ir a Plazos y tareas
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/app/plazos"
+                className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+              >
+                Calculadora LEC
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingDeadline(null);
+                  setDeadlineDrawerOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Añadir plazo / tarea</span>
+              </button>
+            </div>
           </div>
 
           {deadlines.length === 0 ? (
-            <p className="text-sm text-[var(--dd-text-secondary)]">
-              No hay plazos ni tareas asignadas aún. En la Fase 3 podrás calcular
-              plazos procesales LEC y añadir tareas directamente aquí.
-            </p>
+            <div className="px-6 py-12 text-center space-y-2">
+              <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                Este expediente no tiene plazos ni tareas asignados
+              </p>
+              <p className="text-xs text-[var(--dd-text-secondary)]">
+                Añade una tarea rápida aquí o calcula un plazo procesal en la calculadora LEC.
+              </p>
+            </div>
           ) : (
             <ul className="divide-y divide-[var(--dd-border-subtle)]">
-              {deadlines.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-[var(--dd-text-primary)]">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                      Vence el {formatShortDate(item.due_date)}
-                    </p>
-                  </div>
-                  <span className="text-xs capitalize text-[var(--dd-text-secondary)]">
-                    {item.status}
-                  </span>
-                </li>
-              ))}
+              {deadlines.map((item) => {
+                const isDone = item.status === "completado";
+                const delta = daysUntilDate(item.due_date);
+                return (
+                  <li
+                    key={item.id}
+                    className="flex items-start justify-between gap-3 px-5 py-3.5 hover:bg-[var(--dd-surface-hover)]/40"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <button
+                        type="button"
+                        disabled={togglingDeadlineId === item.id}
+                        onClick={async () => {
+                          setTogglingDeadlineId(item.id);
+                          try {
+                            await toggleDeadlineStatusAction(
+                              item.id,
+                              isDone ? "pendiente" : "completado",
+                              matter.id
+                            );
+                            router.refresh();
+                          } finally {
+                            setTogglingDeadlineId(null);
+                          }
+                        }}
+                        aria-label={isDone ? "Reabrir" : "Marcar como cumplido"}
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] border transition-colors ${
+                          isDone
+                            ? "border-[var(--dd-success)] bg-[var(--dd-success)] text-white"
+                            : "border-[var(--dd-border-strong)] bg-[var(--dd-surface-raised)] hover:border-[var(--dd-primary)]"
+                        }`}
+                      >
+                        {isDone && <Check className="h-3.5 w-3.5" />}
+                      </button>
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p
+                            className={`text-sm font-semibold ${
+                              isDone
+                                ? "line-through text-[var(--dd-text-muted)]"
+                                : "text-[var(--dd-text-primary)]"
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          <Badge tone={item.item_type === "plazo" ? "info" : "neutral"}>
+                            {item.item_type === "plazo" ? "Plazo" : "Tarea"}
+                          </Badge>
+                          {!isDone && delta < 0 && <Badge tone="danger">Vencido</Badge>}
+                          {!isDone && delta === 0 && <Badge tone="danger">Hoy</Badge>}
+                          {!isDone && delta > 0 && delta <= 7 && (
+                            <Badge tone="warning">En {delta} d</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                          Vence: {formatShortDate(item.due_date)}
+                          {item.grace_date
+                            ? ` · Gracia 15:00: ${formatShortDate(item.grace_date)}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingDeadline(item);
+                          setDeadlineDrawerOpen(true);
+                        }}
+                        aria-label={`Editar ${item.title}`}
+                        className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteDeadlineAction(item.id, matter.id);
+                          router.refresh();
+                        }}
+                        aria-label={`Eliminar ${item.title}`}
+                        className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -747,6 +848,22 @@ export function MatterDetailView({
         ]}
         defaultClientId={matter.client_id}
         defaultMatterId={matter.id}
+      />
+
+      <DeadlineFormDrawer
+        open={deadlineDrawerOpen}
+        deadline={editingDeadline}
+        matters={[
+          {
+            id: matter.id,
+            reference_number: matter.reference_number,
+            title: matter.title,
+            client_id: matter.client_id,
+          },
+        ]}
+        defaultMatterId={matter.id}
+        onClose={() => setDeadlineDrawerOpen(false)}
+        onSaved={() => router.refresh()}
       />
 
       <DocumentViewerModal

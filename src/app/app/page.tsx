@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   Briefcase,
   Clock,
@@ -14,11 +15,13 @@ import {
   formatShortDate,
   JURISDICTION_LABELS,
 } from "@/lib/crm/constants";
+import { daysUntilDate } from "@/lib/legal/deadlines";
 import {
+  Badge,
   DocumentCategoryBadge,
   MatterStatusBadge,
 } from "@/components/ui/StatusBadge";
-import type { DocumentRecord, Matter } from "@/types/database";
+import type { Deadline, DocumentRecord, Matter } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -33,14 +36,17 @@ export default async function DashboardPage() {
     getCurrentProfile(),
   ]);
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+
   const [
     clientsCountRes,
     mattersCountRes,
     documentsCountRes,
-    deadlinesCountRes,
+    pendingDeadlinesRes,
     recentMattersRes,
     recentDocsRes,
     clientsListRes,
+    allMattersRefRes,
   ] = await Promise.all([
     supabase
       .from("clients")
@@ -53,8 +59,9 @@ export default async function DashboardPage() {
     supabase.from("documents").select("*", { count: "exact", head: true }),
     supabase
       .from("deadlines")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "pendiente"),
+      .select("*")
+      .eq("status", "pendiente")
+      .order("due_date", { ascending: true }),
     supabase
       .from("matters")
       .select("*")
@@ -66,11 +73,24 @@ export default async function DashboardPage() {
       .order("created_at", { ascending: false })
       .limit(5),
     supabase.from("clients").select("id, full_name"),
+    supabase.from("matters").select("id, reference_number"),
   ]);
 
   const clientMap = new Map(
     (clientsListRes.data ?? []).map((c) => [c.id, c.full_name])
   );
+  const matterRefMap = new Map(
+    (allMattersRefRes.data ?? []).map((m) => [m.id, m.reference_number])
+  );
+
+  const pendingDeadlines = (pendingDeadlinesRes.data ?? []) as Deadline[];
+  const overdueDeadlines = pendingDeadlines.filter(
+    (d) => daysUntilDate(d.due_date, todayIso) < 0
+  );
+  const nextWeekCount = pendingDeadlines.filter((d) => {
+    const delta = daysUntilDate(d.due_date, todayIso);
+    return delta >= 0 && delta <= 7;
+  }).length;
 
   const recentMatters = (recentMattersRes.data ?? []) as Matter[];
   const recentDocs = (recentDocsRes.data ?? []) as DocumentRecord[];
@@ -96,23 +116,49 @@ export default async function DashboardPage() {
       accent: "text-[var(--dd-info)]",
     },
     {
+      label: "Plazos en 7 días",
+      value: nextWeekCount,
+      href: "/app/plazos",
+      icon: Clock,
+      accent: "text-[var(--dd-warning)]",
+    },
+    {
       label: "Documentos archivados",
       value: documentsCountRes.count ?? 0,
       href: "/app/documentos",
       icon: FileText,
       accent: "text-[var(--dd-success)]",
     },
-    {
-      label: "Plazos y tareas pendientes",
-      value: deadlinesCountRes.count ?? 0,
-      href: "/app/plazos",
-      icon: Clock,
-      accent: "text-[var(--dd-warning)]",
-    },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
+      {/* Alerta roja si existen plazos vencidos sin cumplir */}
+      {overdueDeadlines.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--dd-radius-lg)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm"
+        >
+          <div className="flex items-center gap-2.5 text-[var(--dd-danger)]">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="font-semibold">
+              Tienes {overdueDeadlines.length}{" "}
+              {overdueDeadlines.length === 1
+                ? "plazo vencido sin marcar como cumplido"
+                : "plazos vencidos sin marcar como cumplidos"}
+              .
+            </span>
+          </div>
+          <Link
+            href="/app/plazos"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--dd-danger)] underline"
+          >
+            <span>Revísalos ahora</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Cabecera de página */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
@@ -120,16 +166,20 @@ export default async function DashboardPage() {
             Hola, {firstName}
           </h1>
           <p className="text-sm text-[var(--dd-text-secondary)]">
-            Pulsa <kbd className="rounded border border-[var(--dd-border)] bg-[var(--dd-surface)] px-1.5 py-0.5 font-mono text-[11px]">Ctrl K</kbd> en cualquier momento para encontrar un cliente, expediente o documento al instante.
+            Pulsa{" "}
+            <kbd className="rounded border border-[var(--dd-border)] bg-[var(--dd-surface)] px-1.5 py-0.5 font-mono text-[11px]">
+              Ctrl K
+            </kbd>{" "}
+            en cualquier momento para encontrar un cliente, expediente o documento al instante.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/app/clientes"
+            href="/app/plazos"
             className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
           >
-            Ver clientes
+            Calcular plazo
           </Link>
           <Link
             href="/app/expedientes"
@@ -167,9 +217,84 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {/* Actividad viva del despacho */}
+      {/* Próximos vencimientos + Expedientes recientes */}
       <section className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-7 overflow-hidden">
+        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-6 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
+            <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
+              Próximos vencimientos y tareas
+            </h2>
+            <Link
+              href="/app/plazos"
+              className="text-xs font-semibold text-[var(--dd-primary)] hover:underline"
+            >
+              Ver todos ({pendingDeadlines.length})
+            </Link>
+          </div>
+
+          {pendingDeadlines.length === 0 ? (
+            <div className="px-5 py-10 text-center space-y-2">
+              <p className="text-sm font-medium text-[var(--dd-text-primary)]">
+                Sin plazos ni tareas pendientes
+              </p>
+              <p className="text-xs text-[var(--dd-text-secondary)]">
+                Calcula un plazo procesal LEC o crea una tarea para controlar vencimientos.
+              </p>
+              <Link
+                href="/app/plazos"
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary)] hover:underline"
+              >
+                <span>Ir a Plazos y tareas</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--dd-border-subtle)]">
+              {pendingDeadlines.slice(0, 5).map((item) => {
+                const delta = daysUntilDate(item.due_date, todayIso);
+                const matterRef = item.matter_id
+                  ? matterRefMap.get(item.matter_id)
+                  : undefined;
+
+                return (
+                  <Link
+                    key={item.id}
+                    href={
+                      item.matter_id
+                        ? `/app/expedientes/${item.matter_id}`
+                        : "/app/plazos"
+                    }
+                    className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                        Vence {formatShortDate(item.due_date)}
+                        {item.grace_date
+                          ? ` · Gracia ${formatShortDate(item.grace_date)}`
+                          : ""}
+                        {matterRef ? ` · Exp. ${matterRef}` : ""}
+                      </p>
+                    </div>
+                    {delta < 0 ? (
+                      <Badge tone="danger">Vencido</Badge>
+                    ) : delta === 0 ? (
+                      <Badge tone="danger">Hoy</Badge>
+                    ) : delta <= 7 ? (
+                      <Badge tone="warning">En {delta} d</Badge>
+                    ) : (
+                      <Badge tone="neutral">En {delta} d</Badge>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-6 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
               Expedientes con movimiento reciente
@@ -229,62 +354,56 @@ export default async function DashboardPage() {
             </div>
           )}
         </div>
+      </section>
 
-        <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-5 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
-            <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
-              Documentos recientes
-            </h2>
-            <Link
-              href="/app/documentos"
-              className="text-xs font-semibold text-[var(--dd-primary)] hover:underline"
-            >
-              Ver archivo
-            </Link>
-          </div>
-
-          {recentDocs.length === 0 ? (
-            <div className="px-5 py-10 text-center space-y-2">
-              <p className="text-sm font-medium text-[var(--dd-text-primary)]">
-                Sin documentos archivados
-              </p>
-              <p className="text-xs text-[var(--dd-text-secondary)]">
-                Sube PDFs, escritos o contratos para consultarlos y buscar dentro de su texto.
-              </p>
-              <Link
-                href="/app/documentos"
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary)] hover:underline"
-              >
-                <span>Ir a Documentos</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--dd-border-subtle)]">
-              {recentDocs.map((doc) => (
-                <Link
-                  key={doc.id}
-                  href={
-                    doc.matter_id
-                      ? `/app/expedientes/${doc.matter_id}`
-                      : "/app/documentos"
-                  }
-                  className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
-                      {doc.name}
-                    </p>
-                    <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                      {formatShortDate(doc.created_at)} · {formatBytes(doc.size_bytes)}
-                    </p>
-                  </div>
-                  <DocumentCategoryBadge category={doc.category} />
-                </Link>
-              ))}
-            </div>
-          )}
+      {/* Documentos recientes */}
+      <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
+          <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
+            Documentos recientes
+          </h2>
+          <Link
+            href="/app/documentos"
+            className="text-xs font-semibold text-[var(--dd-primary)] hover:underline"
+          >
+            Ver archivo
+          </Link>
         </div>
+
+        {recentDocs.length === 0 ? (
+          <div className="px-5 py-8 text-center space-y-1">
+            <p className="text-sm font-medium text-[var(--dd-text-primary)]">
+              Sin documentos archivados
+            </p>
+            <p className="text-xs text-[var(--dd-text-secondary)]">
+              Sube PDFs, escritos o contratos para consultarlos y buscar dentro de su texto.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--dd-border-subtle)]">
+            {recentDocs.map((doc) => (
+              <Link
+                key={doc.id}
+                href={
+                  doc.matter_id
+                    ? `/app/expedientes/${doc.matter_id}`
+                    : "/app/documentos"
+                }
+                className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
+                    {doc.name}
+                  </p>
+                  <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                    {formatShortDate(doc.created_at)} · {formatBytes(doc.size_bytes)}
+                  </p>
+                </div>
+                <DocumentCategoryBadge category={doc.category} />
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
