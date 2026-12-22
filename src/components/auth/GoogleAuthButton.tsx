@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 import { mapAuthError } from "@/lib/validation/auth";
 
 interface GoogleAuthButtonProps {
@@ -21,7 +22,8 @@ export function GoogleAuthButton({
   const [loading, setLoading] = useState(false);
 
   async function handleGoogleAuth() {
-    if (!supabaseConfigured) {
+    const config = getSupabaseConfig();
+    if (!supabaseConfigured || !config) {
       onError(
         "Supabase aún no está configurado en este entorno para iniciar sesión con Google."
       );
@@ -30,6 +32,25 @@ export function GoogleAuthButton({
 
     setLoading(true);
     try {
+      // Comprobar si el proveedor Google está habilitado en Supabase antes de redirigir,
+      // evitando mostrar una pantalla de error JSON crudo al usuario.
+      const settingsRes = await fetch(`${config.url}/auth/v1/settings`, {
+        headers: { apikey: config.anonKey },
+      });
+
+      if (settingsRes.ok) {
+        const settings = (await settingsRes.json()) as {
+          external?: { google?: boolean };
+        };
+        if (settings.external?.google === false) {
+          onError(
+            "El acceso con Google aún no está activado en Supabase. Actívalo en Supabase → Authentication → Providers → Google."
+          );
+          setLoading(false);
+          return;
+        }
+      }
+
       const supabase = createClient();
       const safeNext = nextPath.startsWith("/app") ? nextPath : "/app";
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(

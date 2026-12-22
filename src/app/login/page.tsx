@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Scale, FolderSearch, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, Scale, FolderSearch, Clock, Sparkles } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LoginForm } from "@/components/auth/LoginForm";
@@ -36,11 +36,20 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
-      <header className="flex h-[var(--dd-topbar-height)] items-center justify-between border-b border-[var(--dd-border-subtle)] px-4 sm:px-8">
+      <header className="flex h-[var(--dd-topbar-height)] items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] px-4 sm:px-8">
         <Link href="/" aria-label="Volver a la página principal de Lexora">
           <LexoraLogo />
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Volver al inicio</span>
+          </Link>
+          <ThemeToggle compact />
+        </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
