@@ -19,8 +19,6 @@ interface LoginFormProps {
   supabaseConfigured: boolean;
 }
 
-const REMEMBERED_EMAIL_KEY = "lexora-remembered-email";
-
 export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -38,12 +36,9 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
   );
 
   useEffect(() => {
+    // Limpiar cualquier correo guardado previamente en el navegador
     try {
-      const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
-      if (savedEmail) {
-        setEmail(savedEmail);
-        setRememberMe(true);
-      }
+      window.localStorage.removeItem("lexora-remembered-email");
     } catch {
       // ignore storage errors
     }
@@ -86,24 +81,14 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         return;
       }
 
-      // Persist "Recuérdame" preference and session-scoped cookie when unchecked
+      // "Recuérdame" controla únicamente la persistencia de sesión, sin guardar credenciales en localStorage
       if (parsed.data.rememberMe) {
         document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
         document.cookie = "lexora-session-alive=; path=/; max-age=0; samesite=lax";
-        try {
-          window.localStorage.setItem(REMEMBERED_EMAIL_KEY, parsed.data.email);
-        } catch {
-          // ignore
-        }
       } else {
         document.cookie = `lexora-remember=0; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
         // Session cookie (sin max-age): expira al cerrar el navegador
         document.cookie = "lexora-session-alive=1; path=/; samesite=lax";
-        try {
-          window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
-        } catch {
-          // ignore
-        }
       }
 
       setStatusLabel("Entrando al despacho...");
