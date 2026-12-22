@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { signOutAction } from "@/app/actions/auth";
 
 interface NavItem {
@@ -80,8 +81,20 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, startSignOut] = useTransition();
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   useEffect(() => {
     if (!logoutModalOpen) return;
@@ -301,17 +314,22 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div
-              title="Buscador global Ctrl+K disponible en Fase 2"
-              className="hidden md:flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-muted)]"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Abrir buscador global (Ctrl+K)"
+              className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
             >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Buscar cliente, expediente o documento...</span>
-              <kbd className="ml-2 rounded border border-[var(--dd-border)] bg-[var(--dd-surface)] px-1.5 py-0.5 font-mono text-[10px]">
+              <Search className="h-3.5 w-3.5 text-[var(--dd-primary)]" aria-hidden="true" />
+              <span className="hidden md:inline">
+                Buscar cliente, expediente o documento...
+              </span>
+              <span className="md:hidden">Buscar</span>
+              <kbd className="hidden md:inline ml-2 rounded border border-[var(--dd-border)] bg-[var(--dd-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dd-text-muted)]">
                 Ctrl K
               </kbd>
-            </div>
+            </button>
             <ThemeToggle />
           </div>
         </header>
@@ -322,6 +340,8 @@ export function AppShell({
           </div>
         </main>
       </div>
+
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Modal de confirmación de cierre de sesión */}
       {logoutModalOpen && (

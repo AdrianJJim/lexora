@@ -1,21 +1,42 @@
 import type { Metadata } from "next";
-import { PhasePlaceholder } from "@/components/ui/PhasePlaceholder";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  ClientsManager,
+  type ClientWithCounts,
+} from "@/components/clients/ClientsManager";
+import type { Client } from "@/types/database";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Clientes",
 };
 
-export default function ClientesPage() {
-  return (
-    <PhasePlaceholder
-      title="Clientes"
-      description="Fichas de particulares y empresas vinculadas a sus expedientes y documentos."
-      phaseLabel="Planificado en Fase 2"
-      highlights={[
-        "Alta, edición y búsqueda tolerante por nombre, NIF, correo y teléfono.",
-        "Filtro por estado (Activos, Potenciales, Inactivos) y consentimiento RGPD.",
-        "Acceso directo a todos los expedientes y documentos de cada cliente.",
-      ]}
-    />
+export default async function ClientesPage() {
+  const supabase = await createServerSupabaseClient();
+
+  const [{ data: clientsData }, { data: mattersData }] = await Promise.all([
+    supabase
+      .from("clients")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase.from("matters").select("client_id"),
+  ]);
+
+  const countsByClient = new Map<string, number>();
+  for (const row of mattersData ?? []) {
+    countsByClient.set(
+      row.client_id,
+      (countsByClient.get(row.client_id) ?? 0) + 1
+    );
+  }
+
+  const clients: ClientWithCounts[] = ((clientsData ?? []) as Client[]).map(
+    (client) => ({
+      ...client,
+      matters_count: countsByClient.get(client.id) ?? 0,
+    })
   );
+
+  return <ClientsManager clients={clients} />;
 }
