@@ -120,20 +120,6 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         </div>
       )}
 
-      <GoogleAuthButton
-        mode="register"
-        supabaseConfigured={supabaseConfigured}
-        onError={setError}
-      />
-
-      <div className="relative flex items-center py-1">
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
-          o regístrate con tu correo
-        </span>
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-      </div>
-
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -265,6 +251,20 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           )}
         </button>
       </form>
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+          o regístrate con
+        </span>
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+      </div>
+
+      <GoogleAuthButton
+        mode="register"
+        supabaseConfigured={supabaseConfigured}
+        onError={setError}
+      />
 
       <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-4 text-sm text-[var(--dd-text-secondary)]">
         <span>¿Ya tienes cuenta?</span>

@@ -5,26 +5,15 @@ interface LexoraLogoProps {
 export function LexoraLogo({ compact = false }: LexoraLogoProps) {
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
-      <div
-        className="flex h-8 w-8 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]"
-        aria-hidden="true"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 3v18" />
-          <path d="M5 7h14" />
-          <path d="M5 7l-2.5 6a3.5 3.5 0 0 0 5 0L5 7Z" />
-          <path d="M19 7l-2.5 6a3.5 3.5 0 0 0 5 0L19 7Z" />
-          <path d="M8 21h8" />
-        </svg>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/lexora-icon.png"
+          alt="Logo de Lexora"
+          width={28}
+          height={28}
+          className="h-7 w-7 object-contain"
+        />
       </div>
       {!compact && (
         <div className="flex flex-col leading-none">

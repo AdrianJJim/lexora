@@ -141,21 +141,6 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         </div>
       )}
 
-      <GoogleAuthButton
-        mode="login"
-        supabaseConfigured={supabaseConfigured}
-        onError={setError}
-        nextPath={nextPath}
-      />
-
-      <div className="relative flex items-center py-1">
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
-          o entra con tu correo
-        </span>
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-      </div>
-
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <label
@@ -241,6 +226,21 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
           )}
         </button>
       </form>
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+          o continúa con
+        </span>
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+      </div>
+
+      <GoogleAuthButton
+        mode="login"
+        supabaseConfigured={supabaseConfigured}
+        onError={setError}
+        nextPath={nextPath}
+      />
 
       <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-4 text-sm text-[var(--dd-text-secondary)]">
         <span>¿Primera vez en Lexora?</span>
