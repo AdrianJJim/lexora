@@ -209,36 +209,19 @@ export function MatterFormDrawer({
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="matter-ref"
-              className="block text-sm font-medium text-[var(--dd-text-primary)]"
-            >
-              Referencia
-            </label>
-            <input
-              id="matter-ref"
-              type="text"
-              value={referenceNumber}
-              onChange={(e) => setReferenceNumber(e.target.value)}
-              placeholder="Automática"
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm font-mono text-[var(--dd-text-primary)] placeholder:font-sans placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-            />
-          </div>
-
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
               htmlFor="matter-jurisdiction"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Jurisdicción
+              Jurisdicción *
             </label>
             <select
               id="matter-jurisdiction"
               value={jurisdiction}
               onChange={(e) => setJurisdiction(e.target.value as Jurisdiction)}
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
             >
               {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -259,7 +242,7 @@ export function MatterFormDrawer({
               id="matter-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as MatterStatus)}
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
             >
               {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -268,6 +251,26 @@ export function MatterFormDrawer({
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="matter-ref"
+            className="block text-sm font-medium text-[var(--dd-text-primary)]"
+          >
+            Referencia{" "}
+            <span className="text-[var(--dd-text-muted)]">
+              (opcional, automática si se deja vacía)
+            </span>
+          </label>
+          <input
+            id="matter-ref"
+            type="text"
+            value={referenceNumber}
+            onChange={(e) => setReferenceNumber(e.target.value)}
+            placeholder="Referencia automática"
+            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm font-mono text-[var(--dd-text-primary)] placeholder:font-sans placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+          />
         </div>
 
         <div className="border-t border-[var(--dd-border-subtle)] pt-4 space-y-4">
