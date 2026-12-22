@@ -43,6 +43,11 @@ select {
   cursor: pointer;
 }
 
+option {
+  background-color: var(--dd-surface);
+  color: var(--dd-text-primary);
+}
+
 button:disabled,
 input:disabled,
 select:disabled,

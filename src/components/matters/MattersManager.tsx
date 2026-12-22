@@ -151,40 +151,64 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(
-                e.target.value as "in_progress" | "all" | MatterStatus
-              )
-            }
-            aria-label="Filtrar por estado"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-          >
-            <option value="in_progress">En curso</option>
-            <option value="all">Todos los estados</option>
-            {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
+          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Estado:
+            </span>
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as "in_progress" | "all" | MatterStatus
+                )
+              }
+              aria-label="Filtrar por estado"
+              className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="in_progress" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
+                En curso
               </option>
-            ))}
-          </select>
+              <option value="all" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
+                Todos los estados
+              </option>
+              {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
+                <option
+                  key={key}
+                  value={key}
+                  className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
+                >
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-          <select
-            value={jurisdictionFilter}
-            onChange={(e) =>
-              setJurisdictionFilter(e.target.value as "all" | Jurisdiction)
-            }
-            aria-label="Filtrar por jurisdicción"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-          >
-            <option value="all">Todas las jurisdicciones</option>
-            {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
+          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Jurisdicción:
+            </span>
+            <select
+              value={jurisdictionFilter}
+              onChange={(e) =>
+                setJurisdictionFilter(e.target.value as "all" | Jurisdiction)
+              }
+              aria-label="Filtrar por jurisdicción"
+              className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
+                Todas
               </option>
-            ))}
-          </select>
+              {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
+                <option
+                  key={key}
+                  value={key}
+                  className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
+                >
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {hasCustomFilters && (
             <button

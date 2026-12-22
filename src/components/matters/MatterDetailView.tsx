@@ -306,6 +306,12 @@ export function MatterDetailView({
               </h2>
               <dl className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
                 <div>
+                  <dt className="text-xs text-[var(--dd-text-muted)]">Jurisdicción</dt>
+                  <dd className="mt-0.5 font-medium text-[var(--dd-text-primary)]">
+                    {JURISDICTION_LABELS[matter.jurisdiction]}
+                  </dd>
+                </div>
+                <div>
                   <dt className="text-xs text-[var(--dd-text-muted)]">Órgano judicial</dt>
                   <dd className="mt-0.5 font-medium text-[var(--dd-text-primary)]">
                     {matter.court || "No indicado"}
