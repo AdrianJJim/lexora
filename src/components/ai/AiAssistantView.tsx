@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Loader2,
   MessageSquare,
@@ -14,7 +16,10 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
-import type { ToolTraceItem } from "@/lib/ai/tools";
+import type {
+  AssistantNavigationTarget,
+  ToolTraceItem,
+} from "@/lib/ai/tools";
 import { formatShortDate } from "@/lib/crm/constants";
 
 export interface AiConversationSummary {
@@ -29,6 +34,7 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   toolTrace?: ToolTraceItem[];
+  navigateTo?: AssistantNavigationTarget | null;
 }
 
 interface AiAssistantViewProps {
@@ -144,6 +150,7 @@ export function AiAssistantView({
         reply?: string;
         toolTrace?: ToolTraceItem[];
         mutatedData?: boolean;
+        navigateTo?: AssistantNavigationTarget | null;
         error?: string;
       };
 
@@ -164,11 +171,15 @@ export function AiAssistantView({
           role: "assistant",
           content: data.reply ?? "",
           toolTrace: data.toolTrace,
+          navigateTo: data.navigateTo ?? null,
         },
       ]);
 
       if (data.mutatedData) {
         router.refresh();
+      }
+      if (data.navigateTo?.href) {
+        router.push(data.navigateTo.href);
       }
     } catch {
       setError("Error de conexión con el asistente IA.");
@@ -353,6 +364,16 @@ export function AiAssistantView({
                     >
                       {msg.content}
                     </div>
+
+                    {msg.navigateTo && (
+                      <Link
+                        href={msg.navigateTo.href}
+                        className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+                      >
+                        <span>Abrir {msg.navigateTo.label}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    )}
                   </div>
                 ))}
 

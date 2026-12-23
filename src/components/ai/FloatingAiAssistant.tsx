@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Loader2,
   Maximize2,
@@ -13,13 +14,17 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import type { ToolTraceItem } from "@/lib/ai/tools";
+import type {
+  AssistantNavigationTarget,
+  ToolTraceItem,
+} from "@/lib/ai/tools";
 
 interface MiniMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   toolTrace?: ToolTraceItem[];
+  navigateTo?: AssistantNavigationTarget | null;
 }
 
 function extractMatterIdFromPath(pathname: string): string | null {
@@ -90,6 +95,7 @@ export function FloatingAiAssistant() {
         reply?: string;
         toolTrace?: ToolTraceItem[];
         mutatedData?: boolean;
+        navigateTo?: AssistantNavigationTarget | null;
         error?: string;
       };
 
@@ -109,11 +115,15 @@ export function FloatingAiAssistant() {
           role: "assistant",
           content: data.reply ?? "",
           toolTrace: data.toolTrace,
+          navigateTo: data.navigateTo ?? null,
         },
       ]);
 
       if (data.mutatedData) {
         router.refresh();
+      }
+      if (data.navigateTo?.href) {
+        router.push(data.navigateTo.href);
       }
     } catch {
       setError("Error de conexión con el asistente IA.");
@@ -234,6 +244,15 @@ export function FloatingAiAssistant() {
                   >
                     {m.content}
                   </div>
+                  {m.navigateTo && (
+                    <Link
+                      href={m.navigateTo.href}
+                      className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+                    >
+                      <span>Abrir {m.navigateTo.label}</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </Link>
+                  )}
                 </div>
               ))
             )}

@@ -16,6 +16,7 @@ import type {
   Client,
   Deadline,
   DocumentRecord,
+  Jurisdiction,
   Matter,
   MatterActivity,
   Priority,
@@ -28,15 +29,22 @@ export interface ToolTraceItem {
   ok: boolean;
 }
 
+export interface AssistantNavigationTarget {
+  href: string;
+  label: string;
+}
+
 export const LEXORA_TOOL_LABELS: Record<string, string> = {
   listar_clientes: "Consultar clientes",
   listar_expedientes: "Consultar expedientes",
   obtener_expediente: "Leer ficha de expediente",
+  abrir_ficha: "Abrir ficha en pantalla",
   buscar_en_documentos: "Buscar en documentos",
   listar_plazos: "Consultar plazos y tareas",
   calcular_plazo_lec: "Calcular plazo procesal (LEC)",
   anotar_actuacion: "Anotar actuación en bitácora",
   crear_plazo_o_tarea: "Crear plazo o tarea",
+  crear_expediente: "Crear nuevo expediente",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -103,6 +111,39 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           description: "Número de referencia del expediente (ej. 2026/0011).",
         },
       },
+    },
+  },
+  {
+    name: "abrir_ficha",
+    description:
+      "Abre directamente en pantalla la ficha de un expediente, un cliente o una sección de Lexora (inicio, clientes, expedientes, documentos, plazos, perfil). Úsala siempre que el usuario pida abrir, ir a o mostrar un expediente, cliente o sección.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        target_type: {
+          type: Type.STRING,
+          description: "expediente, cliente o seccion.",
+        },
+        query: {
+          type: Type.STRING,
+          description:
+            "Referencia, título o nombre del expediente o cliente a abrir (ej. '2026/0011', 'despido', 'MercaSur').",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID exacto del expediente si se conoce.",
+        },
+        client_id: {
+          type: Type.STRING,
+          description: "UUID exacto del cliente si se conoce.",
+        },
+        section: {
+          type: Type.STRING,
+          description:
+            "Si target_type es seccion: inicio, clientes, expedientes, documentos, plazos o perfil.",
+        },
+      },
+      required: ["target_type"],
     },
   },
   {
@@ -242,6 +283,47 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["title", "due_date"],
     },
   },
+  {
+    name: "crear_expediente",
+    description:
+      "Crea (abre) un expediente nuevo en el despacho vinculado a un cliente existente (por ID o nombre) y asigna automáticamente la siguiente referencia correlativa (AAAA/NNNN).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: {
+          type: Type.STRING,
+          description: "Título claro del asunto o expediente.",
+        },
+        client_name: {
+          type: Type.STRING,
+          description:
+            "Nombre del cliente existente (o nombre del nuevo cliente si aún no existe).",
+        },
+        client_id: {
+          type: Type.STRING,
+          description: "UUID del cliente si ya se conoce.",
+        },
+        jurisdiction: {
+          type: Type.STRING,
+          description:
+            "civil, mercantil, familia, penal, social, contencioso, administrativa o extrajudicial.",
+        },
+        court: {
+          type: Type.STRING,
+          description: "Órgano judicial opcional.",
+        },
+        opposing_party: {
+          type: Type.STRING,
+          description: "Parte contraria opcional.",
+        },
+        description: {
+          type: Type.STRING,
+          description: "Descripción o antecedentes iniciales opcionales.",
+        },
+      },
+      required: ["title", "client_name"],
+    },
+  },
 ];
 
 async function resolveMatterId(
@@ -293,7 +375,11 @@ export async function executeLexoraTool(
     emailVerified: boolean;
     currentMatterId?: string | null;
   }
-): Promise<{ result: Record<string, unknown>; trace: ToolTraceItem }> {
+): Promise<{
+  result: Record<string, unknown>;
+  trace: ToolTraceItem;
+  navigateTo?: AssistantNavigationTarget;
+}> {
   const label = LEXORA_TOOL_LABELS[name] ?? name;
   const { supabase, userId, emailVerified, currentMatterId } = ctx;
 
@@ -467,6 +553,177 @@ export async function executeLexoraTool(
             summary: `Leído exp. ${matter.reference_number}`,
             ok: true,
           },
+        };
+      }
+
+      case "abrir_ficha": {
+        const targetType = String(args.target_type ?? "expediente")
+          .trim()
+          .toLowerCase();
+        const query = String(args.query ?? "").trim();
+
+        if (targetType === "seccion") {
+          const sectionKey = String(args.section ?? query)
+            .trim()
+            .toLowerCase();
+          const sectionMap: Record<string, AssistantNavigationTarget> = {
+            inicio: { href: "/app", label: "Inicio" },
+            clientes: { href: "/app/clientes", label: "Clientes" },
+            expedientes: { href: "/app/expedientes", label: "Expedientes" },
+            documentos: { href: "/app/documentos", label: "Documentos" },
+            plazos: { href: "/app/plazos", label: "Plazos y tareas" },
+            perfil: { href: "/app/perfil", label: "Mi perfil" },
+          };
+          const target = sectionMap[sectionKey];
+          if (!target) {
+            return {
+              result: {
+                error:
+                  "Sección no reconocida. Usa inicio, clientes, expedientes, documentos, plazos o perfil.",
+              },
+              trace: { name, label, summary: "Sección no reconocida", ok: false },
+            };
+          }
+          return {
+            result: { ok: true, opened: target.label, href: target.href },
+            trace: { name, label, summary: `Abriendo ${target.label}`, ok: true },
+            navigateTo: target,
+          };
+        }
+
+        if (targetType === "cliente") {
+          const clientId =
+            typeof args.client_id === "string" ? args.client_id.trim() : "";
+          const { data: clientsData } = await supabase
+            .from("clients")
+            .select("id, full_name, tax_id")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(100);
+
+          const clients = (clientsData ?? []) as Array<{
+            id: string;
+            full_name: string;
+            tax_id: string;
+          }>;
+          const qNorm = normalizeSearchText(query);
+          const match =
+            (clientId ? clients.find((c) => c.id === clientId) : undefined) ??
+            (qNorm
+              ? clients.find((c) =>
+                  normalizeSearchText(`${c.full_name} ${c.tax_id}`).includes(
+                    qNorm
+                  )
+                )
+              : clients[0]);
+
+          if (!match) {
+            return {
+              result: {
+                error: "No encontré ningún cliente con ese nombre o NIF.",
+              },
+              trace: { name, label, summary: "Cliente no encontrado", ok: false },
+            };
+          }
+
+          const nav: AssistantNavigationTarget = {
+            href: `/app/clientes/${match.id}`,
+            label: match.full_name,
+          };
+          return {
+            result: { ok: true, opened: nav.label, href: nav.href },
+            trace: { name, label, summary: `Abriendo ${match.full_name}`, ok: true },
+            navigateTo: nav,
+          };
+        }
+
+        // target_type === "expediente"
+        const explicitId =
+          typeof args.matter_id === "string" ? args.matter_id.trim() : "";
+        const [{ data: mattersData }, { data: clientsData }] = await Promise.all([
+          supabase
+            .from("matters")
+            .select("id, client_id, reference_number, title, status, updated_at")
+            .eq("user_id", userId)
+            .order("updated_at", { ascending: false })
+            .limit(100),
+          supabase.from("clients").select("id, full_name").eq("user_id", userId),
+        ]);
+
+        const clientMap = new Map(
+          (clientsData ?? []).map((c) => [c.id, c.full_name])
+        );
+        const matters = (mattersData ?? []) as Array<{
+          id: string;
+          client_id: string;
+          reference_number: string;
+          title: string;
+          status: string;
+        }>;
+
+        if (matters.length === 0) {
+          return {
+            result: { error: "Todavía no hay expedientes creados en tu despacho." },
+            trace: { name, label, summary: "Sin expedientes", ok: false },
+          };
+        }
+
+        const qNorm = normalizeSearchText(query);
+        let match = explicitId
+          ? matters.find((m) => m.id === explicitId)
+          : undefined;
+
+        if (!match && qNorm) {
+          match =
+            matters.find(
+              (m) => normalizeSearchText(m.reference_number) === qNorm
+            ) ??
+            matters.find((m) =>
+              normalizeSearchText(
+                `${m.reference_number} ${m.title} ${clientMap.get(m.client_id) ?? ""}`
+              ).includes(qNorm)
+            );
+        }
+
+        if (!match && !qNorm) {
+          match = matters[0];
+        }
+
+        if (!match) {
+          return {
+            result: {
+              error: `No encontré ningún expediente que coincida con "${query}".`,
+              available_matters: matters.slice(0, 6).map((m) => ({
+                reference_number: m.reference_number,
+                title: m.title,
+                client_name: clientMap.get(m.client_id) ?? "",
+              })),
+            },
+            trace: { name, label, summary: "Expediente no localizado", ok: false },
+          };
+        }
+
+        const nav: AssistantNavigationTarget = {
+          href: `/app/expedientes/${match.id}`,
+          label: `${match.reference_number} · ${match.title}`,
+        };
+        return {
+          result: {
+            ok: true,
+            opened: nav.label,
+            href: nav.href,
+            matter_id: match.id,
+            reference_number: match.reference_number,
+            title: match.title,
+            client_name: clientMap.get(match.client_id) ?? "",
+          },
+          trace: {
+            name,
+            label,
+            summary: `Abriendo exp. ${match.reference_number}`,
+            ok: true,
+          },
+          navigateTo: nav,
         };
       }
 
@@ -793,6 +1050,177 @@ export async function executeLexoraTool(
             summary: `Creado ${itemType} (${dueDate})`,
             ok: true,
           },
+        };
+      }
+
+      case "crear_expediente": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "No se puede crear el expediente porque el correo del usuario no está verificado.",
+            },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const title = String(args.title ?? "").trim().slice(0, 180);
+        const clientName = String(args.client_name ?? "").trim().slice(0, 160);
+        const explicitClientId =
+          typeof args.client_id === "string" ? args.client_id.trim() : "";
+
+        if (title.length < 2) {
+          return {
+            result: { error: "Falta el título del nuevo expediente." },
+            trace: { name, label, summary: "Título incompleto", ok: false },
+          };
+        }
+
+        let resolvedClientId = "";
+        let resolvedClientName = clientName;
+
+        const { data: clientsData } = await supabase
+          .from("clients")
+          .select("id, full_name")
+          .eq("user_id", userId)
+          .limit(100);
+
+        const clients = (clientsData ?? []) as Array<{
+          id: string;
+          full_name: string;
+        }>;
+
+        if (explicitClientId) {
+          const found = clients.find((c) => c.id === explicitClientId);
+          if (found) {
+            resolvedClientId = found.id;
+            resolvedClientName = found.full_name;
+          }
+        }
+
+        if (!resolvedClientId && clientName) {
+          const qNorm = normalizeSearchText(clientName);
+          const found = clients.find((c) =>
+            normalizeSearchText(c.full_name).includes(qNorm)
+          );
+          if (found) {
+            resolvedClientId = found.id;
+            resolvedClientName = found.full_name;
+          }
+        }
+
+        if (!resolvedClientId) {
+          if (clientName.length < 2) {
+            return {
+              result: {
+                error:
+                  "Indica a qué cliente (existente o nuevo) pertenece el expediente.",
+              },
+              trace: { name, label, summary: "Cliente requerido", ok: false },
+            };
+          }
+          const { data: newClient, error: cErr } = await supabase
+            .from("clients")
+            .insert({
+              user_id: userId,
+              full_name: clientName,
+              client_type: "individual",
+              status: "active",
+            })
+            .select("id, full_name")
+            .single();
+
+          if (cErr || !newClient) {
+            return {
+              result: { error: "No se pudo crear el cliente asociado." },
+              trace: { name, label, summary: "Error creando cliente", ok: false },
+            };
+          }
+          resolvedClientId = newClient.id;
+          resolvedClientName = newClient.full_name;
+        }
+
+        // Generar siguiente referencia correlativa AAAA/NNNN
+        const year = new Date().getFullYear();
+        const prefix = `${year}/`;
+        const { data: existingRefs } = await supabase
+          .from("matters")
+          .select("reference_number")
+          .eq("user_id", userId)
+          .like("reference_number", `${prefix}%`);
+
+        let maxNum = 0;
+        for (const row of existingRefs ?? []) {
+          const num = Number.parseInt(
+            String(row.reference_number ?? "").slice(prefix.length),
+            10
+          );
+          if (Number.isFinite(num) && num > maxNum) maxNum = num;
+        }
+        const referenceNumber = `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
+
+        const allowedJurisdictions: Jurisdiction[] = [
+          "civil",
+          "mercantil",
+          "familia",
+          "penal",
+          "social",
+          "contencioso",
+          "administrativa",
+          "extrajudicial",
+        ];
+        const rawJur = String(args.jurisdiction ?? "civil")
+          .trim()
+          .toLowerCase() as Jurisdiction;
+        const jurisdiction = allowedJurisdictions.includes(rawJur)
+          ? rawJur
+          : "civil";
+
+        const { data: createdMatter, error: mErr } = await supabase
+          .from("matters")
+          .insert({
+            user_id: userId,
+            client_id: resolvedClientId,
+            reference_number: referenceNumber,
+            title,
+            jurisdiction,
+            status: "abierto",
+            court: String(args.court ?? "").trim().slice(0, 180),
+            opposing_party: String(args.opposing_party ?? "").trim().slice(0, 180),
+            description: String(args.description ?? "").trim().slice(0, 4000),
+          })
+          .select("id, reference_number, title")
+          .single();
+
+        if (mErr || !createdMatter) {
+          return {
+            result: { error: "No se pudo crear el expediente en la base de datos." },
+            trace: { name, label, summary: "Error al crear", ok: false },
+          };
+        }
+
+        const nav: AssistantNavigationTarget = {
+          href: `/app/expedientes/${createdMatter.id}`,
+          label: `${createdMatter.reference_number} · ${createdMatter.title}`,
+        };
+
+        return {
+          result: {
+            ok: true,
+            matter_id: createdMatter.id,
+            reference_number: createdMatter.reference_number,
+            title: createdMatter.title,
+            client_name: resolvedClientName,
+            jurisdiction: JURISDICTION_LABELS[jurisdiction],
+            href: nav.href,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Creado exp. ${createdMatter.reference_number}`,
+            ok: true,
+          },
+          navigateTo: nav,
         };
       }
 

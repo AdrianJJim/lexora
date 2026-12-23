@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Type } from "@google/genai";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
-  DEFAULT_GEMINI_MODEL,
+  generateContentWithFallback,
   getGeminiClient,
   isAiConfigured,
   mapAiError,
@@ -10,6 +10,7 @@ import {
 import type { DocumentAiAnalysis } from "@/types/database";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 const MAX_INLINE_FILE_BYTES = 12 * 1024 * 1024; // 12 MB para lectura multimodal directa
@@ -131,11 +132,9 @@ Reglas:
     }
 
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: DEFAULT_GEMINI_MODEL,
+    const { response } = await generateContentWithFallback(ai, {
       contents: [{ role: "user", parts }],
       config: {
-        temperature: 0.1,
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -216,6 +215,10 @@ Reglas:
 
     return NextResponse.json({ ok: true, analysis });
   } catch (err) {
+    console.error(
+      "[Lexora AI /analyze-document]",
+      err instanceof Error ? err.message : err
+    );
     return NextResponse.json(
       { ok: false, error: mapAiError(err) },
       { status: 500 }

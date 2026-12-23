@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
-  DEFAULT_GEMINI_MODEL,
+  generateContentWithFallback,
   getGeminiClient,
   isAiConfigured,
   mapAiError,
@@ -16,6 +16,7 @@ import type {
 } from "@/types/database";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 export type DraftType =
@@ -201,10 +202,8 @@ DATOS REALES DEL EXPEDIENTE:
 ${contextBlock}`;
 
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: DEFAULT_GEMINI_MODEL,
+    const { response } = await generateContentWithFallback(ai, {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      config: { temperature: 0.3 },
     });
 
     const draft = response.text?.trim() || "";
@@ -221,6 +220,10 @@ ${contextBlock}`;
       draft,
     });
   } catch (err) {
+    console.error(
+      "[Lexora AI /draft]",
+      err instanceof Error ? err.message : err
+    );
     return NextResponse.json(
       { ok: false, error: mapAiError(err) },
       { status: 500 }

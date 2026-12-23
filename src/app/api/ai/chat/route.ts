@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { Content, Part } from "@google/genai";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
-  DEFAULT_GEMINI_MODEL,
+  generateContentWithFallback,
   getGeminiClient,
   isAiConfigured,
   mapAiError,
@@ -10,10 +10,12 @@ import {
 import {
   executeLexoraTool,
   LEXORA_TOOL_DECLARATIONS,
+  type AssistantNavigationTarget,
   type ToolTraceItem,
 } from "@/lib/ai/tools";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_TOOL_ROUNDS = 6;
@@ -213,9 +215,10 @@ ${screenHint}
 REGLAS ESTRICTAS:
 1. Consulta siempre los datos reales del despacho mediante tus herramientas antes de responder sobre clientes, expedientes, documentos o plazos. Nunca inventes expedientes, fechas, autos ni jurisprudencia.
 2. Para cualquier cálculo de plazos procesales usa SIEMPRE la herramienta "calcular_plazo_lec" (nunca sumes días hábiles de cabeza).
-3. Si el usuario te encarga anotar una actuación o crear un plazo/tarea, ejecútalo directamente con la herramienta correspondiente y luego confirma brevemente qué has registrado y en qué expediente.
-4. Responde siempre en español profesional, claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
-5. Recuerda brevemente al dar plazos o borradores que son orientativos y conviene revisarlos.`;
+3. Si el usuario te encarga anotar una actuación, crear un plazo/tarea o dar de alta/crear un expediente nuevo (con cliente y título), ejecútalo directamente con la herramienta correspondiente y confirma qué has creado.
+4. Si el usuario pide abrir, ir a o ver en pantalla un expediente, cliente o sección existente (ej. "abre el expediente 2026/0011"), usa la herramienta "abrir_ficha". Si dice simplemente "abre un expediente" de forma ambigua, aclara si desea ver uno existente (muéstrale los más recientes) o crear uno nuevo (pide cliente y asunto).
+5. Responde siempre en español profesional, claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
+6. Recuerda brevemente al dar plazos o borradores que son orientativos y conviene revisarlos.`;
 
     const contents: Content[] = [
       ...historyContents,
@@ -226,17 +229,18 @@ REGLAS ESTRICTAS:
     const toolTrace: ToolTraceItem[] = [];
     let finalReply = "";
     let mutatedData = false;
+    let navigateTo: AssistantNavigationTarget | null = null;
+    let modelUsed = "";
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const response = await ai.models.generateContent({
-        model: DEFAULT_GEMINI_MODEL,
+      const { response, model } = await generateContentWithFallback(ai, {
         contents,
         config: {
           systemInstruction,
-          temperature: 0.2,
           tools: [{ functionDeclarations: LEXORA_TOOL_DECLARATIONS }],
         },
       });
+      modelUsed = model;
 
       const functionCalls = response.functionCalls;
 
@@ -265,18 +269,26 @@ REGLAS ESTRICTAS:
         const callName = call.name ?? "";
         const callArgs = (call.args ?? {}) as Record<string, unknown>;
 
-        const { result, trace } = await executeLexoraTool(callName, callArgs, {
-          supabase,
-          userId: user.id,
-          emailVerified: Boolean(user.email_confirmed_at),
-          currentMatterId,
-        });
+        const { result, trace, navigateTo: toolNav } = await executeLexoraTool(
+          callName,
+          callArgs,
+          {
+            supabase,
+            userId: user.id,
+            emailVerified: Boolean(user.email_confirmed_at),
+            currentMatterId,
+          }
+        );
 
         toolTrace.push(trace);
+        if (toolNav) {
+          navigateTo = toolNav;
+        }
         if (
           trace.ok &&
           (callName === "anotar_actuacion" ||
-            callName === "crear_plazo_o_tarea")
+            callName === "crear_plazo_o_tarea" ||
+            callName === "crear_expediente")
         ) {
           mutatedData = true;
         }
@@ -322,8 +334,11 @@ REGLAS ESTRICTAS:
       reply: finalReply,
       toolTrace,
       mutatedData,
+      navigateTo,
+      modelUsed,
     });
   } catch (err) {
+    console.error("[Lexora AI /chat]", err instanceof Error ? err.message : err);
     return NextResponse.json(
       { ok: false, error: mapAiError(err) },
       { status: 500 }

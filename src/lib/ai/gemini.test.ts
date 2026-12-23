@@ -1,13 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GoogleGenAI, Model } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { mapAiError } from "./gemini";
+import {
+  generateContentWithFallback,
+  isRetryableModelError,
+  mapAiError,
+  rankDiscoveredModels,
+  resetCachedGeminiModel,
+} from "./gemini";
 import {
   executeLexoraTool,
   LEXORA_TOOL_DECLARATIONS,
   LEXORA_TOOL_LABELS,
 } from "./tools";
 
-describe("mapAiError", () => {
+describe("mapAiError y resiliencia de modelos Gemini", () => {
+  beforeEach(() => {
+    resetCachedGeminiModel();
+  });
+
   it("traduce falta de API key a mensaje claro en español", () => {
     expect(mapAiError(new Error("GEMINI_API_KEY_MISSING"))).toContain(
       "GEMINI_API_KEY"
@@ -40,20 +51,85 @@ describe("mapAiError", () => {
       "No se pudo completar la consulta con la IA. Inténtalo de nuevo en unos segundos."
     );
   });
+
+  it("identifica correctamente errores recuperables de modelo", () => {
+    expect(isRetryableModelError(new Error("404 NOT_FOUND"))).toBe(true);
+    expect(
+      isRetryableModelError(new Error("models/gemini-2.5-flash is no longer available"))
+    ).toBe(true);
+    expect(
+      isRetryableModelError(new Error("429 Quota exceeded, limit: 0"))
+    ).toBe(true);
+    expect(isRetryableModelError(new Error("API_KEY_INVALID"))).toBe(false);
+  });
+
+  it("ordena los modelos descubiertos priorizando Flash más reciente y excluyendo modelos no textuales", () => {
+    const models: Model[] = [
+      { name: "models/text-embedding-004", supportedActions: ["embedContent"] },
+      { name: "models/gemini-2.5-pro", supportedActions: ["generateContent"] },
+      { name: "models/gemini-3.5-flash-lite", supportedActions: ["generateContent"] },
+      { name: "models/gemini-3.8-flash", supportedActions: ["generateContent"] },
+      { name: "models/gemini-3.1-flash-image", supportedActions: ["generateContent"] },
+      { name: "models/gemini-3.9-flash-preview", supportedActions: ["generateContent"] },
+    ];
+
+    const ranked = rankDiscoveredModels(models);
+    expect(ranked).not.toContain("text-embedding-004");
+    expect(ranked).not.toContain("gemini-3.1-flash-image");
+    expect(ranked[0]).toBe("gemini-3.8-flash");
+    expect(ranked[1]).toBe("gemini-3.5-flash-lite");
+    expect(ranked[ranked.length - 1]).toBe("gemini-2.5-pro");
+  });
+
+  it("hace fallback automático y descubrimiento dinámico con models.list() cuando los modelos por defecto dan 404", async () => {
+    const generateContent = vi.fn(async ({ model }: { model: string }) => {
+      if (model === "gemini-4.0-flash") {
+        return { text: "OK desde modelo descubierto" };
+      }
+      throw new Error(`404 models/${model} is not found`);
+    });
+
+    const list = vi.fn(async () => ({
+      async *[Symbol.asyncIterator]() {
+        yield {
+          name: "models/gemini-2.5-flash-live",
+          supportedActions: ["generateContent"],
+        };
+        yield {
+          name: "models/gemini-4.0-flash",
+          supportedActions: ["generateContent"],
+        };
+      },
+    }));
+
+    const fakeAi = {
+      models: { generateContent, list },
+    } as unknown as GoogleGenAI;
+
+    const { response, model } = await generateContentWithFallback(fakeAi, {
+      contents: [{ role: "user", parts: [{ text: "Hola" }] }],
+    });
+
+    expect(model).toBe("gemini-4.0-flash");
+    expect(response.text).toBe("OK desde modelo descubierto");
+    expect(list).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("herramientas del Asistente IA de Lexora", () => {
-  it("declara las 8 herramientas con etiqueta legible en español", () => {
+  it("declara las 10 herramientas con etiqueta legible en español", () => {
     const names = LEXORA_TOOL_DECLARATIONS.map((d) => d.name);
     expect(names).toEqual([
       "listar_clientes",
       "listar_expedientes",
       "obtener_expediente",
+      "abrir_ficha",
       "buscar_en_documentos",
       "listar_plazos",
       "calcular_plazo_lec",
       "anotar_actuacion",
       "crear_plazo_o_tarea",
+      "crear_expediente",
     ]);
 
     for (const name of names) {
@@ -101,5 +177,13 @@ describe("herramientas del Asistente IA de Lexora", () => {
     );
     expect(dlRes.trace.ok).toBe(false);
     expect(String(dlRes.result.error)).toContain("verificado");
+
+    const matRes = await executeLexoraTool(
+      "crear_expediente",
+      { title: "Nuevo asunto", client_name: "Cliente prueba" },
+      { supabase: dummySupabase, userId: "user-test", emailVerified: false }
+    );
+    expect(matRes.trace.ok).toBe(false);
+    expect(String(matRes.result.error)).toContain("verificado");
   });
 });
