@@ -144,7 +144,8 @@ export function AiAssistantView({
           pathname: "/app/asistente",
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         ok?: boolean;
         conversationId?: string | null;
         reply?: string;
@@ -152,7 +153,17 @@ export function AiAssistantView({
         mutatedData?: boolean;
         navigateTo?: AssistantNavigationTarget | null;
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        setError(
+          res.status === 504
+            ? "El servidor tardó demasiado en responder. Inténtalo de nuevo con una consulta más breve."
+            : "El servidor devolvió una respuesta inesperada. Inténtalo de nuevo."
+        );
+        return;
+      }
 
       if (!res.ok || !data.ok || !data.reply) {
         setError(data.error ?? "No se pudo obtener respuesta del asistente.");

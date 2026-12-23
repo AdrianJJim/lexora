@@ -18,7 +18,65 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MAX_TOOL_ROUNDS = 6;
+const MAX_TOOL_ROUNDS = 4;
+
+interface DirectOpenIntent {
+  target_type: "expediente" | "cliente" | "seccion";
+  query?: string;
+  section?: string;
+}
+
+/**
+ * Detecta órdenes simples e inequívocas de navegación ("ábreme el expediente 2026/0014",
+ * "abre el cliente MercaSur", "llévame a plazos") para resolverlas en ~150 ms sin esperar
+ * dos viajes al modelo de IA.
+ */
+function parseDirectOpenIntent(rawMessage: string): DirectOpenIntent | null {
+  const msg = rawMessage.trim().replace(/[.!]+$/, "").trim();
+  if (!msg || msg.length > 100) return null;
+  // Si hay pregunta o instrucción compuesta ("y dime...", "y anota..."), dejarlo al LLM
+  if (/[?¿]/.test(msg) || /\s+(?:y|e|para|sobre|con)\s+/i.test(msg)) {
+    return null;
+  }
+
+  const matterMatch =
+    /^(?:por favor\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame)\s+(?:el\s+)?(?:expediente|asunto)\s+(.+)$/i.exec(
+      msg
+    );
+  if (matterMatch) {
+    const target = matterMatch[1].trim();
+    if (
+      target &&
+      !/^(?:nuevo|nueva|uno|un)\b/i.test(target)
+    ) {
+      return { target_type: "expediente", query: target };
+    }
+  }
+
+  const clientMatch =
+    /^(?:por favor\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame)\s+(?:el\s+|la\s+)?(?:cliente|ficha de(?:l cliente)?)\s+(.+)$/i.exec(
+      msg
+    );
+  if (clientMatch) {
+    const target = clientMatch[1].trim();
+    if (target && !/^(?:nuevo|nueva|uno|un)\b/i.test(target)) {
+      return { target_type: "cliente", query: target };
+    }
+  }
+
+  const sectionMatch =
+    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+)?(inicio|clientes|expedientes|documentos|plazos|perfil)$/i.exec(
+      msg
+    );
+  if (sectionMatch) {
+    return {
+      target_type: "seccion",
+      section: sectionMatch[1].toLowerCase(),
+    };
+  }
+
+  return null;
+}
 
 export async function GET(request: Request) {
   const supabase = await createServerSupabaseClient();
@@ -201,6 +259,91 @@ export async function POST(request: Request) {
       }
     }
 
+    // Vía ultrarrápida (~150 ms) para órdenes directas de abrir expediente/cliente/sección
+    const directOpen = parseDirectOpenIntent(userMessage);
+    if (directOpen) {
+      const { result, trace, navigateTo } = await executeLexoraTool(
+        "abrir_ficha",
+        directOpen as unknown as Record<string, unknown>,
+        {
+          supabase,
+          userId: user.id,
+          emailVerified: Boolean(user.email_confirmed_at),
+          currentMatterId,
+        }
+      );
+
+      if (trace.ok && navigateTo) {
+        const quickReply = `Abriendo **${navigateTo.label}** en pantalla.`;
+        if (persist && conversationId) {
+          await supabase.from("ai_messages").insert({
+            user_id: user.id,
+            conversation_id: conversationId,
+            role: "assistant",
+            content: quickReply,
+            tool_calls: [trace],
+          });
+          await supabase
+            .from("ai_conversations")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("id", conversationId)
+            .eq("user_id", user.id);
+        }
+
+        return NextResponse.json({
+          ok: true,
+          conversationId,
+          reply: quickReply,
+          toolTrace: [trace],
+          mutatedData: false,
+          navigateTo,
+          modelUsed: "direct-nav",
+        });
+      }
+      // Si no se encontró el expediente/cliente exacto, devolvemos un aviso inmediato y útil
+      if (result.error) {
+        const available = Array.isArray(result.available_matters)
+          ? (result.available_matters as Array<{
+              reference_number: string;
+              title: string;
+              client_name?: string;
+            }>)
+          : [];
+        const suggestionLines =
+          available.length > 0
+            ? `\n\nExpedientes disponibles:\n${available
+                .map(
+                  (m) =>
+                    `- **${m.reference_number}** · ${m.title}${
+                      m.client_name ? ` (${m.client_name})` : ""
+                    }`
+                )
+                .join("\n")}`
+            : "";
+        const notFoundReply = `${String(result.error)}${suggestionLines}`;
+
+        if (persist && conversationId) {
+          await supabase.from("ai_messages").insert({
+            user_id: user.id,
+            conversation_id: conversationId,
+            role: "assistant",
+            content: notFoundReply,
+            tool_calls: [trace],
+          });
+        }
+
+        return NextResponse.json({
+          ok: true,
+          conversationId,
+          reply: notFoundReply,
+          toolTrace: [trace],
+          mutatedData: false,
+          navigateTo: null,
+          modelUsed: "direct-nav",
+        });
+      }
+    }
+
     const todayIso = new Date().toISOString().slice(0, 10);
     const screenHint = currentMatterId
       ? `El abogado tiene abierto ahora mismo el expediente con ID ${currentMatterId}. Si habla de "este asunto" o "este expediente", consulta directamente ese matter_id.`
@@ -299,6 +442,16 @@ REGLAS ESTRICTAS:
             response: result,
           },
         });
+      }
+
+      // Si la única herramienta ejecutada fue abrir_ficha con éxito, evitar un segundo viaje al LLM
+      if (
+        functionCalls.length === 1 &&
+        functionCalls[0]?.name === "abrir_ficha" &&
+        navigateTo
+      ) {
+        finalReply = `Abriendo **${navigateTo.label}** en pantalla.`;
+        break;
       }
 
       contents.push({

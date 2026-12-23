@@ -1,20 +1,23 @@
 import {
   GoogleGenAI,
+  ThinkingLevel,
   type GenerateContentParameters,
   type GenerateContentResponse,
   type Model,
 } from "@google/genai";
 
 export const PREFERRED_GEMINI_MODELS = [
-  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-2.5-flash",
+  "gemini-3.8-flash",
   "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
 ] as const;
 
 export const DEFAULT_GEMINI_MODEL =
   process.env.GEMINI_MODEL?.trim() || PREFERRED_GEMINI_MODELS[0];
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 18_000;
 
 let cachedWorkingModel: string | null = null;
 
@@ -31,7 +34,17 @@ export function getGeminiClient(): GoogleGenAI {
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY_MISSING");
   }
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: DEFAULT_REQUEST_TIMEOUT_MS,
+      retryOptions: {
+        // Sin bucles silenciosos de backoff exponencial (5 intentos x 60s)
+        // que bloqueaban serverless functions en Vercel ante 429/503.
+        attempts: 1,
+      },
+    },
+  });
 }
 
 export function isRetryableModelError(err: unknown): boolean {
@@ -45,8 +58,40 @@ export function isRetryableModelError(err: unknown): boolean {
     lower.includes("no longer available") ||
     lower.includes("not supported for generatecontent") ||
     lower.includes("deprecated") ||
-    lower.includes("limit: 0")
+    lower.includes("limit: 0") ||
+    lower.includes("503") ||
+    lower.includes("overloaded") ||
+    lower.includes("unavailable")
   );
+}
+
+function isThinkingConfigError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const lower = raw.toLowerCase();
+  return lower.includes("thinking") && (lower.includes("400") || lower.includes("invalid") || lower.includes("unsupported"));
+}
+
+function applyFastThinkingConfig(
+  model: string,
+  config: GenerateContentParameters["config"],
+  fastMode: boolean
+): GenerateContentParameters["config"] {
+  if (!fastMode) return config;
+  if (config?.thinkingConfig) return config;
+
+  if (model.startsWith("gemini-3")) {
+    return {
+      ...config,
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    };
+  }
+  if (model.startsWith("gemini-2.5")) {
+    return {
+      ...config,
+      thinkingConfig: { thinkingBudget: 0 },
+    };
+  }
+  return config;
 }
 
 const EXCLUDED_MODEL_PATTERN =
@@ -97,11 +142,16 @@ async function discoverGenerateContentModels(
   ai: GoogleGenAI
 ): Promise<string[]> {
   try {
-    const pager = await ai.models.list();
+    const pager = await ai.models.list({ config: { pageSize: 50 } });
+    // Leer únicamente la primera página para mantener latencia mínima
+    const page = Array.isArray(pager.page) ? pager.page : [];
+    if (page.length > 0) {
+      return rankDiscoveredModels(page);
+    }
     const collected: Model[] = [];
     for await (const model of pager) {
       collected.push(model);
-      if (collected.length >= 100) break;
+      if (collected.length >= 50) break;
     }
     return rankDiscoveredModels(collected);
   } catch {
@@ -109,10 +159,36 @@ async function discoverGenerateContentModels(
   }
 }
 
+async function invokeSingleModel(
+  ai: GoogleGenAI,
+  model: string,
+  request: Omit<GenerateContentParameters, "model">,
+  fastMode: boolean
+): Promise<GenerateContentResponse> {
+  const tunedConfig = applyFastThinkingConfig(model, request.config, fastMode);
+  try {
+    return await ai.models.generateContent({
+      ...request,
+      config: tunedConfig,
+      model,
+    });
+  } catch (err) {
+    if (fastMode && tunedConfig !== request.config && isThinkingConfigError(err)) {
+      return await ai.models.generateContent({
+        ...request,
+        model,
+      });
+    }
+    throw err;
+  }
+}
+
 export async function generateContentWithFallback(
   ai: GoogleGenAI,
-  request: Omit<GenerateContentParameters, "model">
+  request: Omit<GenerateContentParameters, "model">,
+  options?: { fastMode?: boolean }
 ): Promise<{ response: GenerateContentResponse; model: string }> {
+  const fastMode = options?.fastMode ?? true;
   const candidates: string[] = [];
   const pushUnique = (id: string | null | undefined) => {
     const clean = id?.trim();
@@ -133,10 +209,7 @@ export async function generateContentWithFallback(
   for (const model of candidates) {
     tried.add(model);
     try {
-      const response = await ai.models.generateContent({
-        ...request,
-        model,
-      });
+      const response = await invokeSingleModel(ai, model, request, fastMode);
       cachedWorkingModel = model;
       return { response, model };
     } catch (err) {
@@ -159,10 +232,7 @@ export async function generateContentWithFallback(
     tried.add(model);
     extraTries++;
     try {
-      const response = await ai.models.generateContent({
-        ...request,
-        model,
-      });
+      const response = await invokeSingleModel(ai, model, request, fastMode);
       cachedWorkingModel = model;
       return { response, model };
     } catch (err) {
@@ -171,7 +241,7 @@ export async function generateContentWithFallback(
         throw err;
       }
     }
-    if (extraTries >= 4) break;
+    if (extraTries >= 3) break;
   }
 
   throw lastError ?? new Error("404 No compatible Gemini model available");
@@ -202,7 +272,7 @@ export function mapAiError(err: unknown): string {
   if (lower.includes("safety") || lower.includes("blocked")) {
     return "La respuesta fue bloqueada por los filtros de seguridad del proveedor de IA.";
   }
-  if (lower.includes("timeout") || lower.includes("abort")) {
+  if (lower.includes("timeout") || lower.includes("abort") || lower.includes("504")) {
     return "La consulta a la IA tardó demasiado tiempo. Inténtalo con una pregunta más concreta.";
   }
 
