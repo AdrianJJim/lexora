@@ -48,7 +48,7 @@ begin
   if c_alba is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Alba Serrano Domínguez', 'individual', '28945112K',
+      v_user_id, 'Alba Serrano Domínguez', 'individual', '28945112A',
       'alba.serrano.demo@example.com', '612 340 891', 'C/ Asunción 42, 3ºB', 'Sevilla',
       'active', true, 'Prefiere contacto por correo electrónico por las tardes.', now() - interval '25 days'
     ) returning id into c_alba;
@@ -58,7 +58,7 @@ begin
   if c_talleres is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Talleres Guadalquivir S.L.', 'company', 'B41982301',
+      v_user_id, 'Talleres Guadalquivir S.L.', 'company', 'B41982307',
       'administracion.guadalquivir@example.com', '954 710 225', 'Pol. Ind. La Isla, Nave 14', 'Dos Hermanas',
       'active', true, 'Persona de contacto: Javier Morales (gerente).', now() - interval '18 days'
     ) returning id into c_talleres;
@@ -68,7 +68,7 @@ begin
   if c_martin is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Martín Herrera Campos', 'individual', '75410988M',
+      v_user_id, 'Martín Herrera Campos', 'individual', '75410988Z',
       'martin.herrera.demo@example.com', '644 519 023', 'Av. de Andalucía 18, 1ºA', 'Málaga',
       'active', false, 'Pendiente de firmar hoja de encargo y consentimiento RGPD en la próxima reunión.', now() - interval '10 days'
     ) returning id into c_martin;
@@ -78,7 +78,7 @@ begin
   if c_triana is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Inmobiliaria Triana Norte S.L.', 'company', 'B90114582',
+      v_user_id, 'Inmobiliaria Triana Norte S.L.', 'company', 'B90114588',
       'legal.triananorte@example.com', '954 338 110', 'C/ San Jacinto 74, Local 2', 'Sevilla',
       'active', true, 'Gestiona 14 locales comerciales en alquiler. Facturación mensual.', now() - interval '32 days'
     ) returning id into c_triana;
@@ -88,7 +88,7 @@ begin
   if c_lucia is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Lucía Benítez Paredes', 'individual', '30918442P',
+      v_user_id, 'Lucía Benítez Paredes', 'individual', '30918442W',
       'lucia.benitez.demo@example.com', '689 201 447', 'C/ Cruz Conde 9', 'Córdoba',
       'potential', false, 'Primera consulta sobre herencia sin testamento. Presupuesto enviado.', now() - interval '3 days'
     ) returning id into c_lucia;
@@ -98,7 +98,7 @@ begin
   if c_aljarafe is null then
     insert into public.clients (user_id, full_name, client_type, tax_id, email, phone, address, city, status, rgpd_consent, notes, created_at)
     values (
-      v_user_id, 'Distribuciones Aljarafe S.A.', 'company', 'A41009871',
+      v_user_id, 'Distribuciones Aljarafe S.A.', 'company', 'A41009879',
       'contabilidad.aljarafe@example.com', '955 601 840', 'Av. de los Descubrimientos 5', 'Mairena del Aljarafe',
       'inactive', true, 'Asunto finalizado en 2025. Mantener en archivo histórico.', now() - interval '60 days'
     ) returning id into c_aljarafe;

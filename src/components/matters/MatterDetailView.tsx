@@ -100,6 +100,9 @@ export function MatterDetailView({
   const [activityType, setActivityType] = useState<ActivityType>("actuacion");
   const [activityTitle, setActivityTitle] = useState("");
   const [activityBody, setActivityBody] = useState("");
+  const [activityDate, setActivityDate] = useState(
+    () => new Date().toISOString().slice(0, 10)
+  );
   const [activityBusy, setActivityBusy] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
 
@@ -128,6 +131,7 @@ export function MatterDetailView({
         activityType,
         title: activityTitle.trim(),
         body: activityBody.trim(),
+        occurredAt: activityDate ? `${activityDate}T12:00:00` : undefined,
       });
 
       if (!result.ok) {
@@ -483,27 +487,45 @@ export function MatterDetailView({
             )}
 
             <form onSubmit={handleAddActivity} className="space-y-3" noValidate>
-              <div className="space-y-1">
-                <label
-                  htmlFor="act-type"
-                  className="block text-xs font-medium text-[var(--dd-text-secondary)]"
-                >
-                  Tipo
-                </label>
-                <select
-                  id="act-type"
-                  value={activityType}
-                  onChange={(e) => setActivityType(e.target.value as ActivityType)}
-                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-                >
-                  {Object.entries(ACTIVITY_TYPE_LABELS)
-                    .filter(([key]) => key !== "ia")
-                    .map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                </select>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="act-type"
+                    className="block text-xs font-medium text-[var(--dd-text-secondary)]"
+                  >
+                    Tipo
+                  </label>
+                  <select
+                    id="act-type"
+                    value={activityType}
+                    onChange={(e) => setActivityType(e.target.value as ActivityType)}
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  >
+                    {Object.entries(ACTIVITY_TYPE_LABELS)
+                      .filter(([key]) => key !== "ia")
+                      .map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="act-date"
+                    className="block text-xs font-medium text-[var(--dd-text-secondary)]"
+                  >
+                    Fecha
+                  </label>
+                  <input
+                    id="act-date"
+                    type="date"
+                    value={activityDate}
+                    onChange={(e) => setActivityDate(e.target.value)}
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1">

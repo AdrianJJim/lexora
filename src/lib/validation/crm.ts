@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isValidSpanishTaxId,
+  normalizeSpanishTaxId,
+} from "@/lib/validation/spanish-tax-id";
 
 export const clientSchema = z.object({
   fullName: z
@@ -7,7 +11,17 @@ export const clientSchema = z.object({
     .min(2, "Introduce el nombre o razón social del cliente.")
     .max(150, "El nombre es demasiado largo."),
   clientType: z.enum(["individual", "company"]).default("individual"),
-  taxId: z.string().trim().max(30, "NIF/CIF demasiado largo.").optional().default(""),
+  taxId: z
+    .string()
+    .trim()
+    .max(30, "NIF/CIF demasiado largo.")
+    .optional()
+    .default("")
+    .transform((val) => normalizeSpanishTaxId(val))
+    .refine(
+      (val) => isValidSpanishTaxId(val),
+      "El NIF, NIE o CIF no tiene un formato o letra de control válida."
+    ),
   email: z
     .string()
     .trim()

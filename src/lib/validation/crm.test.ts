@@ -8,17 +8,32 @@ import {
 } from "@/lib/crm/constants";
 
 describe("CRM validation schemas", () => {
-  it("validates a complete client record and allows empty optional email", () => {
+  it("validates a complete client record with valid Spanish CIF and allows empty optional email", () => {
     const valid = clientSchema.safeParse({
       fullName: "Construcciones Sur S.L.",
       clientType: "company",
-      taxId: "B41234567",
+      taxId: "B41234568",
       email: "",
       phone: "600 112 233",
       status: "active",
       rgpdConsent: true,
     });
     expect(valid.success).toBe(true);
+
+    const validDni = clientSchema.safeParse({
+      fullName: "Ana López",
+      taxId: "12345678z",
+    });
+    expect(validDni.success).toBe(true);
+    if (validDni.success) {
+      expect(validDni.data.taxId).toBe("12345678Z");
+    }
+
+    const invalidTaxId = clientSchema.safeParse({
+      fullName: "Ana López",
+      taxId: "12345678A",
+    });
+    expect(invalidTaxId.success).toBe(false);
 
     const invalidEmail = clientSchema.safeParse({
       fullName: "Ana López",

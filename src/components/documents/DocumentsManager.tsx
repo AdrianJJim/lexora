@@ -4,11 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowUpDown,
   Eye,
   FileText,
+  HardDrive,
   Search,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import type { DocumentCategory, DocumentRecord } from "@/types/database";
 import {
@@ -33,6 +36,8 @@ export interface DocumentListItem extends DocumentRecord {
   matter_title?: string;
 }
 
+type DocSortOption = "date_desc" | "date_asc" | "name_asc";
+
 interface DocumentsManagerProps {
   documents: DocumentListItem[];
   clients: SimpleClientOption[];
@@ -49,15 +54,35 @@ export function DocumentsManager({
   const [categoryFilter, setCategoryFilter] = useState<DocumentCategory | "all">(
     "all"
   );
+  const [clientFilter, setClientFilter] = useState<string>("all");
+  const [matterFilter, setMatterFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<DocSortOption>("date_desc");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [viewingDoc, setViewingDoc] = useState<DocumentRecord | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<DocumentListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const totalStorageBytes = useMemo(
+    () => documents.reduce((sum, doc) => sum + (doc.size_bytes || 0), 0),
+    [documents]
+  );
+
+  const hasActiveFilters =
+    query.trim() !== "" ||
+    categoryFilter !== "all" ||
+    clientFilter !== "all" ||
+    matterFilter !== "all";
+
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
-    return documents.filter((doc) => {
+    const matches = documents.filter((doc) => {
       if (categoryFilter !== "all" && doc.category !== categoryFilter) {
+        return false;
+      }
+      if (clientFilter !== "all" && (doc.client_id ?? "") !== clientFilter) {
+        return false;
+      }
+      if (matterFilter !== "all" && (doc.matter_id ?? "") !== matterFilter) {
         return false;
       }
       if (!q) return true;
@@ -66,7 +91,28 @@ export function DocumentsManager({
       );
       return hay.includes(q);
     });
-  }, [documents, query, categoryFilter]);
+
+    return [...matches].sort((a, b) => {
+      if (sortBy === "date_asc") {
+        return (
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+      }
+      if (sortBy === "name_asc") {
+        return a.name.localeCompare(b.name, "es", { sensitivity: "base" });
+      }
+      return (
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    });
+  }, [documents, query, categoryFilter, clientFilter, matterFilter, sortBy]);
+
+  function resetFilters() {
+    setQuery("");
+    setCategoryFilter("all");
+    setClientFilter("all");
+    setMatterFilter("all");
+  }
 
   async function handleConfirmDelete() {
     if (!deletingDoc) return;
@@ -92,9 +138,16 @@ export function DocumentsManager({
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Documentos
           </h1>
-          <p className="text-sm text-[var(--dd-text-secondary)]">
-            Archivo del despacho con vista previa integrada y búsqueda por contenido del texto.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--dd-text-secondary)]">
+            <span>
+              Archivo del despacho con vista previa integrada y búsqueda por contenido.
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs text-[var(--dd-text-muted)] tabular-nums">
+              · <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />{" "}
+              {documents.length} {documents.length === 1 ? "archivo" : "archivos"} (
+              {formatBytes(totalStorageBytes)})
+            </span>
+          </div>
         </div>
 
         <button
@@ -107,9 +160,9 @@ export function DocumentsManager({
         </button>
       </div>
 
-      {/* Buscador y filtro */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1 max-w-[460px]">
+      {/* Buscador y filtros */}
+      <div className="space-y-3">
+        <div className="relative max-w-[520px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
             aria-hidden="true"
@@ -118,27 +171,100 @@ export function DocumentsManager({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, expediente o texto dentro del archivo..."
+            placeholder="Buscar por nombre, cliente, expediente o texto dentro del archivo..."
             aria-label="Buscar documentos"
             className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
 
-        <select
-          value={categoryFilter}
-          onChange={(e) =>
-            setCategoryFilter(e.target.value as DocumentCategory | "all")
-          }
-          aria-label="Filtrar por categoría"
-          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-        >
-          <option value="all">Todas las categorías</option>
-          {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Cliente:
+            </span>
+            <select
+              value={clientFilter}
+              onChange={(e) => setClientFilter(e.target.value)}
+              aria-label="Filtrar por cliente o empresa"
+              className="max-w-[200px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todos</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.full_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Expediente:
+            </span>
+            <select
+              value={matterFilter}
+              onChange={(e) => setMatterFilter(e.target.value)}
+              aria-label="Filtrar por expediente"
+              className="max-w-[200px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todos</option>
+              {matters.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.reference_number} · {m.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Categoría:
+            </span>
+            <select
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as DocumentCategory | "all")
+              }
+              aria-label="Filtrar por categoría"
+              className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todas</option>
+              {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <ArrowUpDown
+              className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
+              aria-hidden="true"
+            />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as DocSortOption)}
+              aria-label="Ordenar documentos"
+              className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="date_desc">Más recientes</option>
+              <option value="date_asc">Más antiguos</option>
+              <option value="name_asc">Nombre (A - Z)</option>
+            </select>
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Quitar filtros</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Lista */}
@@ -151,12 +277,12 @@ export function DocumentsManager({
             <p className="text-base font-semibold text-[var(--dd-text-primary)]">
               {documents.length === 0
                 ? "Todavía no hay documentos archivados"
-                : "No hay documentos que coincidan con la búsqueda"}
+                : "No hay documentos que coincidan con los filtros"}
             </p>
             <p className="text-sm text-[var(--dd-text-secondary)]">
               {documents.length === 0
                 ? "Sube escritos, resoluciones o contratos y encuéntralos buscando dentro de su texto."
-                : "Prueba con otra palabra clave o cambia la categoría."}
+                : "Prueba con otra palabra clave o limpia los filtros activos."}
             </p>
           </div>
           {documents.length === 0 && (

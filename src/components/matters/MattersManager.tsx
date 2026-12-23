@@ -391,7 +391,13 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
         matter={editingMatter}
         clients={clients}
         onClose={() => setDrawerOpen(false)}
-        onSaved={() => router.refresh()}
+        onSaved={(newMatterId) => {
+          if (!editingMatter && newMatterId) {
+            router.push(`/app/expedientes/${newMatterId}`);
+          } else {
+            router.refresh();
+          }
+        }}
       />
 
       <ConfirmDialog

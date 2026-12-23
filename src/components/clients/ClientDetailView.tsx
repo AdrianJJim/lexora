@@ -11,6 +11,7 @@ import {
   FileText,
   Mail,
   MapPin,
+  MessageCircle,
   Pencil,
   Phone,
   Plus,
@@ -122,6 +123,17 @@ export function ClientDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {client.phone && (
+              <a
+                href={`https://wa.me/${client.phone.replace(/[^\d]/g, "").length === 9 ? `34${client.phone.replace(/[^\d]/g, "")}` : client.phone.replace(/[^\d]/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[38px]"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setNewMatterOpen(true)}

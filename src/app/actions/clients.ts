@@ -38,6 +38,23 @@ export async function createClientAction(
     };
   }
 
+  // Evitar clientes duplicados con el mismo NIF/NIE/CIF dentro del despacho
+  if (parsed.data.taxId) {
+    const { data: existing } = await supabase
+      .from("clients")
+      .select("id, full_name")
+      .eq("user_id", user.id)
+      .ilike("tax_id", parsed.data.taxId)
+      .maybeSingle();
+
+    if (existing) {
+      return {
+        ok: false,
+        error: `Ya existe un cliente registrado con el NIF/CIF ${parsed.data.taxId} (${existing.full_name}).`,
+      };
+    }
+  }
+
   const { data, error } = await supabase
     .from("clients")
     .insert({
@@ -94,6 +111,23 @@ export async function updateClientAction(
       error:
         "Verifica tu correo electrónico. Hasta que no lo verifiques no podrás crear ni modificar clientes.",
     };
+  }
+
+  if (parsed.data.taxId) {
+    const { data: existing } = await supabase
+      .from("clients")
+      .select("id, full_name")
+      .eq("user_id", user.id)
+      .neq("id", clientId)
+      .ilike("tax_id", parsed.data.taxId)
+      .maybeSingle();
+
+    if (existing) {
+      return {
+        ok: false,
+        error: `El NIF/CIF ${parsed.data.taxId} ya pertenece a otro cliente (${existing.full_name}).`,
+      };
+    }
   }
 
   const { error } = await supabase
