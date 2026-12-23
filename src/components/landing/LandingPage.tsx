@@ -18,6 +18,8 @@ import {
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ScheduleCallModal } from "@/components/landing/ScheduleCallModal";
+import { LandingLexorWidget } from "@/components/ai/LandingLexorWidget";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 
 interface LandingPageProps {
   isAuthenticated: boolean;
@@ -50,9 +52,9 @@ const FEATURES = [
   },
   {
     icon: Sparkles,
-    title: "Asistente de IA que actúa por ti",
+    title: "Lexor, tu asistente IA que actúa por ti",
     description:
-      "Resume resoluciones, propone plazos para guardar en 1 clic, anota actuaciones en la bitácora y redacta borradores desde el expediente.",
+      "Resume resoluciones, propone plazos para guardar en 1 clic, da de alta registros con validaciones reales y redacta borradores desde el expediente.",
   },
   {
     icon: Lock,
@@ -224,9 +226,9 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
                 </div>
 
                 <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Asistente IA</span>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+                    <LexorAvatar size="xs" />
+                    <span>Lexor · Tu asistente IA</span>
                   </div>
                   <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
                     «Demanda contestada el 12/01. Audiencia previa señalada y plazo de
@@ -375,6 +377,7 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
         open={callModalOpen}
         onClose={() => setCallModalOpen(false)}
       />
+      {!isAuthenticated && <LandingLexorWidget />}
     </div>
   );
 }

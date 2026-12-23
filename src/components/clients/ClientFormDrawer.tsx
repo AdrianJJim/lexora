@@ -114,7 +114,7 @@ export function ClientFormDrawer({
       open={open}
       onClose={onClose}
       title={isEditing ? "Editar ficha de cliente" : "Nuevo cliente"}
-      description="Solo el nombre es obligatorio. Podrás completar el resto de datos cuando lo necesites."
+      description="Nombre o razón social y DNI / CIF / NIE son obligatorios. Se verifica su formato oficial y que no esté duplicado."
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {error && (
@@ -190,14 +190,15 @@ export function ClientFormDrawer({
               htmlFor="client-taxid"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              NIF / CIF
+              DNI / CIF / NIE *
             </label>
             <input
               id="client-taxid"
               type="text"
+              required
               value={taxId}
               onChange={(e) => setTaxId(e.target.value)}
-              placeholder="NIF / CIF"
+              placeholder="DNI / CIF / NIE"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
           </div>

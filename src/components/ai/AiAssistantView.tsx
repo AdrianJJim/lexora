@@ -11,11 +11,11 @@ import {
   MessageSquare,
   Plus,
   Send,
-  Sparkles,
   Trash2,
   Wrench,
   XCircle,
 } from "lucide-react";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import type {
   AssistantNavigationTarget,
   ToolTraceItem,
@@ -193,7 +193,7 @@ export function AiAssistantView({
         router.push(data.navigateTo.href);
       }
     } catch {
-      setError("Error de conexión con el asistente IA.");
+      setError("Error de conexión con Lexor.");
     } finally {
       setLoading(false);
     }
@@ -214,13 +214,16 @@ export function AiAssistantView({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-            Asistente IA
-          </h1>
-          <p className="text-sm text-[var(--dd-text-secondary)]">
-            Consulta tus expedientes, calcula plazos LEC o pídele que anote actuaciones y tareas directamente.
-          </p>
+        <div className="flex items-center gap-3">
+          <LexorAvatar size="md" />
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
+              Lexor
+            </h1>
+            <p className="text-sm text-[var(--dd-text-secondary)]">
+              Tu asistente IA conectado a tu despacho
+            </p>
+          </div>
         </div>
 
         <button
@@ -243,7 +246,7 @@ export function AiAssistantView({
           className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)] px-4 py-3 text-sm text-[var(--dd-warning)]"
         >
           Falta configurar <code className="font-mono text-xs">GEMINI_API_KEY</code>{" "}
-          como variable privada en el servidor para activar el Asistente IA.
+          como variable privada en el servidor para activar Lexor.
         </div>
       )}
 
@@ -308,16 +311,17 @@ export function AiAssistantView({
               </div>
             ) : messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center max-w-[600px] mx-auto space-y-6">
-                <div className="space-y-2">
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
-                    <Sparkles className="h-5 w-5" />
+                <div className="space-y-2.5">
+                  <div className="mx-auto flex justify-center">
+                    <LexorAvatar size="lg" className="shadow-[var(--dd-shadow-popover)]" />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--dd-text-primary)]">
-                    ¿En qué te ayudo hoy con tu despacho?
+                    Hola, soy Lexor. ¿En qué te ayudo hoy?
                   </h2>
                   <p className="text-sm text-[var(--dd-text-secondary)]">
-                    Puedo consultar tus clientes, expedientes, documentos y plazos,
-                    calcular vencimientos LEC o registrar actuaciones y tareas por ti.
+                    Puedo consultar y abrir tus clientes, expedientes, documentos y
+                    plazos, calcular vencimientos LEC o dar de alta registros con
+                    las mismas validaciones del despacho.
                   </p>
                 </div>
 
@@ -367,32 +371,46 @@ export function AiAssistantView({
                     )}
 
                     <div
-                      className={`max-w-[85%] rounded-[var(--dd-radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                        msg.role === "user"
-                          ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
-                          : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                      className={`flex items-start gap-2.5 max-w-[88%] ${
+                        msg.role === "user" ? "flex-row-reverse" : ""
                       }`}
                     >
-                      {msg.content}
-                    </div>
+                      {msg.role === "assistant" && (
+                        <LexorAvatar size="sm" className="mt-0.5" />
+                      )}
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <div
+                          className={`rounded-[var(--dd-radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                            msg.role === "user"
+                              ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
+                              : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                          }`}
+                        >
+                          {msg.content}
+                        </div>
 
-                    {msg.navigateTo && (
-                      <Link
-                        href={msg.navigateTo.href}
-                        className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
-                      >
-                        <span>Abrir {msg.navigateTo.label}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    )}
+                        {msg.navigateTo && (
+                          <Link
+                            href={msg.navigateTo.href}
+                            className="inline-flex w-fit items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+                          >
+                            <span>Abrir {msg.navigateTo.label}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ))}
 
                 {loading && (
-                  <div className="flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-xs text-[var(--dd-text-secondary)] w-fit">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
-                    <Wrench className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
-                    <span>Consultando tu despacho y preparando respuesta...</span>
+                  <div className="flex items-center gap-2.5">
+                    <LexorAvatar size="sm" />
+                    <div className="flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-xs text-[var(--dd-text-secondary)] w-fit">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
+                      <Wrench className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
+                      <span>Lexor está consultando tu despacho...</span>
+                    </div>
                   </div>
                 )}
               </>
@@ -421,8 +439,8 @@ export function AiAssistantView({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Escribe tu consulta o encargo (ej. «Anota en el 2026/0011 que el cliente confirma la vista»)..."
-                aria-label="Mensaje para el asistente IA"
+                placeholder="Escribe a Lexor (ej. «Ábreme el 2026/0014» o «Da de alta un cliente nuevo»)..."
+                aria-label="Mensaje para Lexor"
                 className="flex-1 resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
               />
               <button

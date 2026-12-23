@@ -43,7 +43,7 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   llamada: "Llamada",
   escrito: "Escrito",
   notificacion: "Notificación",
-  ia: "Asistente IA",
+  ia: "Lexor",
 };
 
 export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {

@@ -76,11 +76,27 @@ export async function createMatterAction(
       };
     }
 
+    // Evitar duplicados de DNI/CIF/NIE dentro del despacho
+    const { data: existingClient } = await supabase
+      .from("clients")
+      .select("id, full_name")
+      .eq("user_id", user.id)
+      .ilike("tax_id", parsed.data.newClientTaxId)
+      .maybeSingle();
+
+    if (existingClient) {
+      return {
+        ok: false,
+        error: `Ya existe un cliente registrado con el DNI/CIF/NIE ${parsed.data.newClientTaxId} (${existingClient.full_name}). Selecciónalo en la lista.`,
+      };
+    }
+
     const { data: createdClient, error: clientError } = await supabase
       .from("clients")
       .insert({
         user_id: user.id,
         full_name: parsed.data.newClientName,
+        tax_id: parsed.data.newClientTaxId,
         client_type: "individual",
         status: "active",
       })

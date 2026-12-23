@@ -10,10 +10,10 @@ import {
   Loader2,
   Maximize2,
   Send,
-  Sparkles,
   X,
   XCircle,
 } from "lucide-react";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import type {
   AssistantNavigationTarget,
   ToolTraceItem,
@@ -137,7 +137,7 @@ export function FloatingAiAssistant() {
         router.push(data.navigateTo.href);
       }
     } catch {
-      setError("Error de conexión con el asistente IA.");
+      setError("Error de conexión con Lexor.");
     } finally {
       setLoading(false);
     }
@@ -160,21 +160,26 @@ export function FloatingAiAssistant() {
       {open ? (
         <div
           role="dialog"
-          aria-label="Asistente IA contextual"
+          aria-label="Lexor, tu asistente IA"
           className="flex h-[540px] max-h-[82dvh] w-[390px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]"
         >
           {/* Cabecera */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-4 py-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="h-4 w-4 shrink-0 text-[var(--dd-primary)]" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <LexorAvatar size="md" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--dd-text-primary)] leading-none">
-                  Asistente IA
-                </p>
-                <p className="mt-0.5 truncate text-[11px] text-[var(--dd-text-muted)]">
-                  {currentMatterId
-                    ? "Contexto: expediente actual"
-                    : "Conectado a tu despacho"}
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-semibold text-[var(--dd-text-primary)] leading-none">
+                    Lexor
+                  </p>
+                  {currentMatterId && (
+                    <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--dd-primary-text-on-soft)] leading-none">
+                      Exp. actual
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 truncate text-[11px] text-[var(--dd-text-muted)]">
+                  Tu asistente IA conectado a tu despacho
                 </p>
               </div>
             </div>
@@ -203,11 +208,14 @@ export function FloatingAiAssistant() {
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
             {messages.length === 0 ? (
               <div className="space-y-3 py-3">
-                <p className="text-xs text-[var(--dd-text-secondary)]">
-                  {currentMatterId
-                    ? "Estoy viendo este expediente contigo. Puedes preguntarme o pedirme que anote una actuación o plazo:"
-                    : "Pregúntame sobre tus expedientes, clientes o plazos:"}
-                </p>
+                <div className="flex items-start gap-2.5">
+                  <LexorAvatar size="sm" className="mt-0.5" />
+                  <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
+                    {currentMatterId
+                      ? "Hola, soy Lexor y estoy viendo este expediente contigo. Pregúntame o pídeme anotar una actuación o plazo:"
+                      : "Hola, soy Lexor. Pregúntame sobre tus expedientes, clientes o plazos, o pídeme dar de alta un registro:"}
+                  </p>
+                </div>
                 <div className="space-y-1.5">
                   {contextSuggestions.map((s) => (
                     <button
@@ -247,31 +255,45 @@ export function FloatingAiAssistant() {
                     </div>
                   )}
                   <div
-                    className={`max-w-[92%] rounded-[var(--dd-radius-lg)] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
-                      m.role === "user"
-                        ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
-                        : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                    className={`flex items-start gap-2 max-w-[94%] ${
+                      m.role === "user" ? "flex-row-reverse" : ""
                     }`}
                   >
-                    {m.content}
+                    {m.role === "assistant" && (
+                      <LexorAvatar size="xs" className="mt-1" />
+                    )}
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div
+                        className={`rounded-[var(--dd-radius-lg)] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                          m.role === "user"
+                            ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
+                            : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                        }`}
+                      >
+                        {m.content}
+                      </div>
+                      {m.navigateTo && (
+                        <Link
+                          href={m.navigateTo.href}
+                          className="inline-flex w-fit items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+                        >
+                          <span>Abrir {m.navigateTo.label}</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                  {m.navigateTo && (
-                    <Link
-                      href={m.navigateTo.href}
-                      className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
-                    >
-                      <span>Abrir {m.navigateTo.label}</span>
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
-                  )}
                 </div>
               ))
             )}
 
             {loading && (
-              <div className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-secondary)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
-                <span>Consultando...</span>
+              <div className="flex items-center gap-2">
+                <LexorAvatar size="xs" />
+                <div className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-secondary)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
+                  <span>Lexor está consultando...</span>
+                </div>
               </div>
             )}
             <div ref={bottomRef} />
@@ -294,7 +316,7 @@ export function FloatingAiAssistant() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Pregúntale al asistente..."
+                placeholder="Pregúntale a Lexor..."
                 className="flex-1 resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
               />
               <button
@@ -319,11 +341,11 @@ export function FloatingAiAssistant() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Abrir Asistente IA"
-          className="inline-flex items-center gap-2 rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] px-4 py-3 text-sm font-semibold text-[var(--dd-text-on-primary)] shadow-[var(--dd-shadow-popover)] transition-transform hover:scale-[1.02] hover:bg-[var(--dd-primary-hover)]"
+          aria-label="Abrir Lexor"
+          className="inline-flex items-center gap-2.5 rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] py-2 pl-2 pr-4 text-sm font-semibold text-[var(--dd-text-on-primary)] shadow-[var(--dd-shadow-popover)] transition-transform hover:scale-[1.02] hover:bg-[var(--dd-primary-hover)]"
         >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-          <span>Asistente IA</span>
+          <LexorAvatar size="sm" className="border-white/30" />
+          <span>Lexor</span>
         </button>
       )}
     </div>

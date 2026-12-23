@@ -22,6 +22,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { FloatingAiAssistant } from "@/components/ai/FloatingAiAssistant";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import { signOutAction } from "@/app/actions/auth";
 
 interface NavItem {
@@ -51,7 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Inteligencia Artificial",
-    items: [{ label: "Asistente IA", href: "/app/asistente", icon: Sparkles }],
+    items: [{ label: "Lexor", href: "/app/asistente", icon: Sparkles }],
   },
 ];
 
@@ -70,7 +71,7 @@ function getSectionTitle(pathname: string): string {
   if (pathname.startsWith("/app/expedientes")) return "Expedientes";
   if (pathname.startsWith("/app/documentos")) return "Documentos";
   if (pathname.startsWith("/app/plazos")) return "Plazos y tareas";
-  if (pathname.startsWith("/app/asistente")) return "Asistente IA";
+  if (pathname.startsWith("/app/asistente")) return "Lexor";
   if (pathname.startsWith("/app/perfil")) return "Mi perfil";
   return "Despacho";
 }
@@ -170,14 +171,18 @@ export function AppShell({
                     : "border border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
                 }`}
               >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active
-                      ? "text-[var(--dd-primary)]"
-                      : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
-                  }`}
-                  aria-hidden="true"
-                />
+                {item.href === "/app/asistente" ? (
+                  <LexorAvatar size="xs" />
+                ) : (
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? "text-[var(--dd-primary)]"
+                        : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
                 <span>{item.label}</span>
               </Link>
             );

@@ -9,7 +9,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Asistente IA",
+  title: "Lexor",
 };
 
 export default async function AsistentePage() {

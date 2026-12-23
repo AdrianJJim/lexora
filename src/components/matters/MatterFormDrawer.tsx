@@ -30,6 +30,7 @@ export function MatterFormDrawer({
 
   const [clientId, setClientId] = useState(defaultClientId);
   const [newClientName, setNewClientName] = useState("");
+  const [newClientTaxId, setNewClientTaxId] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
   const [title, setTitle] = useState("");
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("civil");
@@ -51,6 +52,7 @@ export function MatterFormDrawer({
     if (matter) {
       setClientId(matter.client_id);
       setNewClientName("");
+      setNewClientTaxId("");
       setReferenceNumber(matter.reference_number);
       setTitle(matter.title);
       setJurisdiction(matter.jurisdiction);
@@ -66,6 +68,7 @@ export function MatterFormDrawer({
     } else {
       setClientId(defaultClientId || clients[0]?.id || "");
       setNewClientName("");
+      setNewClientTaxId("");
       setReferenceNumber("");
       setTitle("");
       setJurisdiction("civil");
@@ -88,6 +91,7 @@ export function MatterFormDrawer({
     const payload = {
       clientId,
       newClientName,
+      newClientTaxId,
       referenceNumber,
       title,
       jurisdiction,
@@ -190,22 +194,41 @@ export function MatterFormDrawer({
         </div>
 
         {!isEditing && clientId === "" && (
-          <div className="space-y-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-3.5">
-            <label
-              htmlFor="matter-new-client"
-              className="block text-xs font-semibold text-[var(--dd-primary-text-on-soft)]"
-            >
-              Nombre del nuevo cliente *
-            </label>
-            <input
-              id="matter-new-client"
-              type="text"
-              required
-              value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
-              placeholder="Nombre completo o razón social"
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-            />
+          <div className="space-y-3 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-3.5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="matter-new-client"
+                className="block text-xs font-semibold text-[var(--dd-primary-text-on-soft)]"
+              >
+                Nombre del nuevo cliente *
+              </label>
+              <input
+                id="matter-new-client"
+                type="text"
+                required
+                value={newClientName}
+                onChange={(e) => setNewClientName(e.target.value)}
+                placeholder="Nombre completo o razón social"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="matter-new-client-taxid"
+                className="block text-xs font-semibold text-[var(--dd-primary-text-on-soft)]"
+              >
+                DNI / CIF / NIE del nuevo cliente *
+              </label>
+              <input
+                id="matter-new-client-taxid"
+                type="text"
+                required
+                value={newClientTaxId}
+                onChange={(e) => setNewClientTaxId(e.target.value)}
+                placeholder="DNI / CIF / NIE"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+            </div>
           </div>
         )}
 

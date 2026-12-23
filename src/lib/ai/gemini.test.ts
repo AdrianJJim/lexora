@@ -117,7 +117,7 @@ describe("mapAiError y resiliencia de modelos Gemini", () => {
 });
 
 describe("herramientas del Asistente IA de Lexora", () => {
-  it("declara las 10 herramientas con etiqueta legible en español", () => {
+  it("declara las 11 herramientas con etiqueta legible en español", () => {
     const names = LEXORA_TOOL_DECLARATIONS.map((d) => d.name);
     expect(names).toEqual([
       "listar_clientes",
@@ -129,6 +129,7 @@ describe("herramientas del Asistente IA de Lexora", () => {
       "calcular_plazo_lec",
       "anotar_actuacion",
       "crear_plazo_o_tarea",
+      "crear_cliente",
       "crear_expediente",
     ]);
 
@@ -185,5 +186,55 @@ describe("herramientas del Asistente IA de Lexora", () => {
     );
     expect(matRes.trace.ok).toBe(false);
     expect(String(matRes.result.error)).toContain("verificado");
+  });
+
+  it("crear_cliente exige Nombre y DNI/CIF/NIE real y rechaza duplicados", async () => {
+    const dummySupabase = {} as SupabaseClient;
+
+    // 1. Sin DNI/CIF/NIE
+    const missingTax = await executeLexoraTool(
+      "crear_cliente",
+      { full_name: "Carlos Gómez", tax_id: "" },
+      { supabase: dummySupabase, userId: "user-test", emailVerified: true }
+    );
+    expect(missingTax.trace.ok).toBe(false);
+    expect(String(missingTax.result.error)).toContain("DNI");
+
+    // 2. Letra de control falsa
+    const badTax = await executeLexoraTool(
+      "crear_cliente",
+      { full_name: "Carlos Gómez", tax_id: "12345678A" },
+      { supabase: dummySupabase, userId: "user-test", emailVerified: true }
+    );
+    expect(badTax.trace.ok).toBe(false);
+    expect(String(badTax.result.error)).toContain("control");
+
+    // 3. DNI válido ya registrado (duplicado)
+    const dupSupabase = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            ilike: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: "existing-client-id",
+                  full_name: "Cliente Existente",
+                  tax_id: "12345678Z",
+                },
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    const dupRes = await executeLexoraTool(
+      "crear_cliente",
+      { full_name: "Carlos Gómez", tax_id: "12345678z" },
+      { supabase: dupSupabase, userId: "user-test", emailVerified: true }
+    );
+    expect(dupRes.trace.ok).toBe(false);
+    expect(String(dupRes.result.error)).toContain("Ya existe un cliente");
+    expect(String(dupRes.result.error)).toContain("12345678Z");
   });
 });

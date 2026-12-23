@@ -35,22 +35,36 @@ describe("CRM validation schemas", () => {
     });
     expect(invalidTaxId.success).toBe(false);
 
+    const missingTaxId = clientSchema.safeParse({
+      fullName: "Ana López",
+      taxId: "",
+    });
+    expect(missingTaxId.success).toBe(false);
+
     const invalidEmail = clientSchema.safeParse({
       fullName: "Ana López",
+      taxId: "12345678Z",
       email: "correo-invalido",
     });
     expect(invalidEmail.success).toBe(false);
   });
 
-  it("validates a matter with quick newClientName or existing clientId", () => {
+  it("validates a matter with quick newClientName + valid newClientTaxId or existing clientId", () => {
     const valid = matterSchema.safeParse({
       newClientName: "Carlos Navarro",
+      newClientTaxId: "12345678Z",
       title: "Reclamación de cantidad arrendamiento",
       jurisdiction: "civil",
       status: "en_tramite",
       court: "Juzgado de 1ª Instancia nº 4 de Sevilla",
     });
     expect(valid.success).toBe(true);
+
+    const missingNewClientTaxId = matterSchema.safeParse({
+      newClientName: "Carlos Navarro",
+      title: "Reclamación sin NIF",
+    });
+    expect(missingNewClientTaxId.success).toBe(false);
   });
 
   it("validates a matter activity entry", () => {
