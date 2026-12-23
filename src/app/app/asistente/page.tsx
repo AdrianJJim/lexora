@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
-import { PhasePlaceholder } from "@/components/ui/PhasePlaceholder";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isAiConfigured } from "@/lib/ai/gemini";
+import {
+  AiAssistantView,
+  type AiConversationSummary,
+} from "@/components/ai/AiAssistantView";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Asistente IA",
 };
 
-export default function AsistentePage() {
+export default async function AsistentePage() {
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase
+    .from("ai_conversations")
+    .select("id, title, matter_id, updated_at")
+    .order("updated_at", { ascending: false })
+    .limit(30);
+
   return (
-    <PhasePlaceholder
-      title="Asistente IA"
-      description="Consulta expedientes, ejecuta acciones reales en el despacho y redacta borradores."
-      phaseLabel="Planificado en Fase 4"
-      highlights={[
-        "Consultas sobre clientes, expedientes, plazos y texto de documentos del despacho.",
-        "Acciones directas (tool calling): anotar actuaciones en bitácora y crear tareas/plazos.",
-        "Lectura automática de resoluciones y borradores de correos/escritos desde el expediente.",
-      ]}
+    <AiAssistantView
+      initialConversations={(data ?? []) as AiConversationSummary[]}
+      aiConfigured={isAiConfigured()}
     />
   );
 }

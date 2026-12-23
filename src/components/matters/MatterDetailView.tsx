@@ -49,6 +49,7 @@ import {
   type SimpleClientOption,
 } from "@/components/documents/DocumentUploadModal";
 import { DeadlineFormDrawer } from "@/components/deadlines/DeadlineFormDrawer";
+import { MatterAiDraftTab } from "@/components/matters/MatterAiDraftTab";
 import {
   addMatterActivityAction,
   deleteMatterAction,
@@ -70,7 +71,7 @@ interface MatterDetailViewProps {
   deadlines: Deadline[];
 }
 
-type TabId = "resumen" | "bitacora" | "documentos" | "plazos";
+type TabId = "resumen" | "bitacora" | "documentos" | "plazos" | "borradores";
 
 export function MatterDetailView({
   matter,
@@ -186,6 +187,7 @@ export function MatterDetailView({
     { id: "bitacora", label: "Bitácora", count: activities.length },
     { id: "documentos", label: "Documentos", count: documents.length },
     { id: "plazos", label: "Plazos y tareas", count: deadlines.length },
+    { id: "borradores", label: "Borradores IA" },
   ];
 
   return (
@@ -845,6 +847,14 @@ export function MatterDetailView({
             </ul>
           )}
         </div>
+      )}
+
+      {/* Contenido de pestaña: Borradores IA */}
+      {tab === "borradores" && (
+        <MatterAiDraftTab
+          matterId={matter.id}
+          matterRef={matter.reference_number}
+        />
       )}
 
       <MatterFormDrawer

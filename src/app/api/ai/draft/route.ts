@@ -1,0 +1,229 @@
+import { NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  DEFAULT_GEMINI_MODEL,
+  getGeminiClient,
+  isAiConfigured,
+  mapAiError,
+} from "@/lib/ai/gemini";
+import { JURISDICTION_LABELS, MATTER_STATUS_LABELS } from "@/lib/crm/constants";
+import type {
+  Client,
+  Deadline,
+  DocumentRecord,
+  Matter,
+  MatterActivity,
+} from "@/types/database";
+
+export const runtime = "nodejs";
+export const maxDuration = 45;
+
+export type DraftType =
+  | "correo_cliente"
+  | "escrito_tramite"
+  | "requerimiento"
+  | "resumen_llamada";
+
+const DRAFT_PROMPTS: Record<DraftType, { label: string; guidance: string }> = {
+  correo_cliente: {
+    label: "Correo de actualización al cliente",
+    guidance:
+      "Redacta un correo electrónico profesional, cercano y comprensible (sin jerga procesal innecesaria) informando al cliente del estado actual del asunto, las últimas gestiones y el próximo paso. Incluye Asunto y cuerpo listo para enviar.",
+  },
+  escrito_tramite: {
+    label: "Escrito de trámite para el juzgado",
+    guidance:
+      "Redacta un borrador formal de escrito procesal español (encabezamiento AL JUZGADO..., autos/NIG, comparecencia con procurador si consta, EXPONGO/DIGO numerados, SUPLICO y fecha/firma). Marca cualquier dato que no figure en el expediente como [COMPLETAR].",
+  },
+  requerimiento: {
+    label: "Requerimiento extrajudicial / burofax",
+    guidance:
+      "Redacta un borrador formal de requerimiento extrajudicial fehaciente dirigido a la parte contraria exponiendo los hechos conocidos, la pretensión concreta y un plazo razonable de cumplimiento previo a acciones judiciales. Marca datos faltantes como [COMPLETAR].",
+  },
+  resumen_llamada: {
+    label: "Guion ejecutivo para devolver llamada",
+    guidance:
+      "Redacta una nota ejecutiva ultra-breve (lectura en 30 segundos) para que el abogado devuelva la llamada al cliente: 1) Situación actual en 2 frases, 2) Última actuación, 3) Próximo plazo o hito, 4) Qué conviene preguntarle o pedirle al cliente.",
+  },
+};
+
+export async function POST(request: Request) {
+  try {
+    if (!isAiConfigured()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Falta configurar la variable secreta GEMINI_API_KEY en el servidor.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { ok: false, error: "Sesión no válida." },
+        { status: 401 }
+      );
+    }
+
+    const body = (await request.json()) as {
+      matterId?: string;
+      draftType?: DraftType;
+      instructions?: string;
+    };
+
+    const matterId = body.matterId?.trim();
+    const draftType: DraftType =
+      body.draftType && body.draftType in DRAFT_PROMPTS
+        ? body.draftType
+        : "correo_cliente";
+    const instructions = String(body.instructions ?? "").trim().slice(0, 1000);
+
+    if (!matterId) {
+      return NextResponse.json(
+        { ok: false, error: "Falta el identificador del expediente." },
+        { status: 400 }
+      );
+    }
+
+    const [matterRes, profileRes, activitiesRes, deadlinesRes, docsRes] =
+      await Promise.all([
+        supabase
+          .from("matters")
+          .select("*")
+          .eq("id", matterId)
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("full_name, firm_name, bar_number")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("matter_activities")
+          .select("activity_type, title, body, occurred_at")
+          .eq("matter_id", matterId)
+          .eq("user_id", user.id)
+          .order("occurred_at", { ascending: false })
+          .limit(10),
+        supabase
+          .from("deadlines")
+          .select("title, item_type, due_date, grace_date, status")
+          .eq("matter_id", matterId)
+          .eq("user_id", user.id)
+          .order("due_date", { ascending: true })
+          .limit(10),
+        supabase
+          .from("documents")
+          .select("name, category, ai_analysis")
+          .eq("matter_id", matterId)
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+
+    const matter = matterRes.data as Matter | null;
+    if (!matter) {
+      return NextResponse.json(
+        { ok: false, error: "Expediente no encontrado." },
+        { status: 404 }
+      );
+    }
+
+    const { data: clientData } = await supabase
+      .from("clients")
+      .select("full_name, client_type, tax_id, email, phone, city")
+      .eq("id", matter.client_id)
+      .maybeSingle();
+
+    const client = clientData as Client | null;
+    const activities = (activitiesRes.data ?? []) as MatterActivity[];
+    const deadlines = (deadlinesRes.data ?? []) as Deadline[];
+    const docs = (docsRes.data ?? []) as Pick<
+      DocumentRecord,
+      "name" | "category" | "ai_analysis"
+    >[];
+
+    const spec = DRAFT_PROMPTS[draftType];
+
+    const contextBlock = JSON.stringify(
+      {
+        despacho: {
+          abogado: profileRes.data?.full_name || "Letrado/a",
+          despacho: profileRes.data?.firm_name || "Despacho Jurídico",
+          colegiado: profileRes.data?.bar_number || "",
+        },
+        cliente: client,
+        expediente: {
+          referencia: matter.reference_number,
+          titulo: matter.title,
+          jurisdiccion:
+            JURISDICTION_LABELS[matter.jurisdiction] ?? matter.jurisdiction,
+          estado: MATTER_STATUS_LABELS[matter.status] ?? matter.status,
+          organo_judicial: matter.court,
+          autos: matter.case_number,
+          nig: matter.nig,
+          fase_procesal: matter.procedural_phase,
+          parte_contraria: matter.opposing_party,
+          letrado_contrario: matter.opposing_counsel,
+          procurador: matter.procurator,
+          antecedentes: matter.description,
+        },
+        ultimas_actuaciones: activities,
+        plazos_y_tareas: deadlines,
+        documentos: docs.map((d) => ({
+          nombre: d.name,
+          categoria: d.category,
+          resumen_ia: d.ai_analysis?.summary ?? null,
+        })),
+      },
+      null,
+      2
+    );
+
+    const prompt = `Redacta en español el siguiente documento jurídico: **${spec.label}**.
+Instrucciones de estilo: ${spec.guidance}
+${instructions ? `Indicaciones adicionales del abogado: ${instructions}` : ""}
+
+REGLAS OBLIGATORIAS:
+- Usa EXCLUSIVAMENTE los datos reales del expediente que aparecen abajo.
+- Nunca inventes fechas, importes, direcciones ni sentencias/jurisprudencia.
+- Cuando falte un dato necesario, escribe exactamente [COMPLETAR: descripción breve].
+- Devuelve directamente el texto del borrador listo para copiar o editar (sin saludos meta tipo "Aquí tienes tu borrador").
+
+DATOS REALES DEL EXPEDIENTE:
+${contextBlock}`;
+
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: DEFAULT_GEMINI_MODEL,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: { temperature: 0.3 },
+    });
+
+    const draft = response.text?.trim() || "";
+    if (!draft) {
+      return NextResponse.json(
+        { ok: false, error: "La IA no devolvió contenido para el borrador." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      title: `${spec.label} (${matter.reference_number})`,
+      draft,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: mapAiError(err) },
+      { status: 500 }
+    );
+  }
+}

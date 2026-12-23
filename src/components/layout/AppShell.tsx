@@ -21,6 +21,7 @@ import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
+import { FloatingAiAssistant } from "@/components/ai/FloatingAiAssistant";
 import { signOutAction } from "@/app/actions/auth";
 
 interface NavItem {
@@ -349,6 +350,7 @@ export function AppShell({
       </div>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <FloatingAiAssistant />
 
       {/* Modal de confirmación de cierre de sesión */}
       {logoutModalOpen && (

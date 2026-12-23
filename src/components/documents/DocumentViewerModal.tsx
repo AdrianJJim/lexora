@@ -1,16 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BookmarkPlus,
+  Calendar,
+  CheckCircle2,
   Download,
   ExternalLink,
   FileText,
   Loader2,
+  Sparkles,
+  Users,
   X,
 } from "lucide-react";
-import type { DocumentRecord } from "@/types/database";
+import type { DocumentAiAnalysis, DocumentRecord } from "@/types/database";
 import { formatBytes, formatDateTime } from "@/lib/crm/constants";
+import { calculateProceduralDeadline } from "@/lib/legal/deadlines";
+import { createDeadlineAction } from "@/app/actions/deadlines";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 
 interface DocumentViewerModalProps {
@@ -22,10 +30,20 @@ export function DocumentViewerModal({
   document: doc,
   onClose,
 }: DocumentViewerModalProps) {
+  const router = useRouter();
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [extractedText, setExtractedText] = useState("");
-  const [tab, setTab] = useState<"preview" | "text">("preview");
+  const [analysis, setAnalysis] = useState<DocumentAiAnalysis | null>(null);
+  const [tab, setTab] = useState<"preview" | "ai" | "text">("preview");
   const [loading, setLoading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [savingDeadlineIdx, setSavingDeadlineIdx] = useState<number | null>(
+    null
+  );
+  const [savedDeadlineIndices, setSavedDeadlineIndices] = useState<number[]>(
+    []
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,8 +51,11 @@ export function DocumentViewerModal({
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setAnalysisError(null);
     setSignedUrl(null);
     setExtractedText(doc.extracted_text || "");
+    setAnalysis(doc.ai_analysis ?? null);
+    setSavedDeadlineIndices([]);
     setTab("preview");
 
     fetch(`/api/documents/${doc.id}`)
@@ -93,6 +114,95 @@ export function DocumentViewerModal({
     }
   }
 
+  async function handleAnalyze() {
+    if (!doc) return;
+    setAnalyzing(true);
+    setAnalysisError(null);
+    try {
+      const res = await fetch("/api/ai/analyze-document", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId: doc.id }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        analysis?: DocumentAiAnalysis;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.analysis) {
+        setAnalysisError(
+          data.error ?? "No se pudo analizar el documento con IA."
+        );
+        return;
+      }
+      setAnalysis(data.analysis);
+      setSavedDeadlineIndices([]);
+      router.refresh();
+    } catch {
+      setAnalysisError("Error de conexión al analizar el documento.");
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function handleSaveSuggestedDeadline(
+    idx: number,
+    suggestion: NonNullable<DocumentAiAnalysis["suggested_deadlines"]>[number]
+  ) {
+    if (!doc) return;
+    setSavingDeadlineIdx(idx);
+    setAnalysisError(null);
+
+    try {
+      let dueDate =
+        suggestion.due_date && /^\d{4}-\d{2}-\d{2}$/.test(suggestion.due_date)
+          ? suggestion.due_date
+          : "";
+      let graceDate = "";
+      let basis = suggestion.notes ?? "";
+
+      // Si no trae fecha cerrada pero sí días (ej. 20 días hábiles), calcular con motor LEC desde hoy
+      if (!dueDate) {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const days = Math.max(1, Math.floor(suggestion.days ?? 10));
+        const unit =
+          suggestion.unit === "naturales" || suggestion.unit === "meses"
+            ? suggestion.unit
+            : "habiles";
+        const calc = calculateProceduralDeadline({
+          notificationDate: todayIso,
+          amount: days,
+          unit,
+        });
+        dueDate = calc.dueDate;
+        graceDate = calc.graceDate;
+        basis = `Calculado desde hoy (${todayIso}) a partir de "${doc.name}". ${calc.explanation}`;
+      }
+
+      const res = await createDeadlineAction({
+        title: suggestion.title,
+        itemType: "plazo",
+        matterId: doc.matter_id ?? "",
+        dueDate,
+        graceDate,
+        jurisdiction: "civil",
+        calculationBasis: basis,
+        priority: "alta",
+        notes: `Propuesto automáticamente por IA al leer "${doc.name}". Revisa siempre la fecha en la resolución original.`,
+      });
+
+      if (!res.ok) {
+        setAnalysisError(res.error ?? "No se pudo guardar el plazo.");
+        return;
+      }
+
+      setSavedDeadlineIndices((prev) => [...prev, idx]);
+      router.refresh();
+    } finally {
+      setSavingDeadlineIdx(null);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-[var(--dd-z-modal)] flex items-center justify-center p-3 sm:p-6"
@@ -106,7 +216,7 @@ export function DocumentViewerModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex h-[88dvh] w-full max-w-[980px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
+      <div className="relative z-10 flex h-[88dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
         {/* Cabecera */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-3.5">
           <div className="min-w-0 space-y-1">
@@ -120,28 +230,42 @@ export function DocumentViewerModal({
               <DocumentCategoryBadge category={doc.category} />
             </div>
             <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-              {formatBytes(doc.size_bytes)} · Subido el {formatDateTime(doc.created_at)}
+              {formatBytes(doc.size_bytes)} · Subido el{" "}
+              {formatDateTime(doc.created_at)}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                setTab("ai");
+                if (!analysis && !analyzing) {
+                  void handleAnalyze();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[36px]"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{analysis ? "Ver análisis IA" : "Analizar con IA"}</span>
+            </button>
+            <button
+              type="button"
               onClick={handleDownload}
               className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Descargar</span>
+              <span className="hidden sm:inline">Descargar</span>
             </button>
             {signedUrl && (
               <a
                 href={signedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+                aria-label="Abrir en pestaña nueva"
+                className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-2 text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Abrir pestaña</span>
               </a>
             )}
             <button
@@ -155,8 +279,8 @@ export function DocumentViewerModal({
           </div>
         </div>
 
-        {/* Pestañas Vista previa / Texto indexado */}
-        <div className="flex items-center gap-2 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-5 py-2">
+        {/* Pestañas */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-5 py-2">
           <button
             type="button"
             onClick={() => setTab("preview")}
@@ -167,6 +291,18 @@ export function DocumentViewerModal({
             }`}
           >
             Vista previa
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("ai")}
+            className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+              tab === "ai"
+                ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>Análisis IA {analysis ? "(listo)" : ""}</span>
           </button>
           <button
             type="button"
@@ -183,7 +319,196 @@ export function DocumentViewerModal({
 
         {/* Contenido */}
         <div className="flex-1 overflow-auto bg-[var(--dd-bg)] p-4">
-          {loading ? (
+          {tab === "ai" ? (
+            <div className="mx-auto max-w-[780px] space-y-4">
+              {analysisError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm text-[var(--dd-danger)]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{analysisError}</span>
+                </div>
+              )}
+
+              {analyzing ? (
+                <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-10 text-center space-y-3">
+                  <Loader2 className="mx-auto h-7 w-7 animate-spin text-[var(--dd-primary)]" />
+                  <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                    Leyendo documento y extrayendo fechas, partes y plazos...
+                  </p>
+                  <p className="text-xs text-[var(--dd-text-muted)]">
+                    Esto suele tardar entre 3 y 8 segundos.
+                  </p>
+                </div>
+              ) : !analysis ? (
+                <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-8 text-center space-y-4">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-semibold text-[var(--dd-text-primary)]">
+                      Lectura inteligente del documento
+                    </h3>
+                    <p className="text-sm text-[var(--dd-text-secondary)]">
+                      Extrae automáticamente el resumen ejecutivo, partes
+                      implicadas, fechas clave y plazos propuestos para guardar en
+                      el expediente en 1 clic.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAnalyze}
+                    className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span>Analizar documento con IA</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+                        {analysis.document_type || "Documento analizado"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAnalyze}
+                        className="text-xs font-semibold text-[var(--dd-primary)] hover:underline"
+                      >
+                        Volver a analizar
+                      </button>
+                    </div>
+                    <h3 className="text-sm font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+                      Resumen ejecutivo
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[var(--dd-text-primary)]">
+                      {analysis.summary}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+                        <Users className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                        <span>Partes e intervinientes</span>
+                      </div>
+                      {analysis.parties && analysis.parties.length > 0 ? (
+                        <ul className="space-y-1.5 text-sm text-[var(--dd-text-secondary)]">
+                          {analysis.parties.map((party) => (
+                            <li key={party} className="flex items-start gap-2">
+                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--dd-primary)]" />
+                              <span>{party}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-[var(--dd-text-muted)]">
+                          No se detectaron partes explícitas.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+                        <Calendar className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                        <span>Fechas importantes</span>
+                      </div>
+                      {analysis.key_dates && analysis.key_dates.length > 0 ? (
+                        <ul className="space-y-2 text-xs">
+                          {analysis.key_dates.map((kd, i) => (
+                            <li
+                              key={`${kd.label}-${i}`}
+                              className="flex items-baseline justify-between gap-2 border-b border-[var(--dd-border-subtle)] pb-1.5 last:border-none last:pb-0"
+                            >
+                              <span className="text-[var(--dd-text-secondary)]">
+                                {kd.label}
+                              </span>
+                              <span className="font-mono font-semibold text-[var(--dd-text-primary)] tabular-nums shrink-0">
+                                {kd.date}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-[var(--dd-text-muted)]">
+                          Sin fechas relevantes detectadas.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Plazos propuestos con guardado en 1 clic */}
+                  <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+                      Plazos y actuaciones detectados
+                    </h3>
+                    {analysis.suggested_deadlines &&
+                    analysis.suggested_deadlines.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {analysis.suggested_deadlines.map((dl, idx) => {
+                          const alreadySaved =
+                            savedDeadlineIndices.includes(idx);
+                          return (
+                            <div
+                              key={`${dl.title}-${idx}`}
+                              className="flex flex-col gap-3 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="space-y-0.5 min-w-0">
+                                <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                                  {dl.title}
+                                </p>
+                                <p className="text-xs text-[var(--dd-text-secondary)]">
+                                  {dl.due_date
+                                    ? `Fecha detectada: ${dl.due_date}`
+                                    : dl.days
+                                    ? `Duración detectada: ${dl.days} ${dl.unit ?? "días hábiles"}`
+                                    : "Plazo propuesto"}
+                                  {dl.notes ? ` · ${dl.notes}` : ""}
+                                </p>
+                              </div>
+                              {alreadySaved ? (
+                                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--dd-success)]">
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  Guardado
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={savingDeadlineIdx === idx}
+                                  onClick={() =>
+                                    handleSaveSuggestedDeadline(idx, dl)
+                                  }
+                                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[34px]"
+                                >
+                                  {savingDeadlineIdx === idx ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <BookmarkPlus className="h-3.5 w-3.5" />
+                                  )}
+                                  <span>Guardar plazo</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--dd-text-muted)]">
+                        No se han detectado plazos procesales explícitos en este documento.
+                      </p>
+                    )}
+
+                    <p className="pt-1 text-[11px] text-[var(--dd-text-muted)]">
+                      La IA puede equivocarse: revisa siempre el texto original
+                      y verifica fechas y plazos antes de actuar.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : loading ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-[var(--dd-text-secondary)]">
               <Loader2 className="h-5 w-5 animate-spin text-[var(--dd-primary)]" />
               <span>Cargando documento...</span>
@@ -201,8 +526,9 @@ export function DocumentViewerModal({
                 </pre>
               ) : (
                 <p className="text-sm text-[var(--dd-text-secondary)]">
-                  No se ha extraído texto buscable de este archivo (por ejemplo, si
-                  es una imagen o un PDF escaneado sin capa de texto).
+                  No se ha extraído texto buscable de este archivo (por ejemplo,
+                  si es una imagen o un PDF escaneado). Puedes usar la pestaña{" "}
+                  <strong>Análisis IA</strong> para leerlo visualmente.
                 </p>
               )}
             </div>
@@ -221,7 +547,7 @@ export function DocumentViewerModal({
                 className="max-h-full max-w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] object-contain"
               />
             </div>
-          ) : (isPlainText || extractedText) ? (
+          ) : isPlainText || extractedText ? (
             <div className="mx-auto max-w-[760px] rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6">
               <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--dd-text-primary)]">
                 {extractedText}
@@ -231,8 +557,8 @@ export function DocumentViewerModal({
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
               <FileText className="h-10 w-10 text-[var(--dd-text-muted)]" />
               <p className="text-sm text-[var(--dd-text-secondary)]">
-                Este formato no admite vista previa embebida. Puedes descargarlo para
-                abrirlo en tu equipo.
+                Este formato no admite vista previa embebida. Puedes descargarlo
+                para abrirlo en tu equipo.
               </p>
               <button
                 type="button"
