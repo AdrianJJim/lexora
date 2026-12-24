@@ -240,3 +240,56 @@ export async function acceptClientRgpdFromPortalAction(): Promise<CrmActionResul
   revalidatePath("/portal/perfil");
   return { ok: true };
 }
+
+export async function redeemClientInviteAction(
+  inviteCode: string
+): Promise<CrmActionResult> {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado." };
+  }
+
+  const clean = inviteCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .trim();
+
+  if (clean.length < 6) {
+    return {
+      ok: false,
+      error: "Introduce el código de invitación completo (ejemplo: LX-XXXX-XXXX).",
+    };
+  }
+
+  const { data, error } = await supabase.rpc("redeem_portal_invite_code", {
+    p_code: clean,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error: formatDbError(
+        "No se pudo validar tu código de invitación.",
+        error
+      ),
+    };
+  }
+
+  const res = (data ?? {}) as { ok?: boolean; reason?: string };
+  if (!res.ok) {
+    const { mapInviteReasonMessage } = await import("@/lib/validation/portal");
+    return {
+      ok: false,
+      error: mapInviteReasonMessage(res.reason),
+    };
+  }
+
+  await supabase.auth.updateUser({ data: { role: "client" } });
+  revalidatePath("/portal", "layout");
+  revalidatePath("/portal");
+  return { ok: true };
+}

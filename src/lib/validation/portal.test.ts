@@ -53,6 +53,8 @@ describe("Portal del Cliente — códigos de invitación", () => {
 
   it("mapea razones de rechazo de invitación a mensajes claros en español", () => {
     expect(mapInviteReasonMessage("already_used")).toContain("Ya tengo cuenta");
+    expect(mapInviteReasonMessage("already_linked_other")).toContain("otro portal");
+    expect(mapInviteReasonMessage("lawyer_account")).toContain("Abogado");
     expect(mapInviteReasonMessage("expired")).toContain("caducado");
     expect(mapInviteReasonMessage("disabled")).toContain("desactivado");
     expect(mapInviteReasonMessage("not_found")).toContain("no es válido");

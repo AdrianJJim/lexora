@@ -11,7 +11,12 @@ export const metadata: Metadata = {
   title: "Mi portal",
 };
 
-export default async function ClientPortalPage() {
+export default async function ClientPortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite_error?: string }>;
+}) {
+  const resolvedParams = await searchParams;
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login?tipo=cliente");
@@ -62,6 +67,7 @@ export default async function ClientPortalPage() {
       matters={(mattersRes.data ?? []) as Matter[]}
       documents={(docsRes.data ?? []) as DocumentRecord[]}
       deadlines={(deadlinesRes.data ?? []) as Deadline[]}
+      initialInviteError={resolvedParams.invite_error ?? null}
     />
   );
 }

@@ -66,11 +66,15 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
   const [loading, setLoading] = useState(false);
   const [statusLabel, setStatusLabel] = useState("Entrando...");
-  const [error, setError] = useState<string | null>(
-    oauthError
+  const initialErrorMessage =
+    oauthError === "lawyer_account_google"
+      ? "Esa cuenta de Google pertenece a un despacho de abogados. Accede desde la pestaña «Abogado»."
+      : oauthError === "client_account_google"
+      ? "Esa cuenta de Google pertenece a un portal de cliente. Accede desde la pestaña «Cliente»."
+      : oauthError
       ? "No se pudo completar el acceso con Google. Inténtalo de nuevo."
-      : null
-  );
+      : null;
+  const [error, setError] = useState<string | null>(initialErrorMessage);
 
   useEffect(() => {
     try {
@@ -633,6 +637,25 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   </>
                 )}
               </button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+                <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+                  o activa tu código con
+                </span>
+                <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+              </div>
+
+              <GoogleAuthButton
+                mode="register"
+                supabaseConfigured={supabaseConfigured}
+                onError={(msg) => setError(msg)}
+                nextPath="/portal"
+                role="client"
+                inviteCode={inviteCode}
+                requireInviteCode={true}
+                labelOverride="Continuar con Google"
+              />
             </form>
           ) : (
             <form onSubmit={handlePasswordLogin} className="space-y-4" noValidate>
@@ -722,6 +745,23 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   </>
                 )}
               </button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+                <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+                  o entra con
+                </span>
+                <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+              </div>
+
+              <GoogleAuthButton
+                mode="login"
+                supabaseConfigured={supabaseConfigured}
+                onError={(msg) => setError(msg)}
+                nextPath="/portal"
+                role="client"
+                requireInviteCode={false}
+              />
             </form>
           )}
         </div>

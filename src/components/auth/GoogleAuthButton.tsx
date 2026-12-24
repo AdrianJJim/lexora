@@ -5,12 +5,17 @@ import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { mapAuthError } from "@/lib/validation/auth";
+import { normalizeInviteCode } from "@/lib/validation/portal";
 
 interface GoogleAuthButtonProps {
   mode: "login" | "register";
   supabaseConfigured: boolean;
   onError: (message: string) => void;
   nextPath?: string;
+  role?: "lawyer" | "client";
+  inviteCode?: string;
+  requireInviteCode?: boolean;
+  labelOverride?: string;
 }
 
 export function GoogleAuthButton({
@@ -18,11 +23,15 @@ export function GoogleAuthButton({
   supabaseConfigured,
   onError,
   nextPath = "/app",
+  role = "lawyer",
+  inviteCode = "",
+  requireInviteCode = false,
+  labelOverride,
 }: GoogleAuthButtonProps) {
   const [loading, setLoading] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
 
-  // Comprobación en segundo plano al montar para que el clic sea inmediato (0ms extra).
+  // Comprobación en segundo plano al montar para que el clic sea inmediato.
   useEffect(() => {
     const config = getSupabaseConfig();
     if (!supabaseConfigured || !config) return;
@@ -60,12 +69,56 @@ export function GoogleAuthButton({
       return;
     }
 
+    const normalizedCode = normalizeInviteCode(inviteCode);
+
+    if (role === "client" && requireInviteCode) {
+      if (normalizedCode.length < 6) {
+        onError(
+          "Introduce primero el código de invitación de tu despacho (ej.: LX-XXXX-XXXX) para continuar con Google."
+        );
+        return;
+      }
+    }
+
     setLoading(true);
     try {
+      if (role === "client" && requireInviteCode) {
+        const verifyRes = await fetch("/api/portal/verify-invite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ inviteCode: normalizedCode }),
+        });
+        const verifyData = (await verifyRes.json()) as {
+          ok?: boolean;
+          error?: string;
+        };
+        if (!verifyRes.ok || !verifyData.ok) {
+          onError(
+            verifyData.error ??
+              "El código de invitación no es válido o ha caducado."
+          );
+          setLoading(false);
+          return;
+        }
+      }
+
+      // Guardar intención de rol y código opcional en cookies HttpOnly cortas
+      await fetch("/api/portal/prepare-oauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role,
+          inviteCode: role === "client" ? normalizedCode : undefined,
+        }),
+      });
+
       const supabase = createClient();
-      const safeNext = nextPath.startsWith("/app") ? nextPath : "/app";
+      const safeNext =
+        nextPath.startsWith("/app") || nextPath.startsWith("/portal")
+          ? nextPath
+          : "/app";
       const redirectTo =
-        safeNext === "/app"
+        safeNext === "/app" || safeNext === "/portal"
           ? `${window.location.origin}/auth/callback`
           : `${window.location.origin}/auth/callback?next=${encodeURIComponent(
               safeNext
@@ -86,7 +139,6 @@ export function GoogleAuthButton({
         onError(mapAuthError(error.message));
         setLoading(false);
       }
-      // Si no hay error, el navegador está redirigiendo: mantenemos la animación de carga activa.
     } catch {
       onError("No se pudo iniciar la autenticación con Google.");
       setLoading(false);
@@ -94,9 +146,10 @@ export function GoogleAuthButton({
   }
 
   const label =
-    mode === "login"
+    labelOverride ??
+    (mode === "login"
       ? "Iniciar sesión con Google"
-      : "Registrarse con Google";
+      : "Registrarse con Google");
 
   return (
     <button

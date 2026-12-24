@@ -274,6 +274,165 @@ $$;
 
 grant execute on function public.accept_client_portal_rgpd() to authenticated;
 
+-- 7b. RPC para canjear un código de invitación tras autenticarse (Google OAuth o usuario nuevo)
+create or replace function public.redeem_portal_invite_code(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_norm text;
+  v_client record;
+  v_firm_name text;
+  v_user_email text;
+  v_has_lawyer_data boolean;
+  v_existing_client_id uuid;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthorized');
+  end if;
+
+  select (
+    exists (select 1 from public.clients where user_id = v_uid)
+    or exists (select 1 from public.matters where user_id = v_uid)
+    or exists (select 1 from public.documents where user_id = v_uid)
+    or exists (select 1 from public.deadlines where user_id = v_uid)
+  ) into v_has_lawyer_data;
+
+  if v_has_lawyer_data then
+    return jsonb_build_object('ok', false, 'reason', 'lawyer_account');
+  end if;
+
+  v_norm := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  if length(v_norm) < 6 then
+    return jsonb_build_object('ok', false, 'reason', 'missing');
+  end if;
+
+  select id into v_existing_client_id
+  from public.clients
+  where portal_user_id = v_uid
+  limit 1;
+
+  select
+    c.id,
+    c.user_id,
+    c.portal_user_id,
+    c.portal_enabled,
+    c.portal_invite_expires_at
+  into v_client
+  from public.clients c
+  where upper(regexp_replace(coalesce(c.portal_invite_code, ''), '[^A-Za-z0-9]', '', 'g')) = v_norm
+  limit 1
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if v_client.portal_user_id is not null and v_client.portal_user_id <> v_uid then
+    return jsonb_build_object('ok', false, 'reason', 'already_used');
+  end if;
+
+  if v_existing_client_id is not null and v_existing_client_id <> v_client.id then
+    return jsonb_build_object('ok', false, 'reason', 'already_linked_other');
+  end if;
+
+  if not v_client.portal_enabled then
+    return jsonb_build_object('ok', false, 'reason', 'disabled');
+  end if;
+
+  if v_client.portal_invite_expires_at is not null and v_client.portal_invite_expires_at <= now() then
+    return jsonb_build_object('ok', false, 'reason', 'expired');
+  end if;
+
+  select p.firm_name into v_firm_name
+  from public.profiles p
+  where p.id = v_client.user_id;
+
+  select email into v_user_email
+  from auth.users
+  where id = v_uid;
+
+  update public.profiles
+  set
+    role = 'client',
+    firm_name = coalesce(nullif(trim(v_firm_name), ''), public.profiles.firm_name)
+  where id = v_uid;
+
+  update public.clients
+  set
+    portal_user_id = v_uid,
+    portal_activated_at = coalesce(portal_activated_at, now()),
+    email = case
+      when public.clients.email = '' and coalesce(v_user_email, '') <> '' then v_user_email
+      else public.clients.email
+    end
+  where id = v_client.id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'firm_name', coalesce(nullif(trim(v_firm_name), ''), 'Despacho Jurídico')
+  );
+end;
+$$;
+
+grant execute on function public.redeem_portal_invite_code(text) to authenticated;
+
+-- 7c. RPC para marcar una cuenta Google recién creada desde la pestaña Cliente
+-- como rol 'client' (pendiente de código), impidiendo que entre en /app si es nueva.
+create or replace function public.ensure_pending_client_role()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_has_lawyer_data boolean;
+  v_has_linked_client boolean;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthorized');
+  end if;
+
+  select role into v_role
+  from public.profiles
+  where id = v_uid;
+
+  if v_role = 'client' then
+    return jsonb_build_object('ok', true, 'linked', exists (
+      select 1 from public.clients where portal_user_id = v_uid and portal_enabled = true
+    ));
+  end if;
+
+  select (
+    exists (select 1 from public.clients where user_id = v_uid)
+    or exists (select 1 from public.matters where user_id = v_uid)
+    or exists (select 1 from public.documents where user_id = v_uid)
+    or exists (select 1 from public.deadlines where user_id = v_uid)
+  ) into v_has_lawyer_data;
+
+  if v_has_lawyer_data then
+    return jsonb_build_object('ok', false, 'reason', 'lawyer_account');
+  end if;
+
+  update public.profiles
+  set role = 'client'
+  where id = v_uid;
+
+  select exists (
+    select 1 from public.clients where portal_user_id = v_uid and portal_enabled = true
+  ) into v_has_linked_client;
+
+  return jsonb_build_object('ok', true, 'linked', v_has_linked_client);
+end;
+$$;
+
+grant execute on function public.ensure_pending_client_role() to authenticated;
+
 -- 8. Función auxiliar y políticas RLS para el rol Cliente y bloqueo de escritura al cliente
 
 create or replace function public.is_lawyer_user()

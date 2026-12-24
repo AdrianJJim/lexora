@@ -47,6 +47,12 @@ export default async function PortalPerfilPage() {
       ? user.user_metadata.avatar_url
       : "");
 
+  const providers = Array.isArray(user.app_metadata?.providers)
+    ? (user.app_metadata.providers as string[])
+    : [user.app_metadata?.provider].filter(Boolean);
+  const hasPasswordAuth =
+    providers.length === 0 || providers.includes("email");
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -61,7 +67,7 @@ export default async function PortalPerfilPage() {
       <ProfileSettings
         userId={user.id}
         email={user.email ?? ""}
-        hasPasswordAuth={true}
+        hasPasswordAuth={hasPasswordAuth}
         initialFirstName={firstName}
         initialLastName={lastName}
         initialFirmName={firmName}

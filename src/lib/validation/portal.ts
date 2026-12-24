@@ -65,7 +65,11 @@ export type ClientInviteRegisterInput = z.infer<
 export function mapInviteReasonMessage(reason?: string): string {
   switch (reason) {
     case "already_used":
-      return "Este código de invitación ya fue activado. Entra desde «Ya tengo cuenta» con tu correo y contraseña.";
+      return "Este código de invitación ya fue activado. Entra desde «Ya tengo cuenta» con tu correo, contraseña o Google.";
+    case "already_linked_other":
+      return "Tu cuenta ya está vinculada a otro portal de cliente.";
+    case "lawyer_account":
+      return "Esta cuenta pertenece a un despacho de abogados. Inicia sesión desde la pestaña «Abogado».";
     case "expired":
       return "Este código de invitación ha caducado. Pide a tu abogado un código nuevo.";
     case "disabled":

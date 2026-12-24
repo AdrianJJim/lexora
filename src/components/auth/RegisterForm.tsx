@@ -530,23 +530,24 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         </button>
       </form>
 
-      {roleTab === "lawyer" && (
-        <>
-          <div className="relative flex items-center py-1">
-            <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-            <span className="px-3 text-xs text-[var(--dd-text-muted)]">
-              o regístrate con
-            </span>
-            <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-          </div>
+      <div className="relative flex items-center py-1">
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+          {roleTab === "client" ? "o activa tu código con" : "o regístrate con"}
+        </span>
+        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+      </div>
 
-          <GoogleAuthButton
-            mode="register"
-            supabaseConfigured={supabaseConfigured}
-            onError={setError}
-          />
-        </>
-      )}
+      <GoogleAuthButton
+        mode="register"
+        supabaseConfigured={supabaseConfigured}
+        onError={(msg) => setError(msg)}
+        role={roleTab}
+        inviteCode={inviteCode}
+        requireInviteCode={roleTab === "client"}
+        nextPath={roleTab === "client" ? "/portal" : "/app"}
+        labelOverride={roleTab === "client" ? "Continuar con Google" : undefined}
+      />
 
       <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-4 text-sm text-[var(--dd-text-secondary)]">
         <span>¿Ya tienes cuenta?</span>
