@@ -12,20 +12,28 @@ export function formatDbError(
 
   const code = error.code ?? "";
   const msg = error.message ?? "";
+  const lower = msg.toLowerCase();
+
+  if (
+    lower.includes("portal_invite_code") ||
+    lower.includes("portal_enabled") ||
+    lower.includes("shared_with_client") ||
+    lower.includes("visible_to_client") ||
+    lower.includes("verify_portal_invite_code")
+  ) {
+    return "Falta ejecutar la migración supabase/migrations/004_client_portal.sql en el SQL Editor de Supabase.";
+  }
 
   if (
     code === "42P01" ||
     code === "PGRST205" ||
-    msg.toLowerCase().includes("could not find the table") ||
-    msg.toLowerCase().includes("does not exist")
+    lower.includes("could not find the table") ||
+    lower.includes("does not exist")
   ) {
     return `Faltan tablas en Supabase (${code || "schema"}). Ejecuta supabase/migrations/001_initial_schema.sql en el SQL Editor de Supabase.`;
   }
 
-  if (
-    code === "42501" ||
-    msg.toLowerCase().includes("row-level security")
-  ) {
+  if (code === "42501" || lower.includes("row-level security")) {
     return `Permiso denegado por Supabase (${code || "RLS"}: ${msg || "revisa políticas"}).`;
   }
 

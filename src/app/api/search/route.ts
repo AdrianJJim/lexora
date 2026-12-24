@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import {
   buildTextSnippet,
   normalizePhone,
@@ -20,6 +21,13 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { ok: false, error: "No autorizado" },
       { status: 401 }
+    );
+  }
+
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return NextResponse.json(
+      { ok: false, error: "Buscador reservado al despacho." },
+      { status: 403 }
     );
   }
 

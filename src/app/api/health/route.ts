@@ -15,25 +15,34 @@ const REQUIRED_TABLES = [
 export async function GET() {
   const supabaseConfigured = isSupabaseConfigured();
   const missingTables: string[] = [];
+  let portalReady = false;
 
   if (supabaseConfigured) {
     try {
       const supabase = await createServerSupabaseClient();
-      const checks = await Promise.all(
-        REQUIRED_TABLES.map(async (table) => {
-          const { error } = await supabase
-            .from(table)
-            .select("id", { count: "exact", head: true });
-          const missing =
-            error?.code === "PGRST205" ||
-            error?.code === "42P01" ||
-            Boolean(error?.message?.toLowerCase().includes("could not find the table"));
-          return { table, missing };
-        })
-      );
+      const [checks, portalProbe] = await Promise.all([
+        Promise.all(
+          REQUIRED_TABLES.map(async (table) => {
+            const { error } = await supabase
+              .from(table)
+              .select("id", { count: "exact", head: true });
+            const missing =
+              error?.code === "PGRST205" ||
+              error?.code === "42P01" ||
+              Boolean(
+                error?.message?.toLowerCase().includes("could not find the table")
+              );
+            return { table, missing };
+          })
+        ),
+        supabase
+          .from("clients")
+          .select("id, portal_invite_code", { head: true }),
+      ]);
       for (const check of checks) {
         if (check.missing) missingTables.push(check.table);
       }
+      portalReady = !portalProbe.error;
     } catch {
       // ignore health probe network errors
     }
@@ -45,6 +54,7 @@ export async function GET() {
     phase: 4,
     supabaseConfigured,
     tablesReady: supabaseConfigured && missingTables.length === 0,
+    portalReady,
     missingTables,
     aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     timestamp: new Date().toISOString(),

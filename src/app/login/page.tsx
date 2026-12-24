@@ -100,10 +100,11 @@ export default function LoginPage() {
             <div className="rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 sm:p-8">
               <div className="mb-6 space-y-1">
                 <h2 className="text-xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-                  Accede a tu despacho
+                  Accede a Lexora
                 </h2>
                 <p className="text-sm text-[var(--dd-text-secondary)]">
-                  Introduce tu correo electrónico y contraseña para entrar.
+                  Elige si entras como abogado del despacho o como cliente con
+                  invitación.
                 </p>
               </div>
 

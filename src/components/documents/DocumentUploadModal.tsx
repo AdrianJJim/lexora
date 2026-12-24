@@ -43,6 +43,7 @@ export function DocumentUploadModal({
   const [category, setCategory] = useState<DocumentCategory>("escrito");
   const [clientId, setClientId] = useState(defaultClientId);
   const [matterId, setMatterId] = useState(defaultMatterId);
+  const [sharedWithClient, setSharedWithClient] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export function DocumentUploadModal({
     setCategory("escrito");
     setClientId(defaultClientId);
     setMatterId(defaultMatterId);
+    setSharedWithClient(false);
     setError(null);
   }, [open, defaultClientId, defaultMatterId]);
 
@@ -95,6 +97,7 @@ export function DocumentUploadModal({
       formData.append("category", category);
       if (clientId) formData.append("clientId", clientId);
       if (matterId) formData.append("matterId", matterId);
+      formData.append("sharedWithClient", sharedWithClient ? "true" : "false");
 
       const response = await fetch("/api/documents/upload", {
         method: "POST",
@@ -269,6 +272,26 @@ export function DocumentUploadModal({
             ))}
           </select>
         </div>
+
+        <label
+          htmlFor="doc-share-portal"
+          className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-3 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none"
+        >
+          <input
+            id="doc-share-portal"
+            type="checkbox"
+            checked={sharedWithClient}
+            onChange={(e) => setSharedWithClient(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-[var(--dd-border)] accent-[var(--dd-primary)] cursor-pointer"
+          />
+          <span>
+            <strong className="block text-sm font-medium text-[var(--dd-text-primary)]">
+              Compartir en el portal del cliente
+            </strong>
+            Si lo dejas desmarcado, el archivo permanecerá solo para uso interno
+            del despacho.
+          </span>
+        </label>
 
         <div className="flex flex-col-reverse gap-2.5 border-t border-[var(--dd-border-subtle)] pt-4 sm:flex-row sm:justify-end">
           <button

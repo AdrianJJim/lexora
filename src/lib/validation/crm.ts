@@ -127,6 +127,7 @@ export const matterActivitySchema = z.object({
     .max(180, "El título es demasiado largo."),
   body: z.string().trim().max(4000).optional().default(""),
   occurredAt: z.string().optional(),
+  visibleToClient: z.boolean().optional().default(false),
 });
 
 export const documentCategorySchema = z.enum([
@@ -141,4 +142,4 @@ export const documentCategorySchema = z.enum([
 
 export type ClientFormInput = z.infer<typeof clientSchema>;
 export type MatterFormInput = z.infer<typeof matterSchema>;
-export type MatterActivityFormInput = z.infer<typeof matterActivitySchema>;
+export type MatterActivityFormInput = z.input<typeof matterActivitySchema>;

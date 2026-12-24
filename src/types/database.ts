@@ -39,8 +39,11 @@ export type DeadlineType = "plazo" | "tarea";
 export type Priority = "baja" | "media" | "alta" | "urgente";
 export type DeadlineStatus = "pendiente" | "completado";
 
+export type UserRole = "lawyer" | "client";
+
 export interface Profile {
   id: string;
+  role?: UserRole;
   first_name: string;
   last_name: string;
   full_name: string;
@@ -64,6 +67,11 @@ export interface Client {
   status: ClientStatus;
   rgpd_consent: boolean;
   notes: string;
+  portal_user_id?: string | null;
+  portal_invite_code?: string | null;
+  portal_invite_expires_at?: string | null;
+  portal_enabled?: boolean;
+  portal_activated_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -96,6 +104,7 @@ export interface MatterActivity {
   title: string;
   body: string;
   created_by_ai: boolean;
+  visible_to_client?: boolean;
   occurred_at: string;
   created_at: string;
 }
@@ -127,6 +136,7 @@ export interface DocumentRecord {
   size_bytes: number;
   extracted_text: string;
   ai_analysis: DocumentAiAnalysis | null;
+  shared_with_client?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -146,6 +156,7 @@ export interface Deadline {
   completed_at: string | null;
   notes: string;
   created_by_ai: boolean;
+  visible_to_client?: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -20,9 +20,11 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ScheduleCallModal } from "@/components/landing/ScheduleCallModal";
 import { LandingLexorWidget } from "@/components/ai/LandingLexorWidget";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import type { UserRole } from "@/types/database";
 
 interface LandingPageProps {
   isAuthenticated: boolean;
+  userRole?: UserRole;
 }
 
 const FEATURES = [
@@ -82,8 +84,14 @@ const WORKFLOW_STEPS = [
   },
 ];
 
-export function LandingPage({ isAuthenticated }: LandingPageProps) {
+export function LandingPage({
+  isAuthenticated,
+  userRole = "lawyer",
+}: LandingPageProps) {
   const [callModalOpen, setCallModalOpen] = useState(false);
+  const authenticatedHref = userRole === "client" ? "/portal" : "/app";
+  const authenticatedLabel =
+    userRole === "client" ? "Ir a mi portal" : "Ir al despacho";
 
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
@@ -121,10 +129,10 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
           <div className="flex items-center gap-2 sm:gap-2.5">
             <ThemeToggle compact />
             <Link
-              href={isAuthenticated ? "/app" : "/login"}
+              href={isAuthenticated ? authenticatedHref : "/login"}
               className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
             >
-              {isAuthenticated ? "Ir al despacho" : "Entrar"}
+              {isAuthenticated ? authenticatedLabel : "Entrar"}
             </Link>
             <button
               type="button"
@@ -173,10 +181,16 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
                   <span>Ver funcionalidades</span>
                 </a>
                 <Link
-                  href={isAuthenticated ? "/app" : "/login"}
+                  href={isAuthenticated ? authenticatedHref : "/login"}
                   className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-[var(--dd-primary)] hover:text-[var(--dd-primary-hover)]"
                 >
-                  <span>{isAuthenticated ? "Abrir mi despacho" : "Ya tengo cuenta"}</span>
+                  <span>
+                    {isAuthenticated
+                      ? userRole === "client"
+                        ? "Abrir mi portal"
+                        : "Abrir mi despacho"
+                      : "Ya tengo cuenta"}
+                  </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -355,10 +369,16 @@ export function LandingPage({ isAuthenticated }: LandingPageProps) {
                 <span>Agendar llamada</span>
               </button>
               <Link
-                href={isAuthenticated ? "/app" : "/register"}
+                href={isAuthenticated ? authenticatedHref : "/register"}
                 className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-5 py-3 text-sm font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[44px]"
               >
-                <span>{isAuthenticated ? "Ir a mi despacho" : "Crear cuenta gratuita"}</span>
+                <span>
+                  {isAuthenticated
+                    ? userRole === "client"
+                      ? "Ir a mi portal"
+                      : "Ir a mi despacho"
+                    : "Crear cuenta gratuita"}
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import {
   ALLOWED_DOCUMENT_MIME_TYPES,
   extractDocumentText,
@@ -24,6 +25,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+      return NextResponse.json(
+        { ok: false, error: "Solo el despacho puede subir documentos aquí." },
+        { status: 403 }
+      );
+    }
+
     if (!user.email_confirmed_at) {
       return NextResponse.json(
         {
@@ -39,6 +47,8 @@ export async function POST(request: Request) {
     const file = formData.get("file");
     const customName = String(formData.get("name") ?? "").trim();
     const rawCategory = String(formData.get("category") ?? "otro");
+    const sharedWithClient =
+      String(formData.get("sharedWithClient") ?? "false") === "true";
     let clientId = String(formData.get("clientId") ?? "").trim() || null;
     const matterId = String(formData.get("matterId") ?? "").trim() || null;
 
@@ -123,6 +133,7 @@ export async function POST(request: Request) {
         mime_type: mimeType,
         size_bytes: file.size,
         extracted_text: extractedText,
+        ...(sharedWithClient ? { shared_with_client: true } : {}),
       })
       .select("*")
       .single();

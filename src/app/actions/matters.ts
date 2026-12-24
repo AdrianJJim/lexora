@@ -347,6 +347,7 @@ export async function addMatterActivityAction(
     activity_type: parsed.data.activityType,
     title: parsed.data.title,
     body: parsed.data.body,
+    ...(parsed.data.visibleToClient ? { visible_to_client: true } : {}),
     occurred_at: occurredAt,
   });
 

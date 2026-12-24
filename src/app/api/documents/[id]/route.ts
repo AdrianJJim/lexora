@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 
 export async function GET(
   request: Request,
@@ -21,17 +22,32 @@ export async function GET(
     );
   }
 
-  const { data: doc, error } = await supabase
+  const role = await getUserRole(supabase, user.id);
+
+  // RLS permite leer el documento al abogado propietario o al cliente del portal
+  // si el documento está marcado como shared_with_client = true.
+  let docQuery = supabase
     .from("documents")
-    .select("id, name, storage_path, mime_type, extracted_text")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .select("*")
+    .eq("id", id);
+
+  if (role === "lawyer") {
+    docQuery = docQuery.eq("user_id", user.id);
+  }
+
+  const { data: doc, error } = await docQuery.maybeSingle();
 
   if (error || !doc) {
     return NextResponse.json(
       { ok: false, error: "Documento no encontrado." },
       { status: 404 }
+    );
+  }
+
+  if (role === "client" && !(doc as { shared_with_client?: boolean }).shared_with_client) {
+    return NextResponse.json(
+      { ok: false, error: "Este documento no está compartido con el portal." },
+      { status: 403 }
     );
   }
 
@@ -43,7 +59,13 @@ export async function GET(
 
   if (signError || !signed?.signedUrl) {
     return NextResponse.json(
-      { ok: false, error: "No se pudo generar el enlace seguro del documento." },
+      {
+        ok: false,
+        error:
+          role === "client"
+            ? "No se pudo generar el enlace seguro del documento. Verifica que la migración 004 esté aplicada en Storage."
+            : "No se pudo generar el enlace seguro del documento.",
+      },
       { status: 500 }
     );
   }
@@ -72,6 +94,13 @@ export async function DELETE(
     return NextResponse.json(
       { ok: false, error: "Sesión no válida." },
       { status: 401 }
+    );
+  }
+
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return NextResponse.json(
+      { ok: false, error: "Solo el despacho puede eliminar documentos." },
+      { status: 403 }
     );
   }
 

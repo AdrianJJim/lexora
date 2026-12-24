@@ -8,11 +8,13 @@ import {
   Eye,
   FileText,
   HardDrive,
+  Lock,
   Search,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
+import { toggleDocumentShareAction } from "@/app/actions/portal";
 import type { DocumentCategory, DocumentRecord } from "@/types/database";
 import {
   buildTextSnippet,
@@ -61,6 +63,8 @@ export function DocumentsManager({
   const [viewingDoc, setViewingDoc] = useState<DocumentRecord | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<DocumentListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [togglingDocId, setTogglingDocId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const totalStorageBytes = useMemo(
     () => documents.reduce((sum, doc) => sum + (doc.size_bytes || 0), 0),
@@ -112,6 +116,26 @@ export function DocumentsManager({
     setCategoryFilter("all");
     setClientFilter("all");
     setMatterFilter("all");
+  }
+
+  async function handleToggleShare(doc: DocumentListItem) {
+    setTogglingDocId(doc.id);
+    setActionError(null);
+    try {
+      const res = await toggleDocumentShareAction(
+        doc.id,
+        !Boolean(doc.shared_with_client),
+        doc.matter_id,
+        doc.client_id
+      );
+      if (!res.ok) {
+        setActionError(res.error ?? "No se pudo cambiar la visibilidad.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setTogglingDocId(null);
+    }
   }
 
   async function handleConfirmDelete() {
@@ -268,6 +292,15 @@ export function DocumentsManager({
       </div>
 
       {/* Lista */}
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm text-[var(--dd-danger)]"
+        >
+          {actionError}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-6 py-12 text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
@@ -365,6 +398,33 @@ export function DocumentsManager({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={togglingDocId === doc.id}
+                      onClick={() => handleToggleShare(doc)}
+                      title={
+                        doc.shared_with_client
+                          ? "Visible en el portal del cliente (clic para pasar a interno)"
+                          : "Solo visible para el despacho (clic para compartir en el portal)"
+                      }
+                      className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[34px] ${
+                        doc.shared_with_client
+                          ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                          : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                      }`}
+                    >
+                      {doc.shared_with_client ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>En portal</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>Interno</span>
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setViewingDoc(doc)}

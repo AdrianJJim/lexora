@@ -24,11 +24,13 @@ import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 interface DocumentViewerModalProps {
   document: DocumentRecord | null;
   onClose: () => void;
+  allowAiAnalysis?: boolean;
 }
 
 export function DocumentViewerModal({
   document: doc,
   onClose,
+  allowAiAnalysis = true,
 }: DocumentViewerModalProps) {
   const router = useRouter();
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
@@ -236,19 +238,21 @@ export function DocumentViewerModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTab("ai");
-                if (!analysis && !analyzing) {
-                  void handleAnalyze();
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[36px]"
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{analysis ? "Ver análisis IA" : "Analizar con IA"}</span>
-            </button>
+            {allowAiAnalysis && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("ai");
+                  if (!analysis && !analyzing) {
+                    void handleAnalyze();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[36px]"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{analysis ? "Ver análisis IA" : "Analizar con IA"}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDownload}
@@ -280,42 +284,44 @@ export function DocumentViewerModal({
         </div>
 
         {/* Pestañas */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-5 py-2">
-          <button
-            type="button"
-            onClick={() => setTab("preview")}
-            className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
-              tab === "preview"
-                ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
-                : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
-            }`}
-          >
-            Vista previa
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("ai")}
-            className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
-              tab === "ai"
-                ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
-                : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            <span>Análisis IA {analysis ? "(listo)" : ""}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("text")}
-            className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
-              tab === "text"
-                ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
-                : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
-            }`}
-          >
-            Texto indexado ({extractedText.length > 0 ? "disponible" : "sin texto"})
-          </button>
-        </div>
+        {allowAiAnalysis && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-5 py-2">
+            <button
+              type="button"
+              onClick={() => setTab("preview")}
+              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+                tab === "preview"
+                  ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                  : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+              }`}
+            >
+              Vista previa
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("ai")}
+              className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+                tab === "ai"
+                  ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                  : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>Análisis IA {analysis ? "(listo)" : ""}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("text")}
+              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+                tab === "text"
+                  ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                  : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+              }`}
+            >
+              Texto indexado ({extractedText.length > 0 ? "disponible" : "sin texto"})
+            </button>
+          </div>
+        )}
 
         {/* Contenido */}
         <div className="flex-1 overflow-auto bg-[var(--dd-bg)] p-4">

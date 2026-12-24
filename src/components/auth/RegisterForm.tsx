@@ -9,13 +9,20 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   MailCheck,
   RefreshCw,
+  Scale,
   ShieldCheck,
+  User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { mapAuthError, registerSchema } from "@/lib/validation/auth";
+import {
+  clientInviteRegisterSchema,
+  formatInviteCodeDisplay,
+} from "@/lib/validation/portal";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 
@@ -26,6 +33,8 @@ interface RegisterFormProps {
 export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
   const router = useRouter();
 
+  const [roleTab, setRoleTab] = useState<"lawyer" | "client">("lawyer");
+  const [inviteCode, setInviteCode] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [firmName, setFirmName] = useState("");
@@ -51,6 +60,90 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         "Supabase aún no está configurado en este entorno. Añade las variables de entorno."
       );
       return;
+    }
+
+    if (roleTab === "client") {
+      const parsedClient = clientInviteRegisterSchema.safeParse({
+        inviteCode,
+        firstName,
+        lastName,
+        email,
+        password,
+      });
+
+      if (!parsedClient.success) {
+        setError(
+          parsedClient.error.issues[0]?.message ??
+            "Revisa los datos del formulario."
+        );
+        return;
+      }
+
+      setLoading(true);
+      setStatusLabel("Validando código de invitación...");
+      try {
+        const verifyRes = await fetch("/api/portal/verify-invite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ inviteCode: parsedClient.data.inviteCode }),
+        });
+        const verifyData = (await verifyRes.json()) as {
+          ok?: boolean;
+          firmName?: string;
+          error?: string;
+        };
+
+        if (!verifyRes.ok || !verifyData.ok) {
+          setError(
+            verifyData.error ??
+              "El código de invitación no es válido o ha caducado."
+          );
+          setLoading(false);
+          return;
+        }
+
+        setStatusLabel("Activando tu portal...");
+        const supabase = createClient();
+        const fullName =
+          `${parsedClient.data.firstName} ${parsedClient.data.lastName}`.trim();
+
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: parsedClient.data.email,
+          password: parsedClient.data.password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            data: {
+              role: "client",
+              invite_code: parsedClient.data.inviteCode,
+              first_name: parsedClient.data.firstName,
+              last_name: parsedClient.data.lastName,
+              full_name: fullName,
+              firm_name: verifyData.firmName ?? "Despacho Jurídico",
+            },
+          },
+        });
+
+        if (signUpError) {
+          setError(mapAuthError(signUpError.message));
+          setLoading(false);
+          return;
+        }
+
+        const isVerified = Boolean(data.user?.email_confirmed_at);
+        if (data.session && isVerified) {
+          document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+          router.replace("/portal");
+          return;
+        }
+
+        setPendingVerificationEmail(parsedClient.data.email);
+        setLoading(false);
+        return;
+      } catch {
+        setError("No se pudo conectar con el servicio de registro.");
+        setLoading(false);
+        return;
+      }
     }
 
     const parsed = registerSchema.safeParse({
@@ -155,8 +248,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           </p>
           <p className="text-sm text-[var(--dd-text-secondary)] leading-relaxed">
             <strong>Importante:</strong> hasta que no verifiques tu correo
-            electrónico no podrás crear clientes, abrir expedientes ni subir
-            documentos en tu despacho.
+            electrónico no podrás operar en la aplicación.
           </p>
         </div>
 
@@ -220,6 +312,48 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
 
   return (
     <div className="space-y-5">
+      <div
+        role="tablist"
+        aria-label="Tipo de cuenta"
+        className="grid grid-cols-2 gap-1.5 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={roleTab === "lawyer"}
+          onClick={() => {
+            setRoleTab("lawyer");
+            setError(null);
+          }}
+          className={`inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] px-3 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+            roleTab === "lawyer"
+              ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)]"
+              : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+          }`}
+        >
+          <Scale className="h-4 w-4" aria-hidden="true" />
+          <span>Abogado</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={roleTab === "client"}
+          onClick={() => {
+            setRoleTab("client");
+            setError(null);
+          }}
+          className={`inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] px-3 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+            roleTab === "client"
+              ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)]"
+              : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+          }`}
+        >
+          <User className="h-4 w-4" aria-hidden="true" />
+          <span>Cliente</span>
+        </button>
+      </div>
+
       {error && (
         <div
           role="alert"
@@ -271,24 +405,55 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="register-firm"
-            className="block text-sm font-medium text-[var(--dd-text-primary)]"
-          >
-            Nombre del despacho
-          </label>
-          <input
-            id="register-firm"
-            type="text"
-            autoComplete="organization"
-            required
-            value={firmName}
-            onChange={(e) => setFirmName(e.target.value)}
-            placeholder="Nombre del despacho"
-            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-          />
-        </div>
+        {roleTab === "client" ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-invite-code"
+              className="block text-sm font-medium text-[var(--dd-text-primary)]"
+            >
+              Código de invitación del despacho *
+            </label>
+            <div className="relative">
+              <KeyRound
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-primary)]"
+                aria-hidden="true"
+              />
+              <input
+                id="register-invite-code"
+                type="text"
+                required
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                onBlur={() => {
+                  if (inviteCode.trim()) {
+                    setInviteCode(formatInviteCodeDisplay(inviteCode));
+                  }
+                }}
+                placeholder="Ej.: LX-4K9M-2P7Q"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] py-2.5 pl-10 pr-3.5 font-mono text-sm uppercase tracking-wider text-[var(--dd-text-primary)] placeholder:normal-case placeholder:tracking-normal placeholder:font-sans placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-firm"
+              className="block text-sm font-medium text-[var(--dd-text-primary)]"
+            >
+              Nombre del despacho
+            </label>
+            <input
+              id="register-firm"
+              type="text"
+              autoComplete="organization"
+              required
+              value={firmName}
+              onChange={(e) => setFirmName(e.target.value)}
+              placeholder="Nombre del despacho"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label
@@ -356,26 +521,32 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
             </>
           ) : (
             <>
-              <span>Crear cuenta</span>
+              <span>
+                {roleTab === "client" ? "Activar mi portal" : "Crear cuenta"}
+              </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>
       </form>
 
-      <div className="relative flex items-center py-1">
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-        <span className="px-3 text-xs text-[var(--dd-text-muted)]">
-          o regístrate con
-        </span>
-        <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
-      </div>
+      {roleTab === "lawyer" && (
+        <>
+          <div className="relative flex items-center py-1">
+            <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+            <span className="px-3 text-xs text-[var(--dd-text-muted)]">
+              o regístrate con
+            </span>
+            <div className="flex-1 border-t border-[var(--dd-border-subtle)]" />
+          </div>
 
-      <GoogleAuthButton
-        mode="register"
-        supabaseConfigured={supabaseConfigured}
-        onError={setError}
-      />
+          <GoogleAuthButton
+            mode="register"
+            supabaseConfigured={supabaseConfigured}
+            onError={setError}
+          />
+        </>
+      )}
 
       <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-4 text-sm text-[var(--dd-text-secondary)]">
         <span>¿Ya tienes cuenta?</span>

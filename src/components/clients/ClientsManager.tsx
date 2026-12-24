@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
   Building2,
+  KeyRound,
   Mail,
   Pencil,
   Phone,
@@ -382,6 +383,22 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                                   · <ShieldX className="h-3 w-3" /> RGPD
                                 </span>
                               )}
+                              {client.portal_user_id && client.portal_enabled ? (
+                                <span
+                                  title="Portal de cliente activo"
+                                  className="inline-flex items-center gap-0.5 text-[var(--dd-primary)]"
+                                >
+                                  · <KeyRound className="h-3 w-3" /> Portal
+                                </span>
+                              ) : client.portal_invite_code &&
+                                client.portal_enabled ? (
+                                <span
+                                  title="Invitación al portal pendiente"
+                                  className="inline-flex items-center gap-0.5 text-[var(--dd-warning)]"
+                                >
+                                  · <KeyRound className="h-3 w-3" /> Invitado
+                                </span>
+                              ) : null}
                             </p>
                           </div>
                         </Link>
@@ -471,6 +488,15 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                           · <ShieldX className="h-3 w-3" /> RGPD
                         </span>
                       )}
+                      {client.portal_user_id && client.portal_enabled ? (
+                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-primary)]">
+                          · <KeyRound className="h-3 w-3" /> Portal
+                        </span>
+                      ) : client.portal_invite_code && client.portal_enabled ? (
+                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-warning)]">
+                          · <KeyRound className="h-3 w-3" /> Invitado
+                        </span>
+                      ) : null}
                     </p>
                   </Link>
                   <ClientStatusBadge status={client.status} />

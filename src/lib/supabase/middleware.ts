@@ -4,8 +4,16 @@ import { getSupabaseConfig } from "./config";
 
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
-function isProtectedPath(pathname: string): boolean {
+function isLawyerPath(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
+}
+
+function isClientPortalPath(pathname: string): boolean {
+  return pathname === "/portal" || pathname.startsWith("/portal/");
+}
+
+function isProtectedPath(pathname: string): boolean {
+  return isLawyerPath(pathname) || isClientPortalPath(pathname);
 }
 
 export async function updateSession(request: NextRequest) {
@@ -41,9 +49,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Enforce "Recuérdame" = false: if user logged in without Remember Me,
-  // `lexora-remember=0` persists while `lexora-session-alive` is a session cookie
-  // that expires when the browser closes.
+  // Enforce "Recuérdame" = false
   const rememberCookie = request.cookies.get("lexora-remember")?.value;
   const sessionAliveCookie = request.cookies.get("lexora-session-alive")?.value;
 
@@ -71,11 +77,56 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname === "/login" || pathname === "/register")) {
-    const appUrl = request.nextUrl.clone();
-    appUrl.pathname = "/app";
-    appUrl.search = "";
-    return NextResponse.redirect(appUrl);
+  if (user) {
+    const needsRoleResolution =
+      isProtectedPath(pathname) ||
+      pathname === "/login" ||
+      pathname === "/register";
+
+    if (needsRoleResolution) {
+      let role: "lawyer" | "client" =
+        user.user_metadata?.role === "client" ? "client" : "lawyer";
+
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (
+        profileData &&
+        (profileData as { role?: string }).role === "client"
+      ) {
+        role = "client";
+      } else if (
+        profileData &&
+        (profileData as { role?: string }).role === "lawyer"
+      ) {
+        role = "lawyer";
+      }
+
+      if (pathname === "/login" || pathname === "/register") {
+        const destUrl = request.nextUrl.clone();
+        destUrl.pathname = role === "client" ? "/portal" : "/app";
+        destUrl.search = "";
+        return NextResponse.redirect(destUrl);
+      }
+
+      // Aislamiento estricto entre rol Cliente (/portal) y rol Abogado (/app)
+      if (role === "client" && isLawyerPath(pathname)) {
+        const portalUrl = request.nextUrl.clone();
+        portalUrl.pathname = "/portal";
+        portalUrl.search = "";
+        return NextResponse.redirect(portalUrl);
+      }
+
+      if (role === "lawyer" && isClientPortalPath(pathname)) {
+        const appUrl = request.nextUrl.clone();
+        appUrl.pathname = "/app";
+        appUrl.search = "";
+        return NextResponse.redirect(appUrl);
+      }
+    }
   }
 
   return supabaseResponse;

@@ -12,6 +12,7 @@ import {
   FileText,
   History,
   Loader2,
+  Lock,
   Pencil,
   Plus,
   Trash2,
@@ -60,6 +61,11 @@ import {
   deleteDeadlineAction,
   toggleDeadlineStatusAction,
 } from "@/app/actions/deadlines";
+import {
+  toggleActivityVisibilityAction,
+  toggleDeadlineVisibilityAction,
+  toggleDocumentShareAction,
+} from "@/app/actions/portal";
 import { daysUntilDate } from "@/lib/legal/deadlines";
 
 interface MatterDetailViewProps {
@@ -104,8 +110,15 @@ export function MatterDetailView({
   const [activityDate, setActivityDate] = useState(
     () => new Date().toISOString().slice(0, 10)
   );
+  const [activityVisibleToClient, setActivityVisibleToClient] = useState(false);
   const [activityBusy, setActivityBusy] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
+  const [portalToggleError, setPortalToggleError] = useState<string | null>(
+    null
+  );
+  const [togglingPortalKey, setTogglingPortalKey] = useState<string | null>(
+    null
+  );
 
   async function handleStatusChange(nextStatus: MatterStatus) {
     setStatusBusy(true);
@@ -133,6 +146,7 @@ export function MatterDetailView({
         title: activityTitle.trim(),
         body: activityBody.trim(),
         occurredAt: activityDate ? `${activityDate}T12:00:00` : undefined,
+        visibleToClient: activityVisibleToClient,
       });
 
       if (!result.ok) {
@@ -142,9 +156,68 @@ export function MatterDetailView({
 
       setActivityTitle("");
       setActivityBody("");
+      setActivityVisibleToClient(false);
       router.refresh();
     } finally {
       setActivityBusy(false);
+    }
+  }
+
+  async function handleToggleActivityVisibility(item: MatterActivity) {
+    setTogglingPortalKey(`act-${item.id}`);
+    setPortalToggleError(null);
+    try {
+      const res = await toggleActivityVisibilityAction(
+        item.id,
+        !Boolean(item.visible_to_client),
+        matter.id
+      );
+      if (!res.ok) {
+        setPortalToggleError(res.error ?? "No se pudo cambiar la visibilidad.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setTogglingPortalKey(null);
+    }
+  }
+
+  async function handleToggleDocVisibility(doc: DocumentRecord) {
+    setTogglingPortalKey(`doc-${doc.id}`);
+    setPortalToggleError(null);
+    try {
+      const res = await toggleDocumentShareAction(
+        doc.id,
+        !Boolean(doc.shared_with_client),
+        matter.id,
+        matter.client_id
+      );
+      if (!res.ok) {
+        setPortalToggleError(res.error ?? "No se pudo cambiar la visibilidad.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setTogglingPortalKey(null);
+    }
+  }
+
+  async function handleToggleDeadlineVisibility(item: Deadline) {
+    setTogglingPortalKey(`dl-${item.id}`);
+    setPortalToggleError(null);
+    try {
+      const res = await toggleDeadlineVisibilityAction(
+        item.id,
+        !Boolean(item.visible_to_client),
+        matter.id
+      );
+      if (!res.ok) {
+        setPortalToggleError(res.error ?? "No se pudo cambiar la visibilidad.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setTogglingPortalKey(null);
     }
   }
 
@@ -280,6 +353,16 @@ export function MatterDetailView({
           </div>
         </div>
       </div>
+
+      {/* Error de visibilidad portal (global a cualquier pestaña) */}
+      {portalToggleError && (
+        <div
+          role="alert"
+          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm text-[var(--dd-danger)]"
+        >
+          {portalToggleError}
+        </div>
+      )}
 
       {/* Pestañas */}
       <div
@@ -565,6 +648,20 @@ export function MatterDetailView({
                 />
               </div>
 
+              <label
+                htmlFor="act-visible-portal"
+                className="inline-flex items-center gap-2 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none"
+              >
+                <input
+                  id="act-visible-portal"
+                  type="checkbox"
+                  checked={activityVisibleToClient}
+                  onChange={(e) => setActivityVisibleToClient(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--dd-border)] accent-[var(--dd-primary)] cursor-pointer"
+                />
+                <span>Visible en el portal del cliente</span>
+              </label>
+
               <button
                 type="submit"
                 disabled={activityBusy}
@@ -618,14 +715,43 @@ export function MatterDetailView({
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteActivity(item.id)}
-                      aria-label="Eliminar entrada de bitácora"
-                      className="shrink-0 rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={togglingPortalKey === `act-${item.id}`}
+                        onClick={() => handleToggleActivityVisibility(item)}
+                        title={
+                          item.visible_to_client
+                            ? "Visible para el cliente en su portal (clic para ocultar)"
+                            : "Solo interna del despacho (clic para mostrar en el portal)"
+                        }
+                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          item.visible_to_client
+                            ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                            : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                        }`}
+                      >
+                        {item.visible_to_client ? (
+                          <>
+                            <Eye className="h-3 w-3" />
+                            <span>En portal</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3 w-3" />
+                            <span>Interna</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteActivity(item.id)}
+                        aria-label="Eliminar entrada de bitácora"
+                        className="shrink-0 rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -687,6 +813,33 @@ export function MatterDetailView({
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={togglingPortalKey === `doc-${doc.id}`}
+                      onClick={() => handleToggleDocVisibility(doc)}
+                      title={
+                        doc.shared_with_client
+                          ? "Visible en el portal del cliente (clic para pasar a interno)"
+                          : "Solo visible para el despacho (clic para compartir en el portal)"
+                      }
+                      className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        doc.shared_with_client
+                          ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                          : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                      }`}
+                    >
+                      {doc.shared_with_client ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>En portal</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>Interno</span>
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setViewingDoc(doc)}
@@ -818,6 +971,33 @@ export function MatterDetailView({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={togglingPortalKey === `dl-${item.id}`}
+                        onClick={() => handleToggleDeadlineVisibility(item)}
+                        title={
+                          item.visible_to_client
+                            ? "Visible en el portal del cliente (clic para pasar a interno)"
+                            : "Solo interno del despacho (clic para compartir en el portal)"
+                        }
+                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          item.visible_to_client
+                            ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                            : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                        }`}
+                      >
+                        {item.visible_to_client ? (
+                          <>
+                            <Eye className="h-3 w-3" />
+                            <span>En portal</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3 w-3" />
+                            <span>Interno</span>
+                          </>
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {

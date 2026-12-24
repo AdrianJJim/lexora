@@ -7,14 +7,20 @@ import {
   ArrowLeft,
   Briefcase,
   Building2,
+  Check,
+  Copy,
   Eye,
   FileText,
+  KeyRound,
+  Loader2,
+  Lock,
   Mail,
   MapPin,
   MessageCircle,
   Pencil,
   Phone,
   Plus,
+  RefreshCw,
   ShieldCheck,
   ShieldX,
   Trash2,
@@ -39,6 +45,11 @@ import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
 import { DocumentUploadModal } from "@/components/documents/DocumentUploadModal";
 import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
 import { deleteClientAction } from "@/app/actions/clients";
+import {
+  generateClientInviteAction,
+  toggleClientPortalEnabledAction,
+  toggleDocumentShareAction,
+} from "@/app/actions/portal";
 
 interface ClientDetailViewProps {
   client: Client;
@@ -58,6 +69,73 @@ export function ClientDetailView({
   const [viewingDoc, setViewingDoc] = useState<DocumentRecord | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [portalBusy, setPortalBusy] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [togglingDocId, setTogglingDocId] = useState<string | null>(null);
+
+  const portalActivated = Boolean(client.portal_user_id);
+  const portalEnabled = Boolean(client.portal_enabled);
+  const hasInviteCode = Boolean(client.portal_invite_code);
+
+  async function handleGenerateInvite() {
+    setPortalBusy(true);
+    setPortalError(null);
+    try {
+      const res = await generateClientInviteAction(client.id);
+      if (!res.ok) {
+        setPortalError(res.error ?? "No se pudo generar la invitación.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setPortalBusy(false);
+    }
+  }
+
+  async function handleTogglePortal(nextEnabled: boolean) {
+    setPortalBusy(true);
+    setPortalError(null);
+    try {
+      const res = await toggleClientPortalEnabledAction(client.id, nextEnabled);
+      if (!res.ok) {
+        setPortalError(res.error ?? "No se pudo actualizar el portal.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setPortalBusy(false);
+    }
+  }
+
+  async function handleCopyInvite() {
+    if (!client.portal_invite_code) return;
+    const portalUrl = `${window.location.origin}/login?tipo=cliente&codigo=${encodeURIComponent(client.portal_invite_code)}`;
+    const message = `Hola ${client.full_name}, te compartimos tu código de invitación para acceder a tu portal de cliente en Lexora:\n\nCódigo: ${client.portal_invite_code}\nEnlace: ${portalUrl}`;
+    await navigator.clipboard.writeText(message);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2500);
+  }
+
+  async function handleToggleDocShare(doc: DocumentRecord) {
+    setTogglingDocId(doc.id);
+    setPortalError(null);
+    try {
+      const res = await toggleDocumentShareAction(
+        doc.id,
+        !Boolean(doc.shared_with_client),
+        doc.matter_id,
+        client.id
+      );
+      if (!res.ok) {
+        setPortalError(res.error ?? "No se pudo cambiar la visibilidad.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setTogglingDocId(null);
+    }
+  }
 
   async function handleDeleteClient() {
     setDeleting(true);
@@ -205,6 +283,133 @@ export function ClientDetailView({
               </p>
             </div>
           )}
+
+          {/* Portal del cliente */}
+          <div className="border-t border-[var(--dd-border-subtle)] pt-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                <h3 className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+                  Portal del cliente
+                </h3>
+              </div>
+
+              {portalActivated && portalEnabled ? (
+                <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--dd-success)]">
+                  Activo
+                </span>
+              ) : !portalEnabled && (portalActivated || hasInviteCode) ? (
+                <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--dd-danger)]">
+                  Desactivado
+                </span>
+              ) : hasInviteCode ? (
+                <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--dd-warning)]">
+                  Invitado
+                </span>
+              ) : (
+                <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--dd-text-muted)]">
+                  Sin acceso
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
+              Permite al cliente ver el estado de sus expedientes y únicamente los
+              documentos, actuaciones y citas que marques como visibles.
+            </p>
+
+            {portalError && (
+              <p className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-2.5 py-2 text-xs text-[var(--dd-danger)]">
+                {portalError}
+              </p>
+            )}
+
+            {hasInviteCode && !portalActivated && client.portal_invite_code && (
+              <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[var(--dd-text-secondary)]">
+                    Código de invitación
+                  </span>
+                  {client.portal_invite_expires_at && (
+                    <span className="text-[10px] text-[var(--dd-text-muted)] tabular-nums">
+                      Caduca {formatShortDate(client.portal_invite_expires_at)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <code className="font-mono text-sm font-semibold tracking-wider text-[var(--dd-primary-text-on-soft)]">
+                    {client.portal_invite_code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyInvite}
+                    className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                  >
+                    {copiedCode ? (
+                      <Check className="h-3 w-3 text-[var(--dd-success)]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copiedCode ? "Copiado" : "Copiar invitación"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {portalActivated && client.portal_activated_at && (
+              <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                Cuenta activada el {formatShortDate(client.portal_activated_at)}.
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={portalBusy}
+                onClick={handleGenerateInvite}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+              >
+                {portalBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : hasInviteCode || portalActivated ? (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                ) : (
+                  <KeyRound className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {portalActivated || hasInviteCode
+                    ? "Generar nuevo código"
+                    : "Generar código de invitación"}
+                </span>
+              </button>
+
+              {hasInviteCode &&
+                !portalActivated &&
+                client.phone &&
+                client.portal_invite_code && (
+                  <a
+                    href={`https://wa.me/${client.phone.replace(/[^\d]/g, "").length === 9 ? `34${client.phone.replace(/[^\d]/g, "")}` : client.phone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(`Hola ${client.full_name}, este es tu código de invitación para entrar al portal de cliente en Lexora: ${client.portal_invite_code}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Enviar código</span>
+                  </a>
+                )}
+
+              {(portalActivated || hasInviteCode) && (
+                <button
+                  type="button"
+                  disabled={portalBusy}
+                  onClick={() => handleTogglePortal(!portalEnabled)}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                >
+                  {portalEnabled ? "Desactivar acceso" : "Reactivar acceso"}
+                </button>
+              )}
+            </div>
+          </div>
         </section>
 
         {/* Expedientes y documentos vinculados */}
@@ -302,14 +507,44 @@ export function ClientDetailView({
                         {formatShortDate(doc.created_at)} · {formatBytes(doc.size_bytes)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setViewingDoc(doc)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                      <span>Abrir</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={togglingDocId === doc.id}
+                        onClick={() => handleToggleDocShare(doc)}
+                        title={
+                          doc.shared_with_client
+                            ? "Visible en el portal del cliente (clic para pasar a interno)"
+                            : "Solo visible para el despacho (clic para compartir con el cliente)"
+                        }
+                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                          doc.shared_with_client
+                            ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                            : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                        }`}
+                      >
+                        {doc.shared_with_client ? (
+                          <>
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>En portal</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>Interno</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setViewingDoc(doc)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                        <span>Abrir</span>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

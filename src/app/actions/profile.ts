@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import {
   changePasswordSchema,
   profileUpdateSchema,
@@ -37,6 +38,37 @@ export async function updateProfileAction(input: {
   }
 
   const fullName = `${parsed.data.firstName} ${parsed.data.lastName}`.trim();
+  const role = await getUserRole(supabase, user.id);
+
+  if (role === "client") {
+    const { error: clientProfileError } = await supabase
+      .from("profiles")
+      .update({
+        first_name: parsed.data.firstName,
+        last_name: parsed.data.lastName,
+        full_name: fullName,
+      })
+      .eq("id", user.id);
+
+    if (clientProfileError) {
+      return {
+        ok: false,
+        error: "No se pudieron guardar tus datos personales.",
+      };
+    }
+
+    await supabase.auth.updateUser({
+      data: {
+        first_name: parsed.data.firstName,
+        last_name: parsed.data.lastName,
+        full_name: fullName,
+      },
+    });
+
+    revalidatePath("/portal", "layout");
+    revalidatePath("/portal/perfil");
+    return { ok: true, message: "Tus datos se han actualizado correctamente." };
+  }
 
   const { error: profileError } = await supabase.from("profiles").upsert({
     id: user.id,

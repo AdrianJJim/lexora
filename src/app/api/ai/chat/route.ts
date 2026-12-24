@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Content, Part } from "@google/genai";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import {
   generateContentWithFallback,
   getGeminiClient,
@@ -90,6 +91,12 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return NextResponse.json(
+      { ok: false, error: "Asistente reservado al despacho." },
+      { status: 403 }
+    );
+  }
 
   const { searchParams } = new URL(request.url);
   const conversationId = searchParams.get("conversationId")?.trim();
@@ -141,6 +148,12 @@ export async function DELETE(request: Request) {
       { status: 401 }
     );
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return NextResponse.json(
+      { ok: false, error: "Asistente reservado al despacho." },
+      { status: 403 }
+    );
+  }
 
   const { searchParams } = new URL(request.url);
   const conversationId = searchParams.get("conversationId")?.trim();
@@ -182,6 +195,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "Tu sesión ha expirado." },
         { status: 401 }
+      );
+    }
+
+    if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+      return NextResponse.json(
+        { ok: false, error: "Lexor del despacho no está disponible en el portal de cliente." },
+        { status: 403 }
       );
     }
 
