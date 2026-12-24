@@ -321,6 +321,40 @@ begin
     where user_id = v_user_id and status = 'completado' and completed_at is null;
   end if;
 
+  -- ===========================================================================
+  -- 5. COMPATIBILIDAD CON PORTAL DEL CLIENTE (solo si 004_client_portal.sql ya fue ejecutada)
+  -- ===========================================================================
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'clients'
+      and column_name = 'portal_invite_code'
+  ) then
+    -- Generar código de invitación de ejemplo para Alba Serrano si aún no tiene portal
+    update public.clients
+    set
+      portal_invite_code = 'LX-ALBA-2026',
+      portal_invite_expires_at = now() + interval '90 days',
+      portal_enabled = true
+    where id = c_alba
+      and portal_user_id is null
+      and portal_invite_code is null;
+
+    -- Marcar como visibles para el cliente únicamente las actuaciones formales de sus expedientes
+    -- (las notas internas permanecen ocultas por defecto)
+    update public.matter_activities
+    set visible_to_client = true
+    where user_id = v_user_id
+      and matter_id in (m_14, m_15)
+      and activity_type in ('escrito', 'actuacion');
+
+    update public.deadlines
+    set visible_to_client = true
+    where user_id = v_user_id
+      and matter_id = m_14;
+  end if;
+
   raise notice '[OK] Datos ficticios de ejemplo cargados correctamente para pedro@example.com.';
 end;
 $$;

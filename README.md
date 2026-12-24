@@ -1,25 +1,118 @@
 # Lexora — CRM Jurídico Inteligente
 
-Aplicación web de gestión para pequeños despachos de abogados construida con **React (Next.js App Router)**, **TypeScript**, **Tailwind CSS**, **Supabase** (PostgreSQL + Auth + Storage con RLS) y despliegue continuo en **Vercel**.
+Aplicación web de gestión integral para pequeños despachos de abogados inspirada en el flujo de trabajo de **Despachator**, diseñada para resolver el problema diario de clientes, asuntos y archivos dispersos en carpetas, correos y hojas de cálculo.
 
-## Estado actual (Fases 1, 2, 3, 4 y Portal del Cliente completados)
+> **Prueba técnica:** Desarrollador/a experto/a en IA (Derecho Virtual)  
+> **Enlace en producción:** `https://lexora-delta-eight.vercel.app`  
+> **Estado:** Comprobación de entorno en `/api/health` · Datos 100 % ficticios · Cero claves en el repositorio
 
-- **Identidad visual Graphite & Copper** con modo oscuro y modo claro (WCAG 2.2 AA).
-- **Landing pública** (`/`) con modal funcional **Agendar llamada**, **Lexor** en modo guía pública, autenticación con correo y **Google OAuth**, contraseñas robustas, verificación de correo y gestión de perfil (`/app/perfil`).
-- **Acceso dual Abogado / Cliente (`/login` y `/register`):** selector de rol; los clientes activan su portal con un **código de invitación** de un solo uso facilitado por el abogado o acceden después con su correo y contraseña.
-- **Portal del Cliente (`/portal`):** espacio completamente aislado por middleware y RLS donde el cliente consulta sus expedientes, firma/acepta su RGPD pendiente y solo ve actuaciones, citas/plazos y documentos marcados expresamente como visibles por su abogado (**Interno / En portal**).
-- **Clientes (`/app/clientes` y `/app/clientes/[id]`):** alta, edición, borrado seguro, validación oficial de NIF/NIE/CIF sin duplicados, indicador RGPD, gestión del **código de invitación al portal**, filtros (estado, tipo, RGPD), ordenación (fecha, nombre, expedientes) y acceso rápido a WhatsApp.
-- **Expedientes (`/app/expedientes` y `/app/expedientes/[id]`):** referencia automática, alta rápida de cliente al vuelo, filtros por estado y jurisdicción y ficha con pestañas (Resumen, Bitácora de actuaciones con visibilidad configurable, Documentos, Plazos/Tareas y **Borradores IA**).
-- **Documentos (`/app/documentos`):** subida persistente a Supabase Storage privado (`documents`), extracción automática de texto (`PDF`, `DOCX`, `TXT`), visor integrado sin descargar, control *Interno / En portal*, filtros por cliente/expediente/categoría y **análisis automático con IA** (resumen, partes, fechas y guardado en 1 clic de plazos sugeridos calculados con motor LEC).
-- **Plazos procesales LEC y Tareas (`/app/plazos`):** calculadora determinista según regla general LEC (arts. 130.2, 131.2–131.3, 133 y 135.5), presets habituales, festivos locales, guardado en 1 clic en expediente, lista priorizada (*Vencidos / Próximos 7 días / Pendientes / Cumplidos*) y alertas en Inicio (`/app`).
-- **Lexor (`/app/asistente` + botón flotante contextual):** conectado a Gemini con herramientas reales sobre clientes, expedientes, documentos, plazos, calculadora LEC, alta con validaciones reales del CRM, navegación directa a fichas y traza visible de cada herramienta ejecutada.
-- **Buscador global `Ctrl+K`:** localización instantánea de clientes, expedientes y texto de documentos desde cualquier pantalla.
+---
 
-## Verificación
+## 1. Qué se ha construido
 
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
+Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno seguro, rápido y con **modo oscuro y modo claro** (*Graphite & Copper* con contraste WCAG 2.2 AA):
+
+### Acceso, seguridad y portal dual Abogado / Cliente
+- **Landing pública (`/`)**: presentación de funcionalidades, modal funcional **Agendar llamada** (`/api/call-requests` → tabla `call_requests`) y widget público **Lexor** (`/api/ai/public-chat`) para resolver dudas de visitantes sin acceder a datos privados.
+- **Autenticación dual Abogado / Cliente (`/login` y `/register`)**:
+  - **Abogado:** acceso por correo/contraseña o **Google OAuth** (`/auth/callback`), contraseñas fuertes (≥ 8 caracteres, mayúscula, número y carácter especial), verificación obligatoria de correo antes de operar, control *«Recuérdame»* sin almacenar credenciales en `localStorage` y edición de perfil/foto/contraseña en `/app/perfil`.
+  - **Cliente (Portal por invitación):** activación por primera vez con **código de invitación** de un solo uso facilitado por el abogado (`LX-XXXX-XXXX`), mediante correo/contraseña o **Google OAuth** (exigiendo igualmente un código válido).
+- **Portal del Cliente aislado (`/portal`)**: espacio exclusivo de solo lectura protegido por middleware, validaciones de rol en APIs y políticas RLS en PostgreSQL y Storage. El cliente consulta sus expedientes, firma/acepta su RGPD pendiente y solo accede a las actuaciones, citas y documentos marcados expresamente como **«En portal»** por su abogado.
+
+### Gestión del despacho (`/app/*`)
+- **Inicio (`/app`)**: KPIs en tiempo real, alerta destacada de plazos vencidos, próximos vencimientos, expedientes con movimiento reciente y últimos documentos.
+- **Clientes (`/app/clientes` y `/app/clientes/[id]`)**: CRUD completo, validación matemática oficial de **DNI / NIE / CIF españoles** sin duplicados ([spanish-tax-id.ts](src/lib/validation/spanish-tax-id.ts)), control visual de **RGPD** firmado/pendiente, filtros (estado, particular/empresa, RGPD), ordenación (fecha, nombre, nº de expedientes), acceso rápido a WhatsApp y tarjeta **«Portal del cliente»** para generar/copiar/revocar códigos de invitación.
+- **Expedientes (`/app/expedientes` y `/app/expedientes/[id]`)**: numeración automática correlativa (`AAAA/NNNN`), alta rápida de cliente al vuelo, 8 jurisdicciones (*Civil, Mercantil, Familia, Penal, Social/Laboral, Contencioso-administrativo, Vía administrativa y Extrajudicial*), filtros etiquetados por estado y jurisdicción, bitácora cronológica, documentos, plazos/tareas, controles de visibilidad **Interno / En portal** y pestaña **Borradores IA**.
+- **Documentos (`/app/documentos`)**: subida a bucket privado `documents` en Supabase Storage (PDF, DOCX, TXT e imágenes hasta 25 MB), extracción automática de texto en servidor (`unpdf` + `mammoth`), visor modal sin descargar, búsqueda por texto interno, filtros por cliente/expediente/categoría y control **Interno / En portal**.
+- **Plazos procesales LEC y Tareas (`/app/plazos`)**:
+  - **Motor determinista en TypeScript** ([deadlines.ts](src/lib/legal/deadlines.ts)) conforme a la regla general civil española: **arts. 130.2** (fines de semana, festivos nacionales, agosto y periodo inhábil navideño del 24 dic al 6 ene inclusive), **131.2 y 131.3** (agosto hábil en actuaciones urgentes), **133.1–133.4** (inicio al día siguiente, meses/años de fecha a fecha y prórroga al siguiente hábil) y **135.5 LEC** (día de gracia hasta las 15:00 h del día hábil siguiente).
+  - Presets habituales (Ordinario, Verbal, Apelación, Reposición, Despido urgente), festivos locales configurables, desglose de días inhábiles excluidos, guardado en 1 clic en el expediente y lista priorizada (*Vencidos / Próximos 7 días / Pendientes / Cumplidos*).
+- **Buscador global `Ctrl+K`** ([GlobalSearchModal.tsx](src/components/search/GlobalSearchModal.tsx)): búsqueda instantánea tolerante a tildes y teléfonos en clientes, expedientes y texto extraído de documentos desde cualquier pantalla.
+
+### Capa de Inteligencia Artificial — **Lexor**
+- **Análisis automático de documentos** ([analyze-document/route.ts](src/app/api/ai/analyze-document/route.ts)): lee texto indexado o PDFs/imágenes escaneados de forma multimodal, extrae tipo de resolución, resumen ejecutivo, partes, fechas clave y **plazos sugeridos** con guardado en 1 clic recalculado con el motor LEC.
+- **Asistente agéntico del despacho — Lexor** (`/app/asistente` y botón flotante contextual en toda la app): conectado a Gemini mediante `@google/genai` con resolución automática de modelos activos y autodescubrimiento (`generateContentWithFallback`), sin reintentos bloqueantes y con **11 herramientas reales** sobre Supabase ([tools.ts](src/lib/ai/tools.ts)):
+  - Lectura y navegación: `listar_clientes`, `listar_expedientes`, `obtener_expediente`, `abrir_ficha` (con vía directa de baja latencia), `buscar_en_documentos`, `listar_plazos`.
+  - Cálculo jurídico seguro: `calcular_plazo_lec` (delega en el motor determinista, nunca calcula días hábiles de cabeza).
+  - Acciones de escritura con las mismas validaciones Zod del CRM: `crear_cliente` (exige nombre y DNI/CIF/NIE real sin duplicados), `crear_expediente`, `anotar_actuacion` y `crear_plazo_o_tarea`, guardando historial y traza visible de cada herramienta ejecutada.
+- **Redacción de borradores en el expediente** ([draft/route.ts](src/app/api/ai/draft/route.ts)): genera *Correo al cliente*, *Escrito de trámite*, *Requerimiento / Burofax* o *Guion de llamada* usando los datos reales del asunto y marcando los datos faltantes con `[COMPLETAR]`, permitiendo editar, copiar, descargar `.txt` o guardar en la bitácora.
+
+---
+
+## 2. Cómo está organizado (Arquitectura y stack)
+
+- **Frontend / Fullstack:** Next.js 15 (App Router), React 19, TypeScript estricto y Tailwind CSS v4.
+- **Backend / Datos:** Supabase (PostgreSQL + RLS por `auth.uid()` y rol, Auth + Google OAuth, Storage privado `documents` + `avatars`, funciones RPC `SECURITY DEFINER`).
+- **Validación:** Zod en cliente, Server Actions y herramientas de IA ([auth.ts](src/lib/validation/auth.ts), [crm.ts](src/lib/validation/crm.ts), [deadlines.ts](src/lib/validation/deadlines.ts), [portal.ts](src/lib/validation/portal.ts)).
+- **IA:** Google Gemini API (`@google/genai`), ejecutada exclusivamente en rutas de servidor (`/api/ai/*`) sin exponer `GEMINI_API_KEY` al navegador.
+- **Tests:** Vitest (`41` tests unitarios verificando cómputo LEC, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
+
+```text
+src/
+├── app/
+│   ├── page.tsx                  # Landing pública + Agendar llamada + Lexor guía
+│   ├── login/ & register/        # Acceso dual Abogado / Cliente (código + Google)
+│   ├── auth/callback/            # Intercambio OAuth y canje seguro de invitaciones
+│   ├── app/                      # Área privada del Abogado (/app/*)
+│   ├── portal/                   # Portal aislado del Cliente (/portal/*)
+│   ├── actions/                  # Server Actions (auth, profile, clients, matters, deadlines, portal)
+│   └── api/
+│       ├── ai/                   # analyze-document, chat, draft, public-chat
+│       ├── documents/            # upload (extracción de texto) y [id] (URL firmada RLS)
+│       ├── portal/               # verify-invite, prepare-oauth
+│       ├── search/               # Buscador global Ctrl+K
+│       ├── call-requests/        # Solicitudes de llamada
+│       └── health/               # Diagnóstico de entorno, tablas y portal
+├── components/                   # UI modular por dominio (ai, auth, clients, matters, documents, deadlines, portal, search, theme)
+├── lib/
+│   ├── ai/                       # Cliente Gemini con fallback + 11 herramientas del despacho
+│   ├── legal/                    # Motor determinista de plazos LEC + tests
+│   ├── documents/                # Extracción de texto (unpdf / mammoth)
+│   ├── supabase/                 # Clientes SSR/browser, cache de perfil/rol y middleware de aislamiento
+│   └── validation/               # Esquemas Zod, NIF/NIE/CIF y códigos de invitación
+└── styles/design-tokens.css      # Tokens Graphite & Copper (Dark + Light WCAG 2.2 AA)
+
+supabase/
+├── migrations/                   # 001_initial_schema .. 004_client_portal (SQL + RLS + RPCs)
+└── seeds/                        # demo_data_pedro.sql + 4 PDFs ficticios en documentos-ficticios/
 ```
+
+---
+
+## 3. Qué herramientas de IA se han usado y para qué
+
+1. **IA integrada en el producto (`@google/genai` — Gemini Flash / Flash-Lite):**
+   - Extracción estructurada (`responseSchema` JSON) de documentos legales, incluidos PDFs escaneados e imágenes.
+   - Asistente conversacional con *function calling* (`LEXORA_TOOL_DECLARATIONS`) sobre datos reales del despacho, combinando lenguaje natural para interpretar al abogado con un motor determinista en código para calcular los plazos de la LEC sin alucinaciones.
+   - Redacción asistida de borradores jurídicos anclados al contexto real del expediente.
+2. **IA usada durante el desarrollo:**
+   - **Agente de programación en T3 Code (Antigravity / Gemini)** para planificar por fases, diseñar el esquema SQL/RLS, auditar contrastes WCAG claro/oscuro, validar referencias legales del BOE (arts. 130–135 LEC), acelerar la escritura de componentes TypeScript/Next.js y redactar baterías de pruebas unitarias.
+   - Criterio aplicado: toda regla jurídica crítica (días inhábiles LEC, dígitos de control NIF/CIF) y toda barrera de seguridad (RLS, roles, contraseñas) se implementa de forma determinista y verificable, nunca delegada a la probabilidad de un prompt.
+
+---
+
+## 4. Qué mejoraría con más tiempo
+
+1. **Facturación, hojas de encargo y presupuestos:** generación de minutas vinculadas al expediente, provisiones de fondos y firma electrónica avanzada con código de un solo uso (OTP) desde el Portal del Cliente.
+2. **Calendario visual e integración externa:** vista mensual/semanal de señalamientos, exportación `.ics` y recordatorios automáticos por correo antes de cada vencimiento y día de gracia.
+3. **Calendario procesal completo por Comunidad Autónoma y partido judicial:** precarga oficial de festivos autonómicos y locales además de los nacionales ya integrados.
+4. **Privacidad reforzada ante LLMs:** capa opcional de pseudonimización de datos personales (NIF, nombres, domicilios) antes de enviar documentos extensos al proveedor de IA.
+5. **Batería E2E automatizada con Playwright:** pruebas end-to-end continuas sobre flujos completos de Abogado, Cliente, subida de archivos e IA en CI.
+
+---
+
+## 5. Puesta en marcha y variables de entorno
+
+1. Instala dependencias y verifica en local (opcional):
+   ```bash
+   npm install
+   npm run typecheck
+   npm run lint
+   npm test
+   npm run build
+   ```
+2. Variables de entorno necesarias (véase [.env.example](.env.example); nunca incluir secretos en el repositorio):
+   - Públicas (*Config* en Vercel): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`.
+   - Privada (*Secret / Sensitive* en Vercel): `GEMINI_API_KEY` (opcional `GEMINI_MODEL`).
+3. En **Supabase → SQL Editor**, ejecuta en orden `supabase/migrations/001_initial_schema.sql` hasta `004_client_portal.sql`.
+4. Para cargar datos y PDFs ficticios de prueba, sigue [supabase/seeds/README_SEED.md](supabase/seeds/README_SEED.md). Las credenciales del usuario de prueba se entregan de forma privada junto con la entrega de la prueba.

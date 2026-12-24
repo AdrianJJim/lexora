@@ -1,0 +1,32 @@
+# Datos y documentos ficticios de ejemplo (Lexora)
+
+Todos los datos de esta carpeta son **100 % ficticios** (personas, empresas, NIF/CIF, autos y resoluciones inventados para evaluación técnica).
+
+## 1. Cargar clientes, expedientes, bitácora y plazos
+
+1. Asegúrate de tener ejecutadas en **Supabase → SQL Editor** las migraciones en orden:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_phase1_polish.sql`
+   - `supabase/migrations/003_fix_rls_grants.sql`
+   - `supabase/migrations/004_client_portal.sql`
+2. Crea o verifica tu cuenta de prueba (por ejemplo `pedro@example.com`) en Supabase Auth.
+3. Ejecuta `supabase/seeds/demo_data_pedro.sql` en el SQL Editor. Esto cargará de forma idempotente:
+   - **6 clientes ficticios** (particulares y empresas, con NIF/NIE/CIF válidos y distintos estados RGPD).
+   - **5 expedientes** (`2026/0011` a `2026/0015`) en Civil, Social, Mercantil, Familia y Extrajudicial.
+   - **12 actuaciones en bitácora** y **7 plazos/tareas** (incluyendo un vencido para probar alertas).
+   - Invitación lista para el **Portal del Cliente** de *Alba Serrano Domínguez* (código visible en su ficha).
+
+## 2. Subir los 4 PDFs ficticios de demostración
+
+En `supabase/seeds/documentos-ficticios/` tienes 4 PDFs generados con texto real indexable y contenido jurídico listo para probar el visor, `Ctrl+K` y **Análisis IA**:
+
+1. `01-Decreto-Admision-Desahucio-2026-0011.pdf`
+   - Subir como **Resolución** → Expediente `2026/0011` (*Inmobiliaria Triana Norte S.L.*).
+2. `02-Carta-Despido-Disciplinario-2026-0012.pdf`
+   - Subir como **Prueba** → Expediente `2026/0012` (*Martín Herrera Campos*).
+3. `03-Contrato-Suministro-Industrial-2026-0013.pdf`
+   - Subir como **Contrato** → Expediente `2026/0013` (*Talleres Guadalquivir S.L.*).
+4. `04-Acuerdo-Transaccional-Humedades-2026-0015.pdf`
+   - Subir como **Acuerdo / Otro** → Expediente `2026/0015` (*Alba Serrano Domínguez*, ideal para marcar **«Compartir en el portal del cliente»** y comprobarlo desde `/portal`).
+
+> Si quieres regenerar estos PDFs en cualquier momento: `node scripts/generate-demo-pdfs.mjs`.

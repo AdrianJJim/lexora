@@ -42,6 +42,7 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
     null
   );
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const hasCustomFilters =
     query.trim() !== "" ||
@@ -99,12 +100,15 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
   async function handleConfirmDelete() {
     if (!deletingMatter) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const result = await deleteMatterAction(deletingMatter.id);
-      if (result.ok) {
-        setDeletingMatter(null);
-        router.refresh();
+      if (!result.ok) {
+        setDeleteError(result.error ?? "No se pudo eliminar el expediente.");
+        return;
       }
+      setDeletingMatter(null);
+      router.refresh();
     } finally {
       setDeleting(false);
     }
@@ -224,6 +228,15 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
       </div>
 
       {/* Tabla / Vacío */}
+      {deleteError && (
+        <div
+          role="alert"
+          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm text-[var(--dd-danger)]"
+        >
+          {deleteError}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-6 py-12 text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
