@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Briefcase,
   CalendarPlus,
   Check,
   ChevronLeft,
@@ -10,9 +11,14 @@ import {
   Clock,
   Plus,
   Search,
+  User,
   X,
 } from "lucide-react";
 import type { DeadlineListItem } from "@/components/deadlines/DeadlinesManager";
+import type {
+  SimpleClientOption,
+  SimpleMatterOption,
+} from "@/components/documents/DocumentUploadModal";
 import { JURISDICTION_LABELS, normalizeSearchText } from "@/lib/crm/constants";
 import { daysUntilDate, formatSpanishLongDate } from "@/lib/legal/deadlines";
 import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
@@ -26,8 +32,23 @@ interface CalendarEventPill {
   item: DeadlineListItem;
 }
 
+type SelectedCalendarEntity =
+  | { kind: "client"; id: string; label: string }
+  | { kind: "matter"; id: string; label: string; sublabel?: string };
+
+interface EntitySuggestion {
+  key: string;
+  kind: "client" | "matter";
+  id: string;
+  label: string;
+  sublabel?: string;
+  eventsCount: number;
+}
+
 interface DeadlinesCalendarViewProps {
   deadlines: DeadlineListItem[];
+  clients?: SimpleClientOption[];
+  matters?: SimpleMatterOption[];
   todayIso: string;
   togglingId: string | null;
   onToggleStatus: (item: DeadlineListItem) => void;
@@ -51,6 +72,8 @@ function buildMonthGrid(year: number, monthIndex: number): string[] {
 
 export function DeadlinesCalendarView({
   deadlines,
+  clients = [],
+  matters = [],
   todayIso,
   togglingId,
   onToggleStatus,
@@ -62,8 +85,12 @@ export function DeadlinesCalendarView({
   const [selectedDate, setSelectedDate] = useState(todayIso);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [clientFilter, setClientFilter] = useState<string>("all");
-  const [matterFilter, setMatterFilter] = useState<string>("all");
+  const [selectedEntity, setSelectedEntity] =
+    useState<SelectedCalendarEntity | null>(null);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
   const [typeFilter, setTypeFilter] = useState<"all" | "plazo" | "tarea" | "grace">("all");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "overdue" | "completed"
@@ -73,45 +100,124 @@ export function DeadlinesCalendarView({
     "all" | Jurisdiction
   >("all");
 
-  const clientOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    let hasUnassigned = false;
-    for (const d of deadlines) {
-      if (d.client_id && d.client_name) {
-        map.set(d.client_id, d.client_name);
-      } else if (!d.matter_id) {
-        hasUnassigned = true;
-      }
-    }
-    const list = Array.from(map.entries())
-      .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, "es"));
-    return { list, hasUnassigned };
-  }, [deadlines]);
-
-  const matterOptions = useMemo(() => {
-    const map = new Map<string, { id: string; label: string; clientId?: string }>();
-    for (const d of deadlines) {
-      if (!d.matter_id || !d.matter_ref) continue;
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
       if (
-        clientFilter !== "all" &&
-        clientFilter !== "__none__" &&
-        d.client_id !== clientFilter
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
       ) {
-        continue;
-      }
-      if (!map.has(d.matter_id)) {
-        map.set(d.matter_id, {
-          id: d.matter_id,
-          label: `${d.matter_ref}${d.matter_title ? ` · ${d.matter_title}` : ""}`,
-          clientId: d.client_id,
-        });
+        setSuggestionsOpen(false);
       }
     }
-    return Array.from(map.values()).sort((a, b) =>
-      a.label.localeCompare(b.label, "es")
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const entityCatalog = useMemo(() => {
+    const clientNames = new Map<string, string>();
+    const clientCounts = new Map<string, number>();
+    const matterInfo = new Map<
+      string,
+      { ref: string; title: string; clientId?: string }
+    >();
+    const matterCounts = new Map<string, number>();
+
+    for (const c of clients) {
+      clientNames.set(c.id, c.full_name);
+    }
+    for (const m of matters) {
+      matterInfo.set(m.id, {
+        ref: m.reference_number,
+        title: m.title,
+        clientId: m.client_id,
+      });
+    }
+    for (const d of deadlines) {
+      if (d.client_id) {
+        if (d.client_name && !clientNames.has(d.client_id)) {
+          clientNames.set(d.client_id, d.client_name);
+        }
+        clientCounts.set(d.client_id, (clientCounts.get(d.client_id) ?? 0) + 1);
+      }
+      if (d.matter_id) {
+        if (d.matter_ref && !matterInfo.has(d.matter_id)) {
+          matterInfo.set(d.matter_id, {
+            ref: d.matter_ref,
+            title: d.matter_title ?? "",
+            clientId: d.client_id,
+          });
+        }
+        matterCounts.set(d.matter_id, (matterCounts.get(d.matter_id) ?? 0) + 1);
+      }
+    }
+
+    const allClients: EntitySuggestion[] = Array.from(clientNames.entries()).map(
+      ([id, name]) => ({
+        key: `client:${id}`,
+        kind: "client",
+        id,
+        label: name,
+        eventsCount: clientCounts.get(id) ?? 0,
+      })
     );
-  }, [deadlines, clientFilter]);
+
+    const allMatters: EntitySuggestion[] = Array.from(matterInfo.entries()).map(
+      ([id, info]) => {
+        const cName = info.clientId ? clientNames.get(info.clientId) : undefined;
+        return {
+          key: `matter:${id}`,
+          kind: "matter",
+          id,
+          label: `${info.ref}${info.title ? ` · ${info.title}` : ""}`,
+          sublabel: cName ? `Cliente: ${cName}` : undefined,
+          eventsCount: matterCounts.get(id) ?? 0,
+        };
+      }
+    );
+
+    return { allClients, allMatters };
+  }, [clients, matters, deadlines]);
+
+  const entitySuggestions = useMemo(() => {
+    const tokens = normalizeSearchText(searchQuery).split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+
+    const sortByRelevance = (a: EntitySuggestion, b: EntitySuggestion) => {
+      if (a.eventsCount > 0 && b.eventsCount === 0) return -1;
+      if (a.eventsCount === 0 && b.eventsCount > 0) return 1;
+      return a.label.localeCompare(b.label, "es");
+    };
+
+    const matchedClients = entityCatalog.allClients
+      .filter((c) => {
+        if (
+          selectedEntity?.kind === "client" &&
+          selectedEntity.id === c.id
+        ) {
+          return false;
+        }
+        const hay = normalizeSearchText(c.label);
+        return tokens.every((t) => hay.includes(t));
+      })
+      .sort(sortByRelevance)
+      .slice(0, 5);
+
+    const matchedMatters = entityCatalog.allMatters
+      .filter((m) => {
+        if (
+          selectedEntity?.kind === "matter" &&
+          selectedEntity.id === m.id
+        ) {
+          return false;
+        }
+        const hay = normalizeSearchText(`${m.label} ${m.sublabel ?? ""}`);
+        return tokens.every((t) => hay.includes(t));
+      })
+      .sort(sortByRelevance)
+      .slice(0, 5);
+
+    return [...matchedClients, ...matchedMatters];
+  }, [searchQuery, entityCatalog, selectedEntity]);
 
   const jurisdictionOptions = useMemo(() => {
     const set = new Set<Jurisdiction>();
@@ -125,32 +231,62 @@ export function DeadlinesCalendarView({
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
-    clientFilter !== "all" ||
-    matterFilter !== "all" ||
+    selectedEntity !== null ||
     typeFilter !== "all" ||
     statusFilter !== "all" ||
     priorityFilter !== "all" ||
     jurisdictionFilter !== "all";
 
-  function handleClientChange(nextClient: string) {
-    setClientFilter(nextClient);
-    if (
-      matterFilter !== "all" &&
-      nextClient !== "all" &&
-      !deadlines.some(
-        (d) =>
-          d.matter_id === matterFilter &&
-          (nextClient === "__none__" ? !d.matter_id : d.client_id === nextClient)
-      )
-    ) {
-      setMatterFilter("all");
+  function applyEntitySelection(suggestion: EntitySuggestion) {
+    setSelectedEntity({
+      kind: suggestion.kind,
+      id: suggestion.id,
+      label: suggestion.label,
+      sublabel: suggestion.sublabel,
+    });
+    setSearchQuery("");
+    setSuggestionsOpen(false);
+    setHighlightedIndex(-1);
+
+    // Si el mes visible no tiene eventos de esta selección pero otro mes sí, saltar al más próximo
+    const entityDeadlines = deadlines.filter((d) =>
+      suggestion.kind === "client"
+        ? d.client_id === suggestion.id
+        : d.matter_id === suggestion.id
+    );
+    const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-`;
+    const hasInCurrentMonth = entityDeadlines.some(
+      (d) =>
+        d.due_date.startsWith(monthPrefix) ||
+        (d.grace_date?.startsWith(monthPrefix) && d.status === "pendiente")
+    );
+
+    if (!hasInCurrentMonth && entityDeadlines.length > 0) {
+      const upcomingPending = entityDeadlines
+        .filter((d) => d.status === "pendiente" && d.due_date >= todayIso)
+        .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
+      const target =
+        upcomingPending ??
+        [...entityDeadlines].sort((a, b) =>
+          b.due_date.localeCompare(a.due_date)
+        )[0];
+
+      if (target) {
+        const [y, m] = target.due_date.split("-").map(Number);
+        if (y && m) {
+          setViewYear(y);
+          setViewMonth(m - 1);
+          setSelectedDate(target.due_date);
+        }
+      }
     }
   }
 
   function resetFilters() {
     setSearchQuery("");
-    setClientFilter("all");
-    setMatterFilter("all");
+    setSelectedEntity(null);
+    setSuggestionsOpen(false);
+    setHighlightedIndex(-1);
     setTypeFilter("all");
     setStatusFilter("all");
     setPriorityFilter("all");
@@ -161,14 +297,10 @@ export function DeadlinesCalendarView({
     const tokens = normalizeSearchText(searchQuery).split(/\s+/).filter(Boolean);
 
     return deadlines.filter((item) => {
-      if (clientFilter === "__none__") {
-        if (item.matter_id) return false;
-      } else if (clientFilter !== "all") {
-        if (item.client_id !== clientFilter) return false;
-      }
-
-      if (matterFilter !== "all" && item.matter_id !== matterFilter) {
-        return false;
+      if (selectedEntity?.kind === "client") {
+        if (item.client_id !== selectedEntity.id) return false;
+      } else if (selectedEntity?.kind === "matter") {
+        if (item.matter_id !== selectedEntity.id) return false;
       }
 
       if (
@@ -218,8 +350,7 @@ export function DeadlinesCalendarView({
   }, [
     deadlines,
     searchQuery,
-    clientFilter,
-    matterFilter,
+    selectedEntity,
     jurisdictionFilter,
     typeFilter,
     statusFilter,
@@ -310,7 +441,7 @@ export function DeadlinesCalendarView({
       {/* Barra de filtros del calendario */}
       <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-[420px]">
+          <div ref={searchBoxRef} className="relative flex-1 max-w-[480px]">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
               aria-hidden="true"
@@ -318,11 +449,130 @@ export function DeadlinesCalendarView({
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filtrar por evento, expediente o cliente..."
-              aria-label="Filtrar calendario"
+              onFocus={() => {
+                if (searchQuery.trim().length > 0) setSuggestionsOpen(true);
+              }}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSuggestionsOpen(e.target.value.trim().length > 0);
+                setHighlightedIndex(-1);
+              }}
+              onKeyDown={(e) => {
+                if (!suggestionsOpen || entitySuggestions.length === 0) {
+                  if (e.key === "Escape") setSuggestionsOpen(false);
+                  return;
+                }
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setHighlightedIndex((prev) =>
+                    prev < entitySuggestions.length - 1 ? prev + 1 : 0
+                  );
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setHighlightedIndex((prev) =>
+                    prev > 0 ? prev - 1 : entitySuggestions.length - 1
+                  );
+                } else if (e.key === "Enter" && highlightedIndex >= 0) {
+                  e.preventDefault();
+                  const chosen = entitySuggestions[highlightedIndex];
+                  if (chosen) applyEntitySelection(chosen);
+                } else if (e.key === "Escape") {
+                  setSuggestionsOpen(false);
+                }
+              }}
+              placeholder={
+                selectedEntity
+                  ? "Buscar dentro de la selección o cambiar cliente/expediente..."
+                  : "Buscar cliente, expediente o evento..."
+              }
+              role="combobox"
+              aria-label="Buscar cliente, expediente o evento en el calendario"
+              aria-expanded={suggestionsOpen && entitySuggestions.length > 0}
+              aria-controls="calendar-entity-listbox"
+              aria-autocomplete="list"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] py-2 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
+
+            {suggestionsOpen && searchQuery.trim().length > 0 && (
+              <div
+                id="calendar-entity-listbox"
+                role="listbox"
+                aria-label="Clientes y expedientes coincidentes"
+                className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-[300px] overflow-y-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1.5 shadow-[var(--dd-shadow-modal)]"
+              >
+                {entitySuggestions.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-[var(--dd-text-muted)]">
+                    No coinciden clientes ni expedientes. Se filtra por texto libre en los eventos.
+                  </p>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {entitySuggestions.map((s, idx) => {
+                      const active = idx === highlightedIndex;
+                      return (
+                        <li key={s.key}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onMouseEnter={() => setHighlightedIndex(idx)}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              applyEntitySelection(s);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2.5 rounded-[var(--dd-radius-sm)] px-2.5 py-2 text-left transition-colors ${
+                              active
+                                ? "bg-[var(--dd-primary-soft)]"
+                                : "hover:bg-[var(--dd-surface-hover)]"
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] border ${
+                                  s.kind === "client"
+                                    ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]"
+                                    : "border-[var(--dd-info-border)] bg-[var(--dd-info-soft)] text-[var(--dd-info)]"
+                                }`}
+                              >
+                                {s.kind === "client" ? (
+                                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Briefcase
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-[var(--dd-text-primary)]">
+                                  {s.label}
+                                </p>
+                                {s.sublabel && (
+                                  <p className="truncate text-[11px] text-[var(--dd-text-secondary)]">
+                                    {s.sublabel}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Badge
+                                tone={s.kind === "client" ? "primary" : "info"}
+                              >
+                                {s.kind === "client" ? "Cliente" : "Expediente"}
+                              </Badge>
+                              <span className="text-[11px] font-medium text-[var(--dd-text-muted)] tabular-nums">
+                                {s.eventsCount}{" "}
+                                {s.eventsCount === 1 ? "evento" : "eventos"}
+                              </span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -362,50 +612,31 @@ export function DeadlinesCalendarView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-              Cliente:
-            </span>
-            <select
-              value={clientFilter}
-              onChange={(e) => handleClientChange(e.target.value)}
-              aria-label="Filtrar calendario por cliente"
-              className="max-w-[190px] bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
-            >
-              <option value="all">Todos los clientes</option>
-              {clientOptions.list.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-              {clientOptions.hasUnassigned && (
-                <option value="__none__">Sin cliente asignado</option>
+        {selectedEntity && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+              {selectedEntity.kind === "client" ? (
+                <User className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+              ) : (
+                <Briefcase className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
               )}
-            </select>
-          </label>
-
-          {matterOptions.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-                Expediente:
+              <span>
+                {selectedEntity.kind === "client" ? "Cliente:" : "Expediente:"}{" "}
+                {selectedEntity.label}
               </span>
-              <select
-                value={matterFilter}
-                onChange={(e) => setMatterFilter(e.target.value)}
-                aria-label="Filtrar calendario por expediente"
-                className="max-w-[210px] bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              <button
+                type="button"
+                onClick={() => setSelectedEntity(null)}
+                aria-label="Quitar filtro de cliente o expediente"
+                className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
               >
-                <option value="all">Todos</option>
-                {matterOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+        )}
 
+        <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
             <span className="text-xs font-medium text-[var(--dd-text-muted)]">
               Tipo:

@@ -33,7 +33,10 @@ import {
   deleteDeadlineAction,
   toggleDeadlineStatusAction,
 } from "@/app/actions/deadlines";
-import type { SimpleMatterOption } from "@/components/documents/DocumentUploadModal";
+import type {
+  SimpleClientOption,
+  SimpleMatterOption,
+} from "@/components/documents/DocumentUploadModal";
 
 export interface DeadlineListItem extends Deadline {
   matter_ref?: string;
@@ -46,6 +49,7 @@ export interface DeadlineListItem extends Deadline {
 interface DeadlinesManagerProps {
   deadlines: DeadlineListItem[];
   matters: SimpleMatterOption[];
+  clients?: SimpleClientOption[];
   todayIso: string;
 }
 
@@ -61,6 +65,7 @@ const PRIORITY_LABELS: Record<Priority, string> = {
 export function DeadlinesManager({
   deadlines,
   matters,
+  clients = [],
   todayIso,
 }: DeadlinesManagerProps) {
   const router = useRouter();
@@ -304,6 +309,8 @@ export function DeadlinesManager({
       {viewMode === "calendar" ? (
         <DeadlinesCalendarView
           deadlines={deadlines}
+          clients={clients}
+          matters={matters}
           todayIso={todayIso}
           togglingId={togglingId}
           onToggleStatus={handleToggle}

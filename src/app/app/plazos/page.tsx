@@ -68,6 +68,7 @@ export default async function PlazosPage() {
     <DeadlinesManager
       deadlines={deadlines}
       matters={mattersData ?? []}
+      clients={clientsData ?? []}
       todayIso={todayIso}
     />
   );
