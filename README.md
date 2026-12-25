@@ -17,11 +17,16 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 - **Autenticación dual Abogado / Cliente (`/login` y `/register`)**:
   - **Abogado:** acceso por correo/contraseña o **Google OAuth** (`/auth/callback`), contraseñas fuertes (≥ 8 caracteres, mayúscula, número y carácter especial), verificación obligatoria de correo antes de operar, control *«Recuérdame»* sin almacenar credenciales en `localStorage` y edición de perfil/foto/contraseña en `/app/perfil`.
   - **Cliente (Portal por invitación):** activación por primera vez con **código de invitación** de un solo uso facilitado por el abogado (`LX-XXXX-XXXX`), mediante correo/contraseña o **Google OAuth** (exigiendo igualmente un código válido).
-- **Portal del Cliente aislado (`/portal`)**: espacio exclusivo de solo lectura protegido por middleware, validaciones de rol en APIs y políticas RLS en PostgreSQL y Storage. El cliente consulta sus expedientes, firma/acepta su RGPD pendiente y solo accede a las actuaciones, citas y documentos marcados expresamente como **«En portal»** por su abogado.
+- **Portal del Cliente aislado (`/portal` y `/portal/mensajes`)**: espacio exclusivo protegido por middleware, validaciones de rol en APIs y políticas RLS en PostgreSQL y Storage. El cliente consulta sus expedientes, firma/acepta su RGPD pendiente, accede a las actuaciones, citas y documentos marcados como **«Compartido»** y mantiene una **conversación directa con su abogado («Hablar con mi abogado»)**.
 
 ### Gestión del despacho (`/app/*`)
 - **Inicio (`/app`)**: KPIs en tiempo real, alerta destacada de plazos vencidos, próximos vencimientos, expedientes con movimiento reciente y últimos documentos.
-- **Clientes (`/app/clientes` y `/app/clientes/[id]`)**: CRUD completo, validación matemática oficial de **DNI / NIE / CIF españoles** sin duplicados ([spanish-tax-id.ts](src/lib/validation/spanish-tax-id.ts)), control visual de **RGPD** firmado/pendiente, filtros (estado, particular/empresa, RGPD), ordenación (fecha, nombre, nº de expedientes), acceso rápido a WhatsApp y tarjeta **«Portal del cliente»** para generar/copiar/revocar códigos de invitación.
+- **Clientes (`/app/clientes` y `/app/clientes/[id]`)**:
+  - Pestañas separadas para **«Clientes»** (activos/inactivos), **«Clientes potenciales»** (consultas aún no contratadas con origen *«Cómo nos conoció»* y conversión automática o en 1 clic a activo) y **«Papelera (30 días)»** con restauración.
+  - Validación oficial de **DNI / NIE / CIF españoles** sin duplicados ([spanish-tax-id.ts](src/lib/validation/spanish-tax-id.ts)), control visual de **RGPD**, **etiquetas** clasificadoras (`VIP`, `Iguala`, `Moroso`...), **filtros guardados** a un clic, hasta **40 campos propios del despacho** (*texto, número, fecha, lista o sí/no*), **Exportar a Excel (CSV UTF-8)**, **Importar CSV / Google Contactos**, descarga de **vCard (`.vcf`)** para agenda móvil, **conversación e historial de mensajes del portal** y tarjeta **«Conflicto de intereses»** manual.
+- **Contactos (`/app/contactos`) y Conflicto de intereses (`/app/conflictos`)**:
+  - Directorio de **Procuradores, Peritos, Abogados contrarios, Partes contrarias, Juzgados y Notarías** enlazado automáticamente con las partes de los expedientes, con papelera de 30 días e importación/exportación Excel CSV.
+  - Comprobación manual de **Conflicto de intereses** en tres columnas (*Como cliente*, *Como parte contraria* con expediente y *En contactos*) y nivel **ALTO / Revisar / Sin coincidencias** ([conflicts.ts](src/lib/legal/conflicts.ts)).
 - **Expedientes (`/app/expedientes` y `/app/expedientes/[id]`)**: numeración automática correlativa (`AAAA/NNNN`), alta rápida de cliente al vuelo, 8 jurisdicciones (*Civil, Mercantil, Familia, Penal, Social/Laboral, Contencioso-administrativo, Vía administrativa y Extrajudicial*), filtros etiquetados por estado y jurisdicción, bitácora cronológica, documentos, plazos/tareas con exportación `.ics`, controles de visibilidad **Interno / En portal** y pestaña **Borradores IA**.
 - **Documentos (`/app/documentos`)**: subida a bucket privado `documents` en Supabase Storage (PDF, DOCX, TXT e imágenes hasta 25 MB), extracción automática de texto en servidor (`unpdf` + `mammoth`), visor modal sin descargar, búsqueda por texto interno, filtros por cliente/expediente/categoría y control **Interno / En portal**.
 - **Plazos procesales LEC, Calendario Visual y Tareas (`/app/plazos`)**:
@@ -31,10 +36,10 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 
 ### Capa de Inteligencia Artificial — **Lexor**
 - **Análisis automático de documentos** ([analyze-document/route.ts](src/app/api/ai/analyze-document/route.ts)): lee texto indexado (aplicando por defecto el **Escudo de Secreto Profesional** con pseudonimización PII reversible en servidor mediante [anonymizer.ts](src/lib/ai/anonymizer.ts)) o PDFs/imágenes escaneados mediante visión multimodal (informando de forma transparente cuándo se envía imagen directa sin capa de texto), extrae tipo de resolución, resumen ejecutivo, partes, fechas clave y **plazos sugeridos** con guardado en 1 clic recalculado con el motor LEC.
-- **Asistente agéntico del despacho — Lexor** (`/app/asistente` y botón flotante contextual en toda la app): conectado a Gemini mediante `@google/genai` con resolución automática de modelos activos y autodescubrimiento (`generateContentWithFallback`), sin reintentos bloqueantes y con **11 herramientas reales** sobre Supabase ([tools.ts](src/lib/ai/tools.ts)):
-  - Lectura y navegación: `listar_clientes`, `listar_expedientes`, `obtener_expediente`, `abrir_ficha` (con vía directa de baja latencia), `buscar_en_documentos`, `listar_plazos`.
+- **Asistente agéntico del despacho — Lexor** (`/app/asistente` y botón flotante contextual en toda la app): conectado a Gemini mediante `@google/genai` con resolución automática de modelos activos y autodescubrimiento (`generateContentWithFallback`), sin reintentos bloqueantes y con **15 herramientas reales** sobre Supabase ([tools.ts](src/lib/ai/tools.ts)):
+  - Lectura, deontología y navegación: `listar_clientes`, `listar_expedientes`, `obtener_expediente`, `abrir_ficha` (con vía directa de baja latencia), `buscar_en_documentos`, `listar_plazos`, `comprobar_conflicto_intereses`, `gestionar_contactos`, `mensajes_cliente`.
   - Cálculo jurídico seguro: `calcular_plazo_lec` (delega en el motor determinista, nunca calcula días hábiles de cabeza).
-  - Acciones de escritura con las mismas validaciones Zod del CRM: `crear_cliente` (exige nombre y DNI/CIF/NIE real sin duplicados), `crear_expediente`, `anotar_actuacion` y `crear_plazo_o_tarea`, guardando historial y traza visible de cada herramienta ejecutada.
+  - Acciones de escritura con las mismas validaciones Zod del CRM: `crear_cliente` (exige nombre y DNI/CIF/NIE real sin duplicados), `actualizar_cliente` (RGPD, etiquetas, estado), `crear_expediente`, `anotar_actuacion` y `crear_plazo_o_tarea`, guardando historial y traza visible de cada herramienta ejecutada.
 - **Redacción de borradores en el expediente** ([draft/route.ts](src/app/api/ai/draft/route.ts)): genera *Correo al cliente*, *Escrito de trámite*, *Requerimiento / Burofax* o *Guion de llamada* usando los datos reales del asunto protegidos opcionalmente por el **Escudo de Secreto Profesional** (sustitución temporal de nombres, DNI/CIF/NIE, teléfonos, correos e IBAN antes de invocar al modelo) y marcando datos faltantes con `[COMPLETAR]`.
 
 ---
@@ -45,7 +50,7 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 - **Backend / Datos:** Supabase (PostgreSQL + RLS por `auth.uid()` y rol, Auth + Google OAuth, Storage privado `documents` + `avatars`, funciones RPC `SECURITY DEFINER`).
 - **Validación:** Zod en cliente, Server Actions y herramientas de IA ([auth.ts](src/lib/validation/auth.ts), [crm.ts](src/lib/validation/crm.ts), [deadlines.ts](src/lib/validation/deadlines.ts), [portal.ts](src/lib/validation/portal.ts)).
 - **IA:** Google Gemini API (`@google/genai`), ejecutada exclusivamente en rutas de servidor (`/api/ai/*`) sin exponer `GEMINI_API_KEY` al navegador.
-- **Tests:** Vitest (`47` tests unitarios en `7` suites verificando cómputo LEC, escudo PII ante la IA, exportación `.ics`, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
+- **Tests:** Vitest (`54` tests unitarios en `9` suites verificando cómputo LEC, conflicto de intereses en 3 columnas, importación/exportación CSV y vCard, escudo PII ante la IA, exportación `.ics`, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
 
 ```text
 src/
@@ -114,5 +119,5 @@ supabase/
 2. Variables de entorno necesarias (véase [.env.example](.env.example); nunca incluir secretos en el repositorio):
    - Públicas (*Config* en Vercel): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`.
    - Privada (*Secret / Sensitive* en Vercel): `GEMINI_API_KEY` (opcional `GEMINI_MODEL`).
-3. En **Supabase → SQL Editor**, ejecuta en orden `supabase/migrations/001_initial_schema.sql` hasta `004_client_portal.sql`.
+3. En **Supabase → SQL Editor**, ejecuta en orden `supabase/migrations/001_initial_schema.sql` hasta `005_clients_complete.sql`.
 4. Para cargar datos y PDFs ficticios de prueba, sigue [supabase/seeds/README_SEED.md](supabase/seeds/README_SEED.md). Las credenciales del usuario de prueba se entregan de forma privada junto con la entrega de la prueba.

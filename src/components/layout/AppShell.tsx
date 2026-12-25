@@ -6,11 +6,13 @@ import { usePathname } from "next/navigation";
 import {
   Briefcase,
   Clock,
+  Contact2,
   FileText,
   Home,
   Loader2,
   LogOut,
   Menu,
+  Scale,
   Search,
   Settings,
   Sparkles,
@@ -29,6 +31,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: typeof Home;
+  indent?: boolean;
 }
 
 interface NavGroup {
@@ -42,6 +45,13 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Inicio", href: "/app", icon: Home },
       { label: "Clientes", href: "/app/clientes", icon: Users },
+      { label: "Contactos", href: "/app/contactos", icon: Contact2, indent: true },
+      {
+        label: "Conflicto de intereses",
+        href: "/app/conflictos",
+        icon: Scale,
+        indent: true,
+      },
       { label: "Expedientes", href: "/app/expedientes", icon: Briefcase },
       { label: "Documentos", href: "/app/documentos", icon: FileText },
     ],
@@ -68,6 +78,8 @@ interface AppShellProps {
 function getSectionTitle(pathname: string): string {
   if (pathname === "/app") return "Inicio";
   if (pathname.startsWith("/app/clientes")) return "Clientes";
+  if (pathname.startsWith("/app/contactos")) return "Contactos";
+  if (pathname.startsWith("/app/conflictos")) return "Conflicto de intereses";
   if (pathname.startsWith("/app/expedientes")) return "Expedientes";
   if (pathname.startsWith("/app/documentos")) return "Documentos";
   if (pathname.startsWith("/app/plazos")) return "Plazos y tareas";
@@ -165,7 +177,9 @@ export function AppShell({
                 href={item.href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] px-3 py-2.5 text-sm font-medium transition-colors min-h-[42px] ${
+                className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] py-2 text-sm font-medium transition-colors ${
+                  item.indent ? "ml-4 pl-3 pr-3 text-xs min-h-[36px]" : "px-3 min-h-[42px]"
+                } ${
                   active
                     ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                     : "border border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"

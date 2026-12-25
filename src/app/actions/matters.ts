@@ -10,6 +10,7 @@ import {
   type MatterFormInput,
 } from "@/lib/validation/crm";
 import type { CrmActionResult } from "./clients";
+import { syncMatterPartiesToContacts } from "./contacts";
 import type { MatterStatus } from "@/types/database";
 
 async function generateNextReferenceNumber(
@@ -159,6 +160,23 @@ export async function createMatterAction(
     body: parsed.data.description || `Expediente ${referenceNumber} dado de alta.`,
   });
 
+  // Si era un cliente potencial, al abrirle expediente pasa automáticamente a cliente activo
+  await supabase
+    .from("clients")
+    .update({ status: "active" })
+    .eq("id", resolvedClientId)
+    .eq("user_id", user.id)
+    .eq("status", "potential");
+
+  // Enlazar/crear partes del expediente en el directorio de Contactos
+  await syncMatterPartiesToContacts(supabase, user.id, {
+    opposingParty: parsed.data.opposingParty,
+    opposingCounsel: parsed.data.opposingCounsel,
+    procurator: parsed.data.procurator,
+    court: parsed.data.court,
+    matterRef: referenceNumber,
+  });
+
   revalidatePath("/app");
   revalidatePath("/app/expedientes");
   revalidatePath("/app/clientes");
@@ -231,6 +249,14 @@ export async function updateMatterAction(
     }
     return { ok: false, error: "No se pudo actualizar el expediente." };
   }
+
+  await syncMatterPartiesToContacts(supabase, user.id, {
+    opposingParty: parsed.data.opposingParty,
+    opposingCounsel: parsed.data.opposingCounsel,
+    procurator: parsed.data.procurator,
+    court: parsed.data.court,
+    matterRef: parsed.data.referenceNumber || undefined,
+  });
 
   revalidatePath("/app");
   revalidatePath("/app/expedientes");

@@ -1,40 +1,73 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
+  Bookmark,
+  BookmarkPlus,
   Building2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
   KeyRound,
+  Loader2,
   Mail,
+  MessageSquare,
   Pencil,
   Phone,
   Plus,
+  RotateCcw,
+  Scale,
   Search,
   ShieldCheck,
   ShieldX,
+  SlidersHorizontal,
+  Tag,
   Trash2,
+  Upload,
   User,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
-import type { Client, ClientStatus, ClientType } from "@/types/database";
+import type {
+  Client,
+  ClientCustomFieldDefinition,
+  ClientSavedFilter,
+  ClientStatus,
+  ClientType,
+} from "@/types/database";
 import {
   CLIENT_TYPE_LABELS,
   formatShortDate,
   normalizePhone,
   normalizeSearchText,
 } from "@/lib/crm/constants";
+import { buildClientsExcelCsv, downloadCsvFile } from "@/lib/crm/csv";
 import { ClientStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ClientFormDrawer } from "@/components/clients/ClientFormDrawer";
-import { deleteClientAction } from "@/app/actions/clients";
+import { ClientCustomFieldsModal } from "@/components/clients/ClientCustomFieldsModal";
+import { ClientImportModal } from "@/components/clients/ClientImportModal";
+import { ConflictCheckerModal } from "@/components/legal/ConflictResultsGrid";
+import {
+  createClientSavedFilterAction,
+  deleteClientAction,
+  deleteClientSavedFilterAction,
+  restoreClientAction,
+  trashClientAction,
+  updateClientStatusAction,
+} from "@/app/actions/clients";
 
 export interface ClientWithCounts extends Client {
   matters_count: number;
+  unread_messages_count?: number;
 }
 
+type PrimaryTab = "clients" | "potential" | "trash";
+type ClientSubStatus = "active" | "inactive" | "both";
 type RgpdFilter = "all" | "signed" | "unsigned";
 type SortOption =
   | "date_desc"
@@ -44,39 +77,112 @@ type SortOption =
   | "matters_desc"
   | "matters_asc";
 
+const PAGE_SIZE = 50;
+
 interface ClientsManagerProps {
   clients: ClientWithCounts[];
+  customFieldDefs?: ClientCustomFieldDefinition[];
+  savedFilters?: ClientSavedFilter[];
 }
 
-export function ClientsManager({ clients }: ClientsManagerProps) {
+export function ClientsManager({
+  clients,
+  customFieldDefs = [],
+  savedFilters = [],
+}: ClientsManagerProps) {
   const router = useRouter();
+  const [primaryTab, setPrimaryTab] = useState<PrimaryTab>("clients");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ClientStatus | "all">("all");
+  const [subStatusFilter, setSubStatusFilter] =
+    useState<ClientSubStatus>("both");
   const [typeFilter, setTypeFilter] = useState<ClientType | "all">("all");
   const [rgpdFilter, setRgpdFilter] = useState<RgpdFilter>("all");
+  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [customFieldKey, setCustomFieldKey] = useState<string>("");
+  const [customFieldValue, setCustomFieldValue] = useState<string>("");
   const [sortBy, setSortBy] = useState<SortOption>("date_desc");
+  const [page, setPage] = useState(1);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerDefaultStatus, setDrawerDefaultStatus] =
+    useState<ClientStatus>("active");
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [deletingClient, setDeletingClient] = useState<ClientWithCounts | null>(
+
+  const [trashingClient, setTrashingClient] = useState<ClientWithCounts | null>(
     null
   );
-  const [deleting, setDeleting] = useState(false);
+  const [permanentDeletingClient, setPermanentDeletingClient] =
+    useState<ClientWithCounts | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
+
+  const [saveFilterOpen, setSaveFilterOpen] = useState(false);
+  const [saveFilterName, setSaveFilterName] = useState("");
+  const [savingFilter, setSavingFilter] = useState(false);
+
+  const { regularClients, potentialClients, trashedClients, allTags } =
+    useMemo(() => {
+      const regular: ClientWithCounts[] = [];
+      const potential: ClientWithCounts[] = [];
+      const trashed: ClientWithCounts[] = [];
+      const tagSet = new Set<string>();
+
+      for (const c of clients) {
+        if (c.deleted_at) {
+          trashed.push(c);
+          continue;
+        }
+        for (const t of c.tags ?? []) {
+          if (t) tagSet.add(t);
+        }
+        if (c.status === "potential") {
+          potential.push(c);
+        } else {
+          regular.push(c);
+        }
+      }
+
+      return {
+        regularClients: regular,
+        potentialClients: potential,
+        trashedClients: trashed,
+        allTags: Array.from(tagSet).sort((a, b) => a.localeCompare(b, "es")),
+      };
+    }, [clients]);
 
   const hasActiveFilters =
     query.trim() !== "" ||
-    statusFilter !== "all" ||
+    (primaryTab === "clients" && subStatusFilter !== "both") ||
     typeFilter !== "all" ||
-    rgpdFilter !== "all";
+    rgpdFilter !== "all" ||
+    tagFilter !== "all" ||
+    (customFieldKey !== "" && customFieldValue.trim() !== "");
 
   const filtered = useMemo(() => {
+    const baseList =
+      primaryTab === "trash"
+        ? trashedClients
+        : primaryTab === "potential"
+        ? potentialClients
+        : regularClients;
+
     const q = normalizeSearchText(query);
     const qPhone = normalizePhone(query);
 
-    const matching = clients.filter((client) => {
-      if (statusFilter !== "all" && client.status !== statusFilter) {
-        return false;
+    const matching = baseList.filter((client) => {
+      if (primaryTab === "clients") {
+        if (subStatusFilter === "active" && client.status !== "active") {
+          return false;
+        }
+        if (subStatusFilter === "inactive" && client.status !== "inactive") {
+          return false;
+        }
       }
+
       if (typeFilter !== "all" && client.client_type !== typeFilter) {
         return false;
       }
@@ -86,10 +192,33 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
       if (rgpdFilter === "unsigned" && client.rgpd_consent) {
         return false;
       }
+      if (
+        tagFilter !== "all" &&
+        !(client.tags ?? []).some(
+          (t) => t.toLowerCase() === tagFilter.toLowerCase()
+        )
+      ) {
+        return false;
+      }
+
+      if (customFieldKey && customFieldValue.trim() !== "") {
+        const rawVal = client.custom_fields?.[customFieldKey];
+        const normExpected = normalizeSearchText(customFieldValue);
+        if (typeof rawVal === "boolean") {
+          const boolStr = rawVal ? "si" : "no";
+          if (boolStr !== normExpected) return false;
+        } else {
+          const normActual = normalizeSearchText(String(rawVal ?? ""));
+          if (!normActual.includes(normExpected)) return false;
+        }
+      }
+
       if (!q) return true;
 
       const haystack = normalizeSearchText(
-        `${client.full_name} ${client.tax_id} ${client.email} ${client.city}`
+        `${client.full_name} ${client.tax_id} ${client.email} ${client.city} ${
+          client.referral_source ?? ""
+        } ${(client.tags ?? []).join(" ")}`
       );
       if (haystack.includes(q)) return true;
 
@@ -124,64 +253,354 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
           return a.matters_count - b.matters_count;
       }
     });
-  }, [clients, query, statusFilter, typeFilter, rgpdFilter, sortBy]);
+  }, [
+    primaryTab,
+    regularClients,
+    potentialClients,
+    trashedClients,
+    query,
+    subStatusFilter,
+    typeFilter,
+    rgpdFilter,
+    tagFilter,
+    customFieldKey,
+    customFieldValue,
+    sortBy,
+  ]);
 
-  function openNew() {
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  function openNew(defaultStatus: ClientStatus) {
     setEditingClient(null);
+    setDrawerDefaultStatus(defaultStatus);
     setDrawerOpen(true);
   }
 
   function openEdit(client: Client) {
     setEditingClient(client);
+    setDrawerDefaultStatus(client.status);
     setDrawerOpen(true);
   }
 
   function resetFilters() {
     setQuery("");
-    setStatusFilter("all");
+    setSubStatusFilter("both");
     setTypeFilter("all");
     setRgpdFilter("all");
+    setTagFilter("all");
+    setCustomFieldKey("");
+    setCustomFieldValue("");
+    setPage(1);
   }
 
-  async function handleConfirmDelete() {
-    if (!deletingClient) return;
-    setDeleting(true);
+  function applySavedFilter(sf: ClientSavedFilter) {
+    const p = sf.filter_payload ?? {};
+    if (p.tab === "potential" || p.tab === "clients") {
+      setPrimaryTab(p.tab);
+    }
+    setQuery(p.query ?? "");
+    setSubStatusFilter(
+      (p.statusFilter as ClientSubStatus | undefined) ?? "both"
+    );
+    setTypeFilter((p.typeFilter as ClientType | "all" | undefined) ?? "all");
+    setRgpdFilter((p.rgpdFilter as RgpdFilter | undefined) ?? "all");
+    setTagFilter(p.tagFilter ?? "all");
+    setCustomFieldKey(p.customFieldKey ?? "");
+    setCustomFieldValue(p.customFieldValue ?? "");
+    setPage(1);
+  }
+
+  async function handleSaveCurrentFilter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!saveFilterName.trim()) return;
+    setSavingFilter(true);
     setError(null);
     try {
-      const result = await deleteClientAction(deletingClient.id);
-      if (!result.ok) {
-        setError(result.error ?? "No se pudo eliminar el cliente.");
+      const res = await createClientSavedFilterAction(saveFilterName, {
+        tab: primaryTab === "potential" ? "potential" : "clients",
+        query,
+        statusFilter: subStatusFilter,
+        typeFilter,
+        rgpdFilter,
+        tagFilter,
+        customFieldKey,
+        customFieldValue,
+      });
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo guardar el filtro.");
+        return;
+      }
+      setSaveFilterName("");
+      setSaveFilterOpen(false);
+      router.refresh();
+    } finally {
+      setSavingFilter(false);
+    }
+  }
+
+  async function handleDeleteSavedFilter(id: string) {
+    await deleteClientSavedFilterAction(id);
+    router.refresh();
+  }
+
+  async function handleConvertPotential(clientId: string) {
+    setBusyId(clientId);
+    setError(null);
+    try {
+      const res = await updateClientStatusAction(clientId, "active");
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo pasar a cliente activo.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmTrash() {
+    if (!trashingClient) return;
+    setBusyId(trashingClient.id);
+    setError(null);
+    try {
+      const res = await trashClientAction(trashingClient.id);
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo enviar a la papelera.");
       } else {
-        setDeletingClient(null);
+        setTrashingClient(null);
         router.refresh();
       }
     } finally {
-      setDeleting(false);
+      setBusyId(null);
     }
   }
+
+  async function handleRestore(clientId: string) {
+    setBusyId(clientId);
+    setError(null);
+    try {
+      const res = await restoreClientAction(clientId);
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo restaurar el cliente.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmPermanentDelete() {
+    if (!permanentDeletingClient) return;
+    setBusyId(permanentDeletingClient.id);
+    setError(null);
+    try {
+      const res = await deleteClientAction(permanentDeletingClient.id);
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo eliminar definitivamente.");
+      } else {
+        setPermanentDeletingClient(null);
+        router.refresh();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function handleExportExcel() {
+    const exportList =
+      hasActiveFilters || primaryTab === "potential"
+        ? filtered
+        : [...regularClients, ...potentialClients];
+    const csv = buildClientsExcelCsv(exportList, customFieldDefs);
+    const today = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`lexora-clientes-${today}.csv`, csv);
+  }
+
+  const selectedCustomDef = customFieldDefs.find(
+    (f) => f.field_key === customFieldKey
+  );
 
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Clientes
           </h1>
           <p className="text-sm text-[var(--dd-text-secondary)]">
-            Fichas de particulares y empresas vinculadas a sus expedientes y archivos.
+            Fichas de clientes, consultas potenciales, etiquetas, campos del
+            despacho y comprobación de conflictos.
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setConflictOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <Scale className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <span>Comprobar conflicto</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <Upload className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
+            <span>Importar CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
+            <span>Exportar a Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCustomFieldsOpen(true)}
+            title="Campos propios del despacho"
+            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
+            <span className="hidden sm:inline">Campos propios</span>
+          </button>
+
+          {primaryTab === "potential" ? (
+            <button
+              type="button"
+              onClick={() => openNew("potential")}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Nuevo cliente potencial</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openNew("active")}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Nuevo cliente</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Pestañas principales: Clientes / Clientes potenciales / Papelera */}
+      <div
+        role="tablist"
+        aria-label="Secciones de clientes"
+        className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border)] pb-2.5"
+      >
         <button
           type="button"
-          onClick={openNew}
-          className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+          role="tab"
+          aria-selected={primaryTab === "clients"}
+          onClick={() => {
+            setPrimaryTab("clients");
+            setPage(1);
+          }}
+          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+            primaryTab === "clients"
+              ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+              : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+          }`}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Nuevo cliente</span>
+          <span>Clientes</span>
+          <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--dd-text-secondary)]">
+            {regularClients.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={primaryTab === "potential"}
+          onClick={() => {
+            setPrimaryTab("potential");
+            setPage(1);
+          }}
+          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+            primaryTab === "potential"
+              ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+              : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+          }`}
+        >
+          <span>Clientes potenciales</span>
+          <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--dd-text-secondary)]">
+            {potentialClients.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={primaryTab === "trash"}
+          onClick={() => {
+            setPrimaryTab("trash");
+            setPage(1);
+          }}
+          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+            primaryTab === "trash"
+              ? "border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] text-[var(--dd-danger)]"
+              : "border-transparent text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+          }`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>Papelera (30 días)</span>
+          {trashedClients.length > 0 && (
+            <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--dd-danger)]">
+              {trashedClients.length}
+            </span>
+          )}
         </button>
       </div>
+
+      {/* Filtros guardados a 1 clic */}
+      {savedFilters.length > 0 && primaryTab !== "trash" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--dd-text-muted)]">
+            <Bookmark className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <span>Filtros guardados:</span>
+          </span>
+          {savedFilters.map((sf) => (
+            <span
+              key={sf.id}
+              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1 text-xs font-medium text-[var(--dd-text-primary)]"
+            >
+              <button
+                type="button"
+                onClick={() => applySavedFilter(sf)}
+                className="hover:text-[var(--dd-primary)] font-semibold"
+              >
+                {sf.name}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteSavedFilter(sf.id)}
+                aria-label={`Eliminar filtro guardado ${sf.name}`}
+                className="ml-0.5 rounded-full p-0.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Barra de búsqueda, filtros y ordenación */}
       <div className="space-y-3">
@@ -194,48 +613,56 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nombre, NIF, correo, teléfono o ciudad..."
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar por nombre, NIF, correo, teléfono, etiqueta o ciudad..."
               aria-label="Buscar clientes"
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ["all", "Todos"],
-                ["active", "Activos"],
-                ["potential", "Potenciales"],
-                ["inactive", "Inactivos"],
-              ] as const
-            ).map(([value, label]) => {
-              const selected = statusFilter === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setStatusFilter(value)}
-                  className={`rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] ${
-                    selected
-                      ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
-                      : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          {primaryTab === "clients" && (
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ["both", "Activos e inactivos"],
+                  ["active", "Activos"],
+                  ["inactive", "Inactivos"],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = subStatusFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      setSubStatusFilter(value);
+                      setPage(1);
+                    }}
+                    className={`rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] ${
+                      selected
+                        ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+                        : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Fila de filtros de tipo, RGPD y ordenación */}
+        {/* Fila de filtros de tipo, RGPD, etiquetas, campos propios y ordenación */}
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={typeFilter}
-            onChange={(e) =>
-              setTypeFilter(e.target.value as ClientType | "all")
-            }
+            onChange={(e) => {
+              setTypeFilter(e.target.value as ClientType | "all");
+              setPage(1);
+            }}
             aria-label="Filtrar por tipo de cliente"
             className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
           >
@@ -246,7 +673,10 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
 
           <select
             value={rgpdFilter}
-            onChange={(e) => setRgpdFilter(e.target.value as RgpdFilter)}
+            onChange={(e) => {
+              setRgpdFilter(e.target.value as RgpdFilter);
+              setPage(1);
+            }}
             aria-label="Filtrar por estado de RGPD"
             className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
           >
@@ -254,6 +684,92 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
             <option value="signed">RGPD firmado</option>
             <option value="unsigned">RGPD pendiente</option>
           </select>
+
+          <select
+            value={tagFilter}
+            onChange={(e) => {
+              setTagFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filtrar por etiqueta"
+            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+          >
+            <option value="all">Todas las etiquetas</option>
+            {allTags.map((t) => (
+              <option key={t} value={t}>
+                Etiqueta: {t}
+              </option>
+            ))}
+          </select>
+
+          {customFieldDefs.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 min-h-[38px]">
+              <select
+                value={customFieldKey}
+                onChange={(e) => {
+                  setCustomFieldKey(e.target.value);
+                  setCustomFieldValue("");
+                  setPage(1);
+                }}
+                aria-label="Filtrar por campo propio"
+                className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              >
+                <option value="">Campo propio: Todos</option>
+                {customFieldDefs.map((f) => (
+                  <option key={f.id} value={f.field_key}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+
+              {selectedCustomDef && (
+                <>
+                  <span className="text-[var(--dd-border-strong)]">·</span>
+                  {selectedCustomDef.field_type === "boolean" ? (
+                    <select
+                      value={customFieldValue}
+                      onChange={(e) => {
+                        setCustomFieldValue(e.target.value);
+                        setPage(1);
+                      }}
+                      className="bg-transparent py-1.5 text-xs font-semibold text-[var(--dd-primary)] focus:outline-none"
+                    >
+                      <option value="">Cualquiera</option>
+                      <option value="si">Sí</option>
+                      <option value="no">No</option>
+                    </select>
+                  ) : selectedCustomDef.field_type === "select" ? (
+                    <select
+                      value={customFieldValue}
+                      onChange={(e) => {
+                        setCustomFieldValue(e.target.value);
+                        setPage(1);
+                      }}
+                      className="bg-transparent py-1.5 text-xs font-semibold text-[var(--dd-primary)] focus:outline-none"
+                    >
+                      <option value="">Cualquiera</option>
+                      {selectedCustomDef.options.map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={customFieldValue}
+                      onChange={(e) => {
+                        setCustomFieldValue(e.target.value);
+                        setPage(1);
+                      }}
+                      placeholder="Valor..."
+                      className="w-24 bg-transparent py-1 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:outline-none"
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
             <ArrowUpDown
@@ -275,6 +791,17 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
             </select>
           </div>
 
+          {hasActiveFilters && primaryTab !== "trash" && (
+            <button
+              type="button"
+              onClick={() => setSaveFilterOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors min-h-[38px]"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              <span>Guardar filtro</span>
+            </button>
+          )}
+
           {hasActiveFilters && (
             <button
               type="button"
@@ -286,6 +813,37 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
             </button>
           )}
         </div>
+
+        {saveFilterOpen && (
+          <form
+            onSubmit={handleSaveCurrentFilter}
+            className="flex flex-wrap items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-surface)] p-3"
+          >
+            <input
+              type="text"
+              required
+              value={saveFilterName}
+              onChange={(e) => setSaveFilterName(e.target.value)}
+              placeholder="Nombre del filtro (ej. Clientes VIP, Empresas sin RGPD...)"
+              className="min-w-[240px] flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={savingFilter}
+              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+            >
+              {savingFilter && <Loader2 className="h-3 w-3 animate-spin" />}
+              <span>Guardar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSaveFilterOpen(false)}
+              className="rounded-[var(--dd-radius-md)] px-2.5 py-1.5 text-xs text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+            >
+              Cancelar
+            </button>
+          </form>
+        )}
       </div>
 
       {error && (
@@ -298,31 +856,45 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
       )}
 
       {/* Lista / Tabla */}
-      {filtered.length === 0 ? (
+      {paginated.length === 0 ? (
         <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-6 py-12 text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="space-y-1">
             <p className="text-base font-semibold text-[var(--dd-text-primary)]">
-              {clients.length === 0
+              {primaryTab === "trash"
+                ? "La papelera de clientes está vacía"
+                : primaryTab === "potential"
+                ? hasActiveFilters
+                  ? "Ningún cliente potencial coincide con este filtro"
+                  : "Aún no tienes clientes potenciales en consulta"
+                : clients.length === 0
                 ? "Aún no tienes clientes registrados"
                 : "No se encontraron clientes con ese filtro"}
             </p>
             <p className="text-sm text-[var(--dd-text-secondary)]">
-              {clients.length === 0
-                ? "Crea tu primera ficha de cliente para vincularle expedientes y documentación."
-                : "Prueba con otro nombre, teléfono o limpia los filtros activos."}
+              {primaryTab === "trash"
+                ? "Los clientes eliminados permanecen aquí durante 30 días por si necesitas recuperarlos."
+                : primaryTab === "potential"
+                ? "Registra a quienes te consultan antes de contratar; al abrirles expediente o contratar pasan a Clientes."
+                : "Prueba con otro criterio o limpia los filtros activos."}
             </p>
           </div>
-          {clients.length === 0 && (
+          {primaryTab !== "trash" && !hasActiveFilters && (
             <button
               type="button"
-              onClick={openNew}
+              onClick={() =>
+                openNew(primaryTab === "potential" ? "potential" : "active")
+              }
               className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Crear primer cliente</span>
+              <span>
+                {primaryTab === "potential"
+                  ? "Nuevo cliente potencial"
+                  : "Crear primer cliente"}
+              </span>
             </button>
           )}
         </div>
@@ -337,75 +909,120 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                     <th className="px-4 py-3">Cliente</th>
                     <th className="px-4 py-3">NIF / CIF</th>
                     <th className="px-4 py-3">Contacto</th>
+                    {primaryTab === "potential" ? (
+                      <th className="px-4 py-3">Cómo nos conoció</th>
+                    ) : (
+                      <th className="px-4 py-3">Expedientes</th>
+                    )}
                     <th className="px-4 py-3">Alta</th>
-                    <th className="px-4 py-3">Expedientes</th>
                     <th className="px-4 py-3">Estado</th>
                     <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--dd-border-subtle)]">
-                  {filtered.map((client) => (
+                  {paginated.map((client) => (
                     <tr
                       key={client.id}
                       className="transition-colors hover:bg-[var(--dd-surface-hover)]/60"
                     >
                       <td className="px-4 py-3.5">
-                        <Link
-                          href={`/app/clientes/${client.id}`}
-                          className="group flex items-center gap-3"
-                        >
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
-                            {client.client_type === "company" ? (
-                              <Building2 className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <User className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-[var(--dd-text-primary)] group-hover:text-[var(--dd-primary)] transition-colors">
-                              {client.full_name}
-                            </p>
-                            <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
-                              <span>{CLIENT_TYPE_LABELS[client.client_type]}</span>
-                              {client.city && <span>· {client.city}</span>}
-                              {client.rgpd_consent ? (
-                                <span
-                                  title="RGPD firmado"
-                                  className="inline-flex items-center gap-0.5 text-[var(--dd-success)]"
-                                >
-                                  · <ShieldCheck className="h-3 w-3" /> RGPD
-                                </span>
+                        <div className="space-y-1.5">
+                          <Link
+                            href={`/app/clientes/${client.id}`}
+                            className="group flex items-center gap-3"
+                          >
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
+                              {client.client_type === "company" ? (
+                                <Building2
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
                               ) : (
-                                <span
-                                  title="RGPD pendiente de firma"
-                                  className="inline-flex items-center gap-0.5 text-[var(--dd-danger)]"
-                                >
-                                  · <ShieldX className="h-3 w-3" /> RGPD
-                                </span>
+                                <User className="h-4 w-4" aria-hidden="true" />
                               )}
-                              {client.portal_user_id && client.portal_enabled ? (
-                                <span
-                                  title="Portal de cliente activo"
-                                  className="inline-flex items-center gap-0.5 text-[var(--dd-primary)]"
-                                >
-                                  · <KeyRound className="h-3 w-3" /> Portal
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-semibold text-[var(--dd-text-primary)] group-hover:text-[var(--dd-primary)] transition-colors">
+                                  {client.full_name}
+                                </p>
+                                {(client.unread_messages_count ?? 0) > 0 && (
+                                  <span
+                                    title="Mensajes nuevos en el portal"
+                                    className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--dd-primary-text-on-soft)] tabular-nums"
+                                  >
+                                    <MessageSquare className="h-2.5 w-2.5 text-[var(--dd-primary)]" />
+                                    {client.unread_messages_count}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--dd-text-muted)]">
+                                <span>
+                                  {CLIENT_TYPE_LABELS[client.client_type]}
                                 </span>
-                              ) : client.portal_invite_code &&
+                                {client.city && <span>· {client.city}</span>}
+                                {client.rgpd_consent ? (
+                                  <span
+                                    title="RGPD firmado"
+                                    className="inline-flex items-center gap-0.5 text-[var(--dd-success)]"
+                                  >
+                                    · <ShieldCheck className="h-3 w-3" /> RGPD
+                                  </span>
+                                ) : (
+                                  <span
+                                    title="RGPD pendiente de firma"
+                                    className="inline-flex items-center gap-0.5 text-[var(--dd-danger)]"
+                                  >
+                                    · <ShieldX className="h-3 w-3" /> RGPD
+                                  </span>
+                                )}
+                                {client.portal_user_id &&
                                 client.portal_enabled ? (
-                                <span
-                                  title="Invitación al portal pendiente"
-                                  className="inline-flex items-center gap-0.5 text-[var(--dd-warning)]"
+                                  <span
+                                    title="Portal de cliente activo"
+                                    className="inline-flex items-center gap-0.5 text-[var(--dd-primary)]"
+                                  >
+                                    · <KeyRound className="h-3 w-3" /> Portal
+                                  </span>
+                                ) : client.portal_invite_code &&
+                                  client.portal_enabled ? (
+                                  <span
+                                    title="Invitación al portal pendiente"
+                                    className="inline-flex items-center gap-0.5 text-[var(--dd-warning)]"
+                                  >
+                                    · <KeyRound className="h-3 w-3" /> Invitado
+                                  </span>
+                                ) : null}
+                              </p>
+                            </div>
+                          </Link>
+
+                          {(client.tags ?? []).length > 0 && (
+                            <div className="flex flex-wrap gap-1 pl-11">
+                              {(client.tags ?? []).map((t) => (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  onClick={() => {
+                                    setTagFilter(t);
+                                    setPage(1);
+                                  }}
+                                  title={`Filtrar por etiqueta «${t}»`}
+                                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--dd-text-secondary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)]"
                                 >
-                                  · <KeyRound className="h-3 w-3" /> Invitado
-                                </span>
-                              ) : null}
-                            </p>
-                          </div>
-                        </Link>
+                                  <Tag className="h-2.5 w-2.5 text-[var(--dd-primary)]" />
+                                  <span>{t}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </td>
+
                       <td className="px-4 py-3.5 font-mono text-xs text-[var(--dd-text-secondary)] tabular-nums">
                         {client.tax_id || "—"}
                       </td>
+
                       <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)] space-y-0.5">
                         {client.phone && (
                           <p className="flex items-center gap-1.5 tabular-nums">
@@ -416,46 +1033,99 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                         {client.email && (
                           <p className="flex items-center gap-1.5">
                             <Mail className="h-3 w-3 text-[var(--dd-text-muted)]" />
-                            <span className="truncate max-w-[200px]">
+                            <span className="truncate max-w-[190px]">
                               {client.email}
                             </span>
                           </p>
                         )}
                         {!client.phone && !client.email && <span>—</span>}
                       </td>
+
+                      {primaryTab === "potential" ? (
+                        <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)]">
+                          {client.referral_source || "—"}
+                        </td>
+                      ) : (
+                        <td className="px-4 py-3.5 tabular-nums">
+                          <Link
+                            href={`/app/clientes/${client.id}`}
+                            className="inline-flex items-center rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)]"
+                          >
+                            {client.matters_count}
+                          </Link>
+                        </td>
+                      )}
+
                       <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)] tabular-nums whitespace-nowrap">
                         {formatShortDate(client.created_at)}
                       </td>
-                      <td className="px-4 py-3.5 tabular-nums">
-                        <Link
-                          href={`/app/clientes/${client.id}`}
-                          className="inline-flex items-center rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)]"
-                        >
-                          {client.matters_count}
-                        </Link>
-                      </td>
+
                       <td className="px-4 py-3.5">
-                        <ClientStatusBadge status={client.status} />
+                        {client.deleted_at ? (
+                          <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--dd-danger)]">
+                            En papelera
+                          </span>
+                        ) : (
+                          <ClientStatusBadge status={client.status} />
+                        )}
                       </td>
+
                       <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(client)}
-                            aria-label={`Editar ${client.full_name}`}
-                            className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingClient(client)}
-                            aria-label={`Eliminar ${client.full_name}`}
-                            className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
+                        {primaryTab === "trash" ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyId === client.id}
+                              onClick={() => handleRestore(client.id)}
+                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)]"
+                            >
+                              <RotateCcw className="h-3 w-3 text-[var(--dd-primary)]" />
+                              <span>Restaurar</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === client.id}
+                              onClick={() => setPermanentDeletingClient(client)}
+                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-danger)]"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Eliminar</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            {client.status === "potential" && (
+                              <button
+                                type="button"
+                                disabled={busyId === client.id}
+                                onClick={() =>
+                                  handleConvertPotential(client.id)
+                                }
+                                title="Convertir en cliente activo"
+                                className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--dd-success)] hover:opacity-90 mr-1"
+                              >
+                                <UserCheck className="h-3 w-3" />
+                                <span>Pasar a activo</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openEdit(client)}
+                              aria-label={`Editar ${client.full_name}`}
+                              className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTrashingClient(client)}
+                              aria-label={`Enviar a papelera ${client.full_name}`}
+                              className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -466,7 +1136,7 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
 
           {/* Tarjetas móvil */}
           <div className="space-y-3 md:hidden">
-            {filtered.map((client) => (
+            {paginated.map((client) => (
               <div
                 key={client.id}
                 className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 space-y-3"
@@ -488,19 +1158,25 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                           · <ShieldX className="h-3 w-3" /> RGPD
                         </span>
                       )}
-                      {client.portal_user_id && client.portal_enabled ? (
-                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-primary)]">
-                          · <KeyRound className="h-3 w-3" /> Portal
-                        </span>
-                      ) : client.portal_invite_code && client.portal_enabled ? (
-                        <span className="inline-flex items-center gap-0.5 text-[var(--dd-warning)]">
-                          · <KeyRound className="h-3 w-3" /> Invitado
-                        </span>
-                      ) : null}
                     </p>
                   </Link>
                   <ClientStatusBadge status={client.status} />
                 </div>
+
+                {(client.tags ?? []).length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {(client.tags ?? []).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTagFilter(t)}
+                        className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-[11px] text-[var(--dd-text-secondary)]"
+                      >
+                        #{t}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--dd-text-secondary)]">
                   {client.phone && (
@@ -515,50 +1191,144 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-2.5 text-xs">
-                  <Link
-                    href={`/app/clientes/${client.id}`}
-                    className="font-semibold text-[var(--dd-primary)]"
-                  >
-                    Ver ficha ({client.matters_count} expedientes)
-                  </Link>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(client)}
-                      className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingClient(client)}
-                      className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {primaryTab === "trash" ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleRestore(client.id)}
+                        className="font-semibold text-[var(--dd-primary)]"
+                      >
+                        Restaurar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPermanentDeletingClient(client)}
+                        className="font-semibold text-[var(--dd-danger)]"
+                      >
+                        Eliminar definitivo
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <Link
+                        href={`/app/clientes/${client.id}`}
+                        className="font-semibold text-[var(--dd-primary)]"
+                      >
+                        Ver ficha ({client.matters_count} expedientes)
+                      </Link>
+                      <div className="flex items-center gap-1">
+                        {client.status === "potential" && (
+                          <button
+                            type="button"
+                            onClick={() => handleConvertPotential(client.id)}
+                            className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--dd-success)]"
+                          >
+                            Pasar a activo
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(client)}
+                          className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTrashingClient(client)}
+                          className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
           </div>
+
+          {/* Paginación (50 por página) */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between text-xs text-[var(--dd-text-secondary)]">
+              <span className="tabular-nums">
+                Mostrando {(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filtered.length)} de{" "}
+                {filtered.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Anterior</span>
+                </button>
+                <span className="px-2 font-semibold tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 disabled:opacity-40"
+                >
+                  <span>Siguiente</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
       <ClientFormDrawer
         open={drawerOpen}
         client={editingClient}
+        defaultStatus={drawerDefaultStatus}
+        customFieldDefs={customFieldDefs}
         onClose={() => setDrawerOpen(false)}
         onSaved={() => router.refresh()}
       />
 
+      <ConflictCheckerModal
+        open={conflictOpen}
+        onClose={() => setConflictOpen(false)}
+      />
+
+      <ClientImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+      />
+
+      <ClientCustomFieldsModal
+        open={customFieldsOpen}
+        onClose={() => setCustomFieldsOpen(false)}
+        fields={customFieldDefs}
+      />
+
       <ConfirmDialog
-        open={Boolean(deletingClient)}
-        title={`¿Eliminar a ${deletingClient?.full_name ?? "este cliente"}?`}
-        description="Se eliminarán también los expedientes vinculados a este cliente. Esta acción no se puede deshacer."
-        confirmLabel="Sí, eliminar"
-        loading={deleting}
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setDeletingClient(null)}
+        open={Boolean(trashingClient)}
+        title={`¿Enviar a ${trashingClient?.full_name ?? "este cliente"} a la papelera?`}
+        description="Podrás restaurar su ficha desde la pestaña «Papelera (30 días)». Si solo ha dejado de trabajar con el despacho, basta con marcarlo como Inactivo."
+        confirmLabel="Enviar a papelera"
+        loading={Boolean(trashingClient && busyId === trashingClient.id)}
+        onConfirm={handleConfirmTrash}
+        onCancel={() => setTrashingClient(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(permanentDeletingClient)}
+        title={`¿Eliminar definitivamente a ${permanentDeletingClient?.full_name ?? "este cliente"}?`}
+        description="Se eliminarán de forma permanente el cliente y todos sus expedientes y mensajes asociados. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar definitivamente"
+        loading={Boolean(
+          permanentDeletingClient && busyId === permanentDeletingClient.id
+        )}
+        onConfirm={handleConfirmPermanentDelete}
+        onCancel={() => setPermanentDeletingClient(null)}
       />
     </div>
   );

@@ -35,7 +35,96 @@ export const clientSchema = z.object({
   city: z.string().trim().max(80).optional().default(""),
   status: z.enum(["active", "potential", "inactive"]).default("active"),
   rgpdConsent: z.boolean().default(false),
+  referralSource: z.string().trim().max(140).optional().default(""),
+  tags: z
+    .array(z.string().trim().min(1).max(40))
+    .max(20)
+    .optional()
+    .default([]),
+  customFields: z
+    .record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean(), z.null()])
+    )
+    .optional()
+    .default({}),
   notes: z.string().trim().max(2000).optional().default(""),
+});
+
+export const contactSchema = z.object({
+  contactType: z
+    .enum([
+      "procurador",
+      "perito",
+      "abogado_contrario",
+      "parte_contraria",
+      "juzgado",
+      "notario",
+      "otro",
+    ])
+    .default("otro"),
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Introduce el nombre del contacto.")
+    .max(150, "El nombre es demasiado largo."),
+  organization: z.string().trim().max(160).optional().default(""),
+  barNumber: z.string().trim().max(60).optional().default(""),
+  taxId: z
+    .string()
+    .trim()
+    .max(30)
+    .optional()
+    .default("")
+    .transform((val) => (val ? normalizeSpanishTaxId(val) : ""))
+    .refine(
+      (val) => val === "" || isValidSpanishTaxId(val),
+      "Si indicas un DNI, NIE o CIF debe tener formato válido."
+    ),
+  email: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      "El formato del correo electrónico no es válido."
+    )
+    .optional()
+    .default(""),
+  phone: z.string().trim().max(30).optional().default(""),
+  city: z.string().trim().max(80).optional().default(""),
+  notes: z.string().trim().max(2000).optional().default(""),
+});
+
+export const clientMessageSchema = z.object({
+  clientId: z.string().uuid("Cliente no válido."),
+  matterId: z.string().uuid().optional().nullable(),
+  channel: z.enum(["portal", "email", "whatsapp", "nota"]).default("portal"),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Escribe el contenido del mensaje.")
+    .max(4000, "El mensaje es demasiado largo."),
+});
+
+export const customFieldDefinitionSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(2, "Indica el nombre del campo.")
+    .max(60, "Nombre demasiado largo."),
+  fieldType: z
+    .enum(["text", "number", "date", "select", "boolean"])
+    .default("text"),
+  options: z.array(z.string().trim().min(1).max(60)).max(30).optional().default([]),
+});
+
+export const savedFilterSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Ponle un nombre al filtro guardado.")
+    .max(60, "Nombre demasiado largo."),
+  filterPayload: z.record(z.string(), z.unknown()),
 });
 
 export const matterSchema = z
@@ -140,6 +229,9 @@ export const documentCategorySchema = z.enum([
   "otro",
 ]);
 
-export type ClientFormInput = z.infer<typeof clientSchema>;
+export type ClientFormInput = z.input<typeof clientSchema>;
+export type ContactFormInput = z.input<typeof contactSchema>;
+export type ClientMessageFormInput = z.input<typeof clientMessageSchema>;
+export type CustomFieldDefinitionInput = z.input<typeof customFieldDefinitionSchema>;
 export type MatterFormInput = z.infer<typeof matterSchema>;
 export type MatterActivityFormInput = z.input<typeof matterActivitySchema>;

@@ -2,9 +2,11 @@ import type {
   ActivityType,
   ClientStatus,
   ClientType,
+  ContactType,
   DocumentCategory,
   Jurisdiction,
   MatterStatus,
+  MessageChannel,
 } from "@/types/database";
 
 export const CLIENT_TYPE_LABELS: Record<ClientType, string> = {
@@ -17,6 +19,33 @@ export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = {
   potential: "Potencial",
   inactive: "Inactivo",
 };
+
+export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
+  procurador: "Procurador/a",
+  perito: "Perito",
+  abogado_contrario: "Abogado/a contrario/a",
+  parte_contraria: "Parte contraria",
+  juzgado: "Juzgado u órgano",
+  notario: "Notaría",
+  otro: "Otro",
+};
+
+export const MESSAGE_CHANNEL_LABELS: Record<MessageChannel, string> = {
+  portal: "Portal del cliente",
+  email: "Correo electrónico",
+  whatsapp: "WhatsApp",
+  nota: "Nota de llamada",
+};
+
+export const REFERRAL_SOURCE_SUGGESTIONS: string[] = [
+  "Recomendación de cliente",
+  "Búsqueda web / Google",
+  "Asesoría o despacho colaborador",
+  "Colegio de Abogados",
+  "Redes sociales / LinkedIn",
+  "Cliente recurrente",
+  "Otro",
+];
 
 export const JURISDICTION_LABELS: Record<Jurisdiction, string> = {
   civil: "Civil",

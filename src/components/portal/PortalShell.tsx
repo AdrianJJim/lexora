@@ -9,6 +9,7 @@ import {
   Loader2,
   LogOut,
   Menu,
+  MessageSquare,
   Settings,
   User,
   X,
@@ -21,6 +22,7 @@ import { signOutAction } from "@/app/actions/auth";
 const PORTAL_NAV_ITEMS = [
   { label: "Mis expedientes", href: "/portal", icon: Briefcase },
   { label: "Documentos", href: "/portal/documentos", icon: FileText },
+  { label: "Hablar con mi abogado", href: "/portal/mensajes", icon: MessageSquare },
   { label: "Mi perfil", href: "/portal/perfil", icon: User },
 ];
 
@@ -37,6 +39,7 @@ function getPortalSectionTitle(pathname: string): string {
   if (pathname === "/portal") return "Portal del cliente";
   if (pathname.startsWith("/portal/expedientes")) return "Detalle del asunto";
   if (pathname.startsWith("/portal/documentos")) return "Documentos compartidos";
+  if (pathname.startsWith("/portal/mensajes")) return "Hablar con mi abogado";
   if (pathname.startsWith("/portal/perfil")) return "Mi perfil";
   return "Portal del cliente";
 }

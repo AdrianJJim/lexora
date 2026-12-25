@@ -9,6 +9,7 @@ Todos los datos de esta carpeta son **100 % ficticios** (personas, empresas, NIF
    - `supabase/migrations/002_phase1_polish.sql`
    - `supabase/migrations/003_fix_rls_grants.sql`
    - `supabase/migrations/004_client_portal.sql`
+   - `supabase/migrations/005_clients_complete.sql`
 2. Crea o verifica tu cuenta de prueba (por ejemplo `pedro@example.com`) en Supabase Auth.
 3. Ejecuta `supabase/seeds/demo_data_pedro.sql` en el SQL Editor. Esto cargará de forma idempotente:
    - **6 clientes ficticios** (particulares y empresas, con NIF/NIE/CIF válidos y distintos estados RGPD).

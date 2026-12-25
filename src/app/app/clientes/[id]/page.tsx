@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ClientDetailView } from "@/components/clients/ClientDetailView";
-import type { Client, DocumentRecord, Matter } from "@/types/database";
+import type {
+  Client,
+  ClientCustomFieldDefinition,
+  ClientMessage,
+  DocumentRecord,
+  Matter,
+} from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -30,24 +36,39 @@ export default async function ClientDetailPage({
 
   const client = clientData as Client;
 
-  const [{ data: mattersData }, { data: docsData }] = await Promise.all([
-    supabase
-      .from("matters")
-      .select("*")
-      .eq("client_id", client.id)
-      .order("updated_at", { ascending: false }),
-    supabase
-      .from("documents")
-      .select("*")
-      .eq("client_id", client.id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [mattersRes, docsRes, messagesRes, customFieldsRes] = await Promise.all(
+    [
+      supabase
+        .from("matters")
+        .select("*")
+        .eq("client_id", client.id)
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("documents")
+        .select("*")
+        .eq("client_id", client.id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("client_messages")
+        .select("*")
+        .eq("client_id", client.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("client_custom_fields")
+        .select("*")
+        .order("position", { ascending: true }),
+    ]
+  );
 
   return (
     <ClientDetailView
       client={client}
-      matters={(mattersData ?? []) as Matter[]}
-      documents={(docsData ?? []) as DocumentRecord[]}
+      matters={(mattersRes.data ?? []) as Matter[]}
+      documents={(docsRes.data ?? []) as DocumentRecord[]}
+      messages={(messagesRes.data ?? []) as ClientMessage[]}
+      customFieldDefs={
+        (customFieldsRes.data ?? []) as ClientCustomFieldDefinition[]
+      }
     />
   );
 }

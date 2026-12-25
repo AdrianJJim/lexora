@@ -41,6 +41,24 @@ export type DeadlineStatus = "pendiente" | "completado";
 
 export type UserRole = "lawyer" | "client";
 
+export type ContactType =
+  | "procurador"
+  | "perito"
+  | "abogado_contrario"
+  | "parte_contraria"
+  | "juzgado"
+  | "notario"
+  | "otro";
+
+export type MessageChannel = "portal" | "email" | "whatsapp" | "nota";
+export type MessageSenderRole = "lawyer" | "client";
+export type CustomFieldType =
+  | "text"
+  | "number"
+  | "date"
+  | "select"
+  | "boolean";
+
 export interface Profile {
   id: string;
   role?: UserRole;
@@ -72,8 +90,70 @@ export interface Client {
   portal_invite_expires_at?: string | null;
   portal_enabled?: boolean;
   portal_activated_at?: string | null;
+  referral_source?: string;
+  tags?: string[];
+  custom_fields?: Record<string, string | number | boolean | null>;
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface Contact {
+  id: string;
+  user_id: string;
+  contact_type: ContactType;
+  full_name: string;
+  organization: string;
+  bar_number: string;
+  tax_id: string;
+  email: string;
+  phone: string;
+  city: string;
+  notes: string;
+  deleted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClientMessage {
+  id: string;
+  user_id: string;
+  client_id: string;
+  matter_id: string | null;
+  sender_role: MessageSenderRole;
+  channel: MessageChannel;
+  body: string;
+  read_by_lawyer: boolean;
+  read_by_client: boolean;
+  created_at: string;
+}
+
+export interface ClientCustomFieldDefinition {
+  id: string;
+  user_id: string;
+  field_key: string;
+  label: string;
+  field_type: CustomFieldType;
+  options: string[];
+  position: number;
+  created_at: string;
+}
+
+export interface ClientSavedFilter {
+  id: string;
+  user_id: string;
+  name: string;
+  filter_payload: {
+    tab?: "clients" | "potential";
+    query?: string;
+    statusFilter?: string;
+    typeFilter?: string;
+    rgpdFilter?: string;
+    tagFilter?: string;
+    customFieldKey?: string;
+    customFieldValue?: string;
+  };
+  created_at: string;
 }
 
 export interface Matter {

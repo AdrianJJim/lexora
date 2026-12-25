@@ -13,10 +13,17 @@ import {
 } from "@/lib/crm/constants";
 import {
   clientSchema,
+  contactSchema,
   matterActivitySchema,
   matterSchema,
 } from "@/lib/validation/crm";
 import { deadlineSchema } from "@/lib/validation/deadlines";
+import {
+  checkConflictOfInterest,
+  type ConflictSourceClient,
+  type ConflictSourceContact,
+  type ConflictSourceMatter,
+} from "@/lib/legal/conflicts";
 import type {
   ActivityType,
   Client,
@@ -52,6 +59,10 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   crear_plazo_o_tarea: "Crear plazo o tarea",
   crear_cliente: "Dar de alta cliente",
   crear_expediente: "Crear nuevo expediente",
+  actualizar_cliente: "Actualizar ficha de cliente",
+  comprobar_conflicto_intereses: "Comprobar conflicto de intereses",
+  gestionar_contactos: "Consultar o guardar contactos",
+  mensajes_cliente: "Mensajes con el cliente",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -387,6 +398,133 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["title", "client_name"],
     },
   },
+  {
+    name: "actualizar_cliente",
+    description:
+      "Actualiza datos de un cliente existente por su nombre o NIF: marcar que ha firmado el consentimiento RGPD, añadir o quitar etiquetas (ej. VIP, Moroso, Iguala), pasar de potencial a activo o inactivo, o actualizar notas/contacto.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        client_name: {
+          type: Type.STRING,
+          description: "Nombre o apellidos del cliente a actualizar.",
+        },
+        tax_id: {
+          type: Type.STRING,
+          description: "DNI/NIE/CIF opcional para localizar al cliente.",
+        },
+        rgpd_consent: {
+          type: Type.BOOLEAN,
+          description: "true para marcar RGPD firmado, false para pendiente.",
+        },
+        status: {
+          type: Type.STRING,
+          description: "active, potential o inactive.",
+        },
+        add_tag: {
+          type: Type.STRING,
+          description: "Etiqueta a añadir al cliente (ej. VIP, Moroso).",
+        },
+        remove_tag: {
+          type: Type.STRING,
+          description: "Etiqueta a quitar del cliente.",
+        },
+        referral_source: {
+          type: Type.STRING,
+          description: "Cómo nos conoció.",
+        },
+        notes: {
+          type: Type.STRING,
+          description: "Nuevas notas a añadir a la ficha.",
+        },
+      },
+    },
+  },
+  {
+    name: "comprobar_conflicto_intereses",
+    description:
+      "Comprueba un conflicto de intereses buscando un nombre, razón social o NIF en tres columnas: Como cliente, Como parte contraria (en expedientes) y En contactos, devolviendo el nivel ALTO, REVISAR o SIN_COINCIDENCIAS.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: {
+          type: Type.STRING,
+          description: "Nombre, apellidos o razón social a comprobar.",
+        },
+        tax_id: {
+          type: Type.STRING,
+          description: "DNI, NIE o CIF opcional a comprobar.",
+        },
+      },
+    },
+  },
+  {
+    name: "gestionar_contactos",
+    description:
+      "Lista o guarda contactos profesionales del despacho que no son clientes (procurador, perito, abogado_contrario, parte_contraria, juzgado, notario u otro).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        action: {
+          type: Type.STRING,
+          description: "listar o guardar.",
+        },
+        contact_type: {
+          type: Type.STRING,
+          description:
+            "procurador, perito, abogado_contrario, parte_contraria, juzgado, notario u otro.",
+        },
+        full_name: {
+          type: Type.STRING,
+          description: "Nombre del contacto (obligatorio al guardar) o texto a buscar al listar.",
+        },
+        organization: {
+          type: Type.STRING,
+          description: "Despacho, empresa u órgano judicial.",
+        },
+        bar_number: {
+          type: Type.STRING,
+          description: "Número de colegiado/a opcional.",
+        },
+        phone: {
+          type: Type.STRING,
+          description: "Teléfono opcional.",
+        },
+        email: {
+          type: Type.STRING,
+          description: "Correo electrónico opcional.",
+        },
+        city: {
+          type: Type.STRING,
+          description: "Ciudad opcional.",
+        },
+      },
+      required: ["action"],
+    },
+  },
+  {
+    name: "mensajes_cliente",
+    description:
+      "Consulta los mensajes recientes del portal/historial de un cliente o le envía una respuesta a su portal del cliente.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        action: {
+          type: Type.STRING,
+          description: "listar o responder.",
+        },
+        client_name: {
+          type: Type.STRING,
+          description: "Nombre del cliente.",
+        },
+        body: {
+          type: Type.STRING,
+          description: "Texto del mensaje a enviar al portal si action es responder.",
+        },
+      },
+      required: ["action", "client_name"],
+    },
+  },
 ];
 
 async function resolveMatterId(
@@ -455,18 +593,19 @@ export async function executeLexoraTool(
 
         const { data } = await supabase
           .from("clients")
-          .select("id, full_name, client_type, tax_id, email, phone, city, status, rgpd_consent")
+          .select("*")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .limit(100);
 
         const qNorm = normalizeSearchText(query);
         const filtered = ((data ?? []) as Client[]).filter((c) => {
+          if (c.deleted_at) return false;
           if (status && c.status !== status) return false;
           if (rgpdPendingOnly && c.rgpd_consent) return false;
           if (!qNorm) return true;
           const hay = normalizeSearchText(
-            `${c.full_name} ${c.tax_id} ${c.email} ${c.phone} ${c.city}`
+            `${c.full_name} ${c.tax_id} ${c.email} ${c.phone} ${c.city} ${(c.tags ?? []).join(" ")} ${c.referral_source ?? ""}`
           );
           return hay.includes(qNorm);
         });
@@ -1485,6 +1624,334 @@ export async function executeLexoraTool(
             ok: true,
           },
           navigateTo: nav,
+        };
+      }
+
+      case "actualizar_cliente": {
+        if (!emailVerified) {
+          return {
+            result: { error: "Debes verificar tu correo antes de modificar clientes." },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const qName = normalizeSearchText(String(args.client_name ?? ""));
+        const qTax = String(args.tax_id ?? "").trim().toUpperCase();
+        if (!qName && !qTax) {
+          return {
+            result: { error: "Indica el nombre o NIF del cliente a actualizar." },
+            trace: { name, label, summary: "Falta cliente", ok: false },
+          };
+        }
+
+        const { data: clientsData } = await supabase
+          .from("clients")
+          .select("*")
+          .eq("user_id", userId)
+          .limit(200);
+
+        const match = ((clientsData ?? []) as Client[]).find((c) => {
+          if (c.deleted_at) return false;
+          if (qTax && c.tax_id.toUpperCase() === qTax) return true;
+          if (qName && normalizeSearchText(c.full_name).includes(qName)) return true;
+          return false;
+        });
+
+        if (!match) {
+          return {
+            result: { error: "No se encontró ningún cliente con ese nombre o NIF." },
+            trace: { name, label, summary: "Cliente no encontrado", ok: false },
+          };
+        }
+
+        const patch: Record<string, unknown> = {};
+        if (typeof args.rgpd_consent === "boolean") {
+          patch.rgpd_consent = args.rgpd_consent;
+        }
+        const st = String(args.status ?? "").trim();
+        if (st === "active" || st === "potential" || st === "inactive") {
+          patch.status = st;
+        }
+        if (args.referral_source !== undefined) {
+          patch.referral_source = String(args.referral_source).trim().slice(0, 140);
+        }
+        if (args.notes !== undefined) {
+          const extra = String(args.notes).trim();
+          patch.notes = match.notes ? `${match.notes}\n${extra}` : extra;
+        }
+
+        let nextTags = [...(match.tags ?? [])];
+        const addTag = String(args.add_tag ?? "").trim();
+        const removeTag = String(args.remove_tag ?? "").trim();
+        if (addTag && !nextTags.some((t) => t.toLowerCase() === addTag.toLowerCase())) {
+          nextTags.push(addTag.slice(0, 40));
+          patch.tags = nextTags;
+        }
+        if (removeTag) {
+          nextTags = nextTags.filter((t) => t.toLowerCase() !== removeTag.toLowerCase());
+          patch.tags = nextTags;
+        }
+
+        if (Object.keys(patch).length === 0) {
+          return {
+            result: { error: "No se indicó ningún cambio para aplicar a la ficha." },
+            trace: { name, label, summary: "Sin cambios", ok: false },
+          };
+        }
+
+        const { error: updErr } = await supabase
+          .from("clients")
+          .update(patch)
+          .eq("id", match.id)
+          .eq("user_id", userId);
+
+        if (updErr) {
+          return {
+            result: { error: "No se pudo actualizar la ficha del cliente." },
+            trace: { name, label, summary: "Error al actualizar", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            ok: true,
+            client_id: match.id,
+            full_name: match.full_name,
+            updated_fields: Object.keys(patch),
+            href: `/app/clientes/${match.id}`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Actualizado ${match.full_name}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "comprobar_conflicto_intereses": {
+        const query = String(args.query ?? "").trim();
+        const taxId = String(args.tax_id ?? "").trim();
+        if (!query && !taxId) {
+          return {
+            result: { error: "Indica el nombre, razón social o NIF a comprobar." },
+            trace: { name, label, summary: "Faltan datos", ok: false },
+          };
+        }
+
+        const [clientsRes, mattersRes, contactsRes] = await Promise.all([
+          supabase.from("clients").select("*").eq("user_id", userId).limit(300),
+          supabase
+            .from("matters")
+            .select(
+              "id, client_id, reference_number, title, status, opposing_party, opposing_counsel"
+            )
+            .eq("user_id", userId)
+            .limit(300),
+          supabase
+            .from("contacts")
+            .select("id, full_name, contact_type, organization, tax_id, deleted_at")
+            .eq("user_id", userId)
+            .limit(300),
+        ]);
+
+        const conflict = checkConflictOfInterest(
+          { query, taxId },
+          (clientsRes.data ?? []) as ConflictSourceClient[],
+          (mattersRes.data ?? []) as ConflictSourceMatter[],
+          (contactsRes.data ?? []) as ConflictSourceContact[]
+        );
+
+        const total =
+          conflict.asClient.length +
+          conflict.asOpposing.length +
+          conflict.inContacts.length;
+
+        return {
+          result: {
+            ok: true,
+            level: conflict.level,
+            como_cliente: conflict.asClient,
+            como_parte_contraria: conflict.asOpposing,
+            en_contactos: conflict.inContacts,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Nivel ${conflict.level} (${total} coincidencia(s))`,
+            ok: true,
+          },
+        };
+      }
+
+      case "gestionar_contactos": {
+        const action = String(args.action ?? "listar").trim().toLowerCase();
+        if (action === "guardar") {
+          if (!emailVerified) {
+            return {
+              result: { error: "Verifica tu correo antes de guardar contactos." },
+              trace: { name, label, summary: "Correo sin verificar", ok: false },
+            };
+          }
+          const parsed = contactSchema.safeParse({
+            contactType: String(args.contact_type ?? "otro").trim().toLowerCase(),
+            fullName: String(args.full_name ?? "").trim(),
+            organization: String(args.organization ?? "").trim(),
+            barNumber: String(args.bar_number ?? "").trim(),
+            phone: String(args.phone ?? "").trim(),
+            email: String(args.email ?? "").trim(),
+            city: String(args.city ?? "").trim(),
+          });
+          if (!parsed.success) {
+            return {
+              result: {
+                error:
+                  parsed.error.issues[0]?.message ?? "Datos de contacto inválidos.",
+              },
+              trace: { name, label, summary: "Validación fallida", ok: false },
+            };
+          }
+
+          const { data: created, error: ctErr } = await supabase
+            .from("contacts")
+            .insert({
+              user_id: userId,
+              contact_type: parsed.data.contactType,
+              full_name: parsed.data.fullName,
+              organization: parsed.data.organization,
+              bar_number: parsed.data.barNumber,
+              phone: parsed.data.phone,
+              email: parsed.data.email,
+              city: parsed.data.city,
+            })
+            .select("id, full_name, contact_type")
+            .single();
+
+          if (ctErr || !created) {
+            return {
+              result: {
+                error:
+                  "No se pudo guardar el contacto (asegúrate de haber ejecutado la migración 005).",
+              },
+              trace: { name, label, summary: "Error al guardar", ok: false },
+            };
+          }
+
+          return {
+            result: { ok: true, contact: created },
+            trace: {
+              name,
+              label,
+              summary: `Guardado ${created.full_name}`,
+              ok: true,
+            },
+          };
+        }
+
+        const q = normalizeSearchText(String(args.full_name ?? ""));
+        const typeFilter = String(args.contact_type ?? "").trim();
+        const { data: contactsList } = await supabase
+          .from("contacts")
+          .select("*")
+          .eq("user_id", userId)
+          .limit(100);
+
+        const matched = (contactsList ?? []).filter((ct) => {
+          if (ct.deleted_at) return false;
+          if (typeFilter && ct.contact_type !== typeFilter) return false;
+          if (!q) return true;
+          return normalizeSearchText(
+            `${ct.full_name} ${ct.organization} ${ct.bar_number} ${ct.city}`
+          ).includes(q);
+        });
+
+        return {
+          result: { count: matched.length, contacts: matched.slice(0, 20) },
+          trace: {
+            name,
+            label,
+            summary: `${matched.length} contacto(s)`,
+            ok: true,
+          },
+        };
+      }
+
+      case "mensajes_cliente": {
+        const action = String(args.action ?? "listar").trim().toLowerCase();
+        const qName = normalizeSearchText(String(args.client_name ?? ""));
+        const { data: clientsList } = await supabase
+          .from("clients")
+          .select("id, full_name, deleted_at")
+          .eq("user_id", userId)
+          .limit(200);
+
+        const clientMatch = (clientsList ?? []).find(
+          (c) => !c.deleted_at && qName && normalizeSearchText(c.full_name).includes(qName)
+        );
+        if (!clientMatch) {
+          return {
+            result: { error: "No encontré ningún cliente con ese nombre." },
+            trace: { name, label, summary: "Cliente no encontrado", ok: false },
+          };
+        }
+
+        if (action === "responder") {
+          const body = String(args.body ?? "").trim();
+          if (!body) {
+            return {
+              result: { error: "Indica el texto de respuesta para el portal." },
+              trace: { name, label, summary: "Falta mensaje", ok: false },
+            };
+          }
+          const { error: msgErr } = await supabase.from("client_messages").insert({
+            user_id: userId,
+            client_id: clientMatch.id,
+            sender_role: "lawyer",
+            channel: "portal",
+            body,
+            read_by_lawyer: true,
+            read_by_client: false,
+          });
+          if (msgErr) {
+            return {
+              result: { error: "No se pudo enviar el mensaje al portal." },
+              trace: { name, label, summary: "Error al enviar", ok: false },
+            };
+          }
+          return {
+            result: {
+              ok: true,
+              client_name: clientMatch.full_name,
+              sent_body: body,
+            },
+            trace: {
+              name,
+              label,
+              summary: `Mensaje enviado a ${clientMatch.full_name}`,
+              ok: true,
+            },
+          };
+        }
+
+        const { data: msgs } = await supabase
+          .from("client_messages")
+          .select("id, sender_role, channel, body, read_by_lawyer, created_at")
+          .eq("user_id", userId)
+          .eq("client_id", clientMatch.id)
+          .order("created_at", { ascending: false })
+          .limit(15);
+
+        return {
+          result: {
+            client_name: clientMatch.full_name,
+            messages: msgs ?? [],
+          },
+          trace: {
+            name,
+            label,
+            summary: `${(msgs ?? []).length} mensaje(s) de ${clientMatch.full_name}`,
+            ok: true,
+          },
         };
       }
 
