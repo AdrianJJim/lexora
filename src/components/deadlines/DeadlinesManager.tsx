@@ -15,7 +15,12 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { Deadline, DeadlineType, Priority } from "@/types/database";
+import type {
+  Deadline,
+  DeadlineType,
+  Jurisdiction,
+  Priority,
+} from "@/types/database";
 import { daysUntilDate } from "@/lib/legal/deadlines";
 import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
 import { formatShortDate } from "@/lib/crm/constants";
@@ -33,6 +38,9 @@ import type { SimpleMatterOption } from "@/components/documents/DocumentUploadMo
 export interface DeadlineListItem extends Deadline {
   matter_ref?: string;
   matter_title?: string;
+  matter_jurisdiction?: Jurisdiction;
+  client_id?: string;
+  client_name?: string;
 }
 
 interface DeadlinesManagerProps {

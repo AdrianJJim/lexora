@@ -29,7 +29,6 @@ import {
 import { ClientStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ClientFormDrawer } from "@/components/clients/ClientFormDrawer";
-import { ConflictCheckModal } from "@/components/legal/ConflictCheckModal";
 import { deleteClientAction } from "@/app/actions/clients";
 
 export interface ClientWithCounts extends Client {
@@ -63,7 +62,6 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
   );
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [conflictModalOpen, setConflictModalOpen] = useState(false);
 
   const hasActiveFilters =
     query.trim() !== "" ||
@@ -175,24 +173,14 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setConflictModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
-          >
-            <ShieldCheck className="h-4 w-4 text-[var(--dd-primary)]" aria-hidden="true" />
-            <span>Comprobar conflictos</span>
-          </button>
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Nuevo cliente</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openNew}
+          className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>Nuevo cliente</span>
+        </button>
       </div>
 
       {/* Barra de búsqueda, filtros y ordenación */}
@@ -561,11 +549,6 @@ export function ClientsManager({ clients }: ClientsManagerProps) {
         client={editingClient}
         onClose={() => setDrawerOpen(false)}
         onSaved={() => router.refresh()}
-      />
-
-      <ConflictCheckModal
-        open={conflictModalOpen}
-        onClose={() => setConflictModalOpen(false)}
       />
 
       <ConfirmDialog

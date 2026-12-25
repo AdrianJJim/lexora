@@ -9,11 +9,15 @@ import {
   ChevronRight,
   Clock,
   Plus,
+  Search,
+  X,
 } from "lucide-react";
 import type { DeadlineListItem } from "@/components/deadlines/DeadlinesManager";
+import { JURISDICTION_LABELS, normalizeSearchText } from "@/lib/crm/constants";
 import { daysUntilDate, formatSpanishLongDate } from "@/lib/legal/deadlines";
 import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
 import { Badge } from "@/components/ui/StatusBadge";
+import type { Jurisdiction, Priority } from "@/types/database";
 
 interface CalendarEventPill {
   id: string;
@@ -57,6 +61,172 @@ export function DeadlinesCalendarView({
   const [viewMonth, setViewMonth] = useState((todayM ?? 1) - 1);
   const [selectedDate, setSelectedDate] = useState(todayIso);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [clientFilter, setClientFilter] = useState<string>("all");
+  const [matterFilter, setMatterFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "plazo" | "tarea" | "grace">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "overdue" | "completed"
+  >("all");
+  const [priorityFilter, setPriorityFilter] = useState<"all" | Priority>("all");
+  const [jurisdictionFilter, setJurisdictionFilter] = useState<
+    "all" | Jurisdiction
+  >("all");
+
+  const clientOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    let hasUnassigned = false;
+    for (const d of deadlines) {
+      if (d.client_id && d.client_name) {
+        map.set(d.client_id, d.client_name);
+      } else if (!d.matter_id) {
+        hasUnassigned = true;
+      }
+    }
+    const list = Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    return { list, hasUnassigned };
+  }, [deadlines]);
+
+  const matterOptions = useMemo(() => {
+    const map = new Map<string, { id: string; label: string; clientId?: string }>();
+    for (const d of deadlines) {
+      if (!d.matter_id || !d.matter_ref) continue;
+      if (
+        clientFilter !== "all" &&
+        clientFilter !== "__none__" &&
+        d.client_id !== clientFilter
+      ) {
+        continue;
+      }
+      if (!map.has(d.matter_id)) {
+        map.set(d.matter_id, {
+          id: d.matter_id,
+          label: `${d.matter_ref}${d.matter_title ? ` · ${d.matter_title}` : ""}`,
+          clientId: d.client_id,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "es")
+    );
+  }, [deadlines, clientFilter]);
+
+  const jurisdictionOptions = useMemo(() => {
+    const set = new Set<Jurisdiction>();
+    for (const d of deadlines) {
+      if (d.matter_jurisdiction) set.add(d.matter_jurisdiction);
+    }
+    return Array.from(set).sort((a, b) =>
+      (JURISDICTION_LABELS[a] ?? a).localeCompare(JURISDICTION_LABELS[b] ?? b, "es")
+    );
+  }, [deadlines]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    clientFilter !== "all" ||
+    matterFilter !== "all" ||
+    typeFilter !== "all" ||
+    statusFilter !== "all" ||
+    priorityFilter !== "all" ||
+    jurisdictionFilter !== "all";
+
+  function handleClientChange(nextClient: string) {
+    setClientFilter(nextClient);
+    if (
+      matterFilter !== "all" &&
+      nextClient !== "all" &&
+      !deadlines.some(
+        (d) =>
+          d.matter_id === matterFilter &&
+          (nextClient === "__none__" ? !d.matter_id : d.client_id === nextClient)
+      )
+    ) {
+      setMatterFilter("all");
+    }
+  }
+
+  function resetFilters() {
+    setSearchQuery("");
+    setClientFilter("all");
+    setMatterFilter("all");
+    setTypeFilter("all");
+    setStatusFilter("all");
+    setPriorityFilter("all");
+    setJurisdictionFilter("all");
+  }
+
+  const filteredDeadlines = useMemo(() => {
+    const tokens = normalizeSearchText(searchQuery).split(/\s+/).filter(Boolean);
+
+    return deadlines.filter((item) => {
+      if (clientFilter === "__none__") {
+        if (item.matter_id) return false;
+      } else if (clientFilter !== "all") {
+        if (item.client_id !== clientFilter) return false;
+      }
+
+      if (matterFilter !== "all" && item.matter_id !== matterFilter) {
+        return false;
+      }
+
+      if (
+        jurisdictionFilter !== "all" &&
+        item.matter_jurisdiction !== jurisdictionFilter
+      ) {
+        return false;
+      }
+
+      if (typeFilter === "plazo" && item.item_type !== "plazo") return false;
+      if (typeFilter === "tarea" && item.item_type !== "tarea") return false;
+      if (
+        typeFilter === "grace" &&
+        (!item.grace_date || item.status !== "pendiente")
+      ) {
+        return false;
+      }
+
+      if (statusFilter === "pending" && item.status !== "pendiente") {
+        return false;
+      }
+      if (statusFilter === "completed" && item.status !== "completado") {
+        return false;
+      }
+      if (statusFilter === "overdue") {
+        if (
+          item.status !== "pendiente" ||
+          daysUntilDate(item.due_date, todayIso) >= 0
+        ) {
+          return false;
+        }
+      }
+
+      if (priorityFilter !== "all" && item.priority !== priorityFilter) {
+        return false;
+      }
+
+      if (tokens.length > 0) {
+        const hay = normalizeSearchText(
+          `${item.title} ${item.matter_ref ?? ""} ${item.matter_title ?? ""} ${item.client_name ?? ""} ${item.notes ?? ""}`
+        );
+        if (!tokens.every((t) => hay.includes(t))) return false;
+      }
+
+      return true;
+    });
+  }, [
+    deadlines,
+    searchQuery,
+    clientFilter,
+    matterFilter,
+    jurisdictionFilter,
+    typeFilter,
+    statusFilter,
+    priorityFilter,
+    todayIso,
+  ]);
+
   const monthTitle = useMemo(() => {
     return new Intl.DateTimeFormat("es-ES", {
       month: "long",
@@ -78,13 +248,15 @@ export function DeadlinesCalendarView({
       map.set(date, list);
     };
 
-    for (const item of deadlines) {
-      add(item.due_date, {
-        id: `due-${item.id}`,
-        date: item.due_date,
-        kind: "due",
-        item,
-      });
+    for (const item of filteredDeadlines) {
+      if (typeFilter !== "grace") {
+        add(item.due_date, {
+          id: `due-${item.id}`,
+          date: item.due_date,
+          kind: "due",
+          item,
+        });
+      }
       if (item.grace_date && item.status === "pendiente") {
         add(item.grace_date, {
           id: `grace-${item.id}`,
@@ -95,7 +267,7 @@ export function DeadlinesCalendarView({
       }
     }
     return map;
-  }, [deadlines]);
+  }, [filteredDeadlines, typeFilter]);
 
   function prevMonth() {
     if (viewMonth === 0) {
@@ -128,8 +300,200 @@ export function DeadlinesCalendarView({
   )}-`;
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
 
+  const filteredPendingCount = useMemo(
+    () => filteredDeadlines.filter((d) => d.status === "pendiente").length,
+    [filteredDeadlines]
+  );
+
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="space-y-4">
+      {/* Barra de filtros del calendario */}
+      <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-[420px]">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filtrar por evento, expediente o cliente..."
+              aria-label="Filtrar calendario"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] py-2 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+              {filteredDeadlines.length} de {deadlines.length}{" "}
+              {deadlines.length === 1 ? "registro" : "registros"}
+            </span>
+
+            {hasActiveFilters && filteredPendingCount > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadIcsContent(
+                    `lexora-calendario-filtrado-${todayIso}`,
+                    buildDeadlinesCalendarIcs(
+                      filteredDeadlines.filter((d) => d.status === "pendiente")
+                    )
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                <span>Exportar filtro (.ics)</span>
+              </button>
+            )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)] transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Limpiar filtros</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Cliente:
+            </span>
+            <select
+              value={clientFilter}
+              onChange={(e) => handleClientChange(e.target.value)}
+              aria-label="Filtrar calendario por cliente"
+              className="max-w-[190px] bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todos los clientes</option>
+              {clientOptions.list.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              {clientOptions.hasUnassigned && (
+                <option value="__none__">Sin cliente asignado</option>
+              )}
+            </select>
+          </label>
+
+          {matterOptions.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+                Expediente:
+              </span>
+              <select
+                value={matterFilter}
+                onChange={(e) => setMatterFilter(e.target.value)}
+                aria-label="Filtrar calendario por expediente"
+                className="max-w-[210px] bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              >
+                <option value="all">Todos</option>
+                {matterOptions.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Tipo:
+            </span>
+            <select
+              value={typeFilter}
+              onChange={(e) =>
+                setTypeFilter(
+                  e.target.value as "all" | "plazo" | "tarea" | "grace"
+                )
+              }
+              aria-label="Filtrar calendario por tipo"
+              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todos</option>
+              <option value="plazo">Solo plazos LEC</option>
+              <option value="tarea">Solo tareas</option>
+              <option value="grace">Solo días de gracia (15:00)</option>
+            </select>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Estado:
+            </span>
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as "all" | "pending" | "overdue" | "completed"
+                )
+              }
+              aria-label="Filtrar calendario por estado"
+              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todos</option>
+              <option value="pending">Pendientes</option>
+              <option value="overdue">Vencidos</option>
+              <option value="completed">Cumplidos</option>
+            </select>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+              Prioridad:
+            </span>
+            <select
+              value={priorityFilter}
+              onChange={(e) =>
+                setPriorityFilter(e.target.value as "all" | Priority)
+              }
+              aria-label="Filtrar calendario por prioridad"
+              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todas</option>
+              <option value="urgente">Urgente</option>
+              <option value="alta">Alta</option>
+              <option value="media">Media</option>
+              <option value="baja">Baja</option>
+            </select>
+          </label>
+
+          {jurisdictionOptions.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
+              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+                Jurisdicción:
+              </span>
+              <select
+                value={jurisdictionFilter}
+                onChange={(e) =>
+                  setJurisdictionFilter(e.target.value as "all" | Jurisdiction)
+                }
+                aria-label="Filtrar calendario por jurisdicción"
+                className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              >
+                <option value="all">Todas</option>
+                {jurisdictionOptions.map((j) => (
+                  <option key={j} value={j}>
+                    {JURISDICTION_LABELS[j] ?? j}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
       {/* Rejilla mensual */}
       <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden lg:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-3.5">
@@ -233,6 +597,7 @@ export function DeadlinesCalendarView({
                     return (
                       <div
                         key={ev.id}
+                        title={`${ev.item.client_name ? `${ev.item.client_name} · ` : ""}${ev.item.matter_ref ? `Exp. ${ev.item.matter_ref} · ` : ""}${ev.item.title}`}
                         className={`truncate rounded px-1.5 py-0.5 text-[10px] font-medium border ${cls}`}
                       >
                         {ev.kind === "grace" ? "15h Gracia · " : ""}
@@ -357,6 +722,11 @@ export function DeadlinesCalendarView({
                       >
                         {ev.item.title}
                       </p>
+                      {ev.item.client_name && (
+                        <p className="text-xs text-[var(--dd-text-secondary)]">
+                          Cliente: {ev.item.client_name}
+                        </p>
+                      )}
                       {ev.item.matter_id && ev.item.matter_ref && (
                         <Link
                           href={`/app/expedientes/${ev.item.matter_id}`}
@@ -398,6 +768,7 @@ export function DeadlinesCalendarView({
           </ul>
         )}
       </aside>
+      </div>
     </div>
   );
 }
