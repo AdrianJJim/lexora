@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, Save } from "lucide-react";
 import { SlideOver } from "@/components/ui/SlideOver";
+import { ConflictAlertCard } from "@/components/legal/ConflictAlertCard";
+import type { ConflictMatch } from "@/lib/legal/conflicts";
 import {
   createClientAction,
   updateClientAction,
@@ -37,10 +39,13 @@ export function ClientFormDrawer({
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<ConflictMatch[]>([]);
+  const [checkingConflicts, setCheckingConflicts] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setConflicts([]);
     if (client) {
       setFullName(client.full_name);
       setClientType(client.client_type);
@@ -65,6 +70,55 @@ export function ClientFormDrawer({
       setNotes("");
     }
   }, [open, client]);
+
+  useEffect(() => {
+    if (!open) return;
+    const hasQuery =
+      fullName.trim().length >= 4 ||
+      taxId.trim().length >= 5 ||
+      email.trim().length >= 5 ||
+      phone.trim().length >= 6;
+
+    if (!hasQuery) {
+      setConflicts([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCheckingConflicts(true);
+      try {
+        const res = await fetch("/api/conflicts/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            candidateName: fullName,
+            candidateTaxId: taxId,
+            candidateEmail: email,
+            candidatePhone: phone,
+            excludeClientId: client?.id,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          conflicts?: ConflictMatch[];
+        };
+        if (data.ok && Array.isArray(data.conflicts)) {
+          setConflicts(data.conflicts);
+        }
+      } catch {
+        // ignore abort/network glitches while typing
+      } finally {
+        setCheckingConflicts(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, fullName, taxId, email, phone, client?.id]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,6 +180,11 @@ export function ClientFormDrawer({
             <span>{error}</span>
           </div>
         )}
+
+        <ConflictAlertCard
+          conflicts={conflicts}
+          checking={checkingConflicts}
+        />
 
         <div className="space-y-1.5">
           <label

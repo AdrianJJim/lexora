@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Briefcase, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import type { Jurisdiction, Matter, MatterStatus } from "@/types/database";
 import {
   ACTIVE_MATTER_STATUSES,
@@ -15,6 +15,7 @@ import {
 import { MatterStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
+import { ConflictCheckModal } from "@/components/legal/ConflictCheckModal";
 import { deleteMatterAction } from "@/app/actions/matters";
 import type { SimpleClientOption } from "@/components/documents/DocumentUploadModal";
 
@@ -43,6 +44,7 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
   );
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [conflictModalOpen, setConflictModalOpen] = useState(false);
 
   const hasCustomFilters =
     query.trim() !== "" ||
@@ -127,14 +129,24 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openNew}
-          className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Abrir expediente</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setConflictModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
+          >
+            <ShieldCheck className="h-4 w-4 text-[var(--dd-primary)]" aria-hidden="true" />
+            <span>Comprobar conflictos</span>
+          </button>
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Abrir expediente</span>
+          </button>
+        </div>
       </div>
 
       {/* Filtros */}
@@ -411,6 +423,11 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
             router.refresh();
           }
         }}
+      />
+
+      <ConflictCheckModal
+        open={conflictModalOpen}
+        onClose={() => setConflictModalOpen(false)}
       />
 
       <ConfirmDialog

@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, Save } from "lucide-react";
 import { SlideOver } from "@/components/ui/SlideOver";
+import { ConflictAlertCard } from "@/components/legal/ConflictAlertCard";
+import type { ConflictMatch } from "@/lib/legal/conflicts";
 import { createMatterAction, updateMatterAction } from "@/app/actions/matters";
 import { matterSchema } from "@/lib/validation/crm";
 import { JURISDICTION_LABELS, MATTER_STATUS_LABELS } from "@/lib/crm/constants";
@@ -45,10 +47,13 @@ export function MatterFormDrawer({
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<ConflictMatch[]>([]);
+  const [checkingConflicts, setCheckingConflicts] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setConflicts([]);
     if (matter) {
       setClientId(matter.client_id);
       setNewClientName("");
@@ -83,6 +88,65 @@ export function MatterFormDrawer({
       setDescription("");
     }
   }, [open, matter, defaultClientId, clients]);
+
+  useEffect(() => {
+    if (!open) return;
+    const checkNewClient = !isEditing && clientId === "";
+    const hasQuery =
+      opposingParty.trim().length >= 4 ||
+      opposingCounsel.trim().length >= 4 ||
+      (checkNewClient &&
+        (newClientName.trim().length >= 4 || newClientTaxId.trim().length >= 5));
+
+    if (!hasQuery) {
+      setConflicts([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCheckingConflicts(true);
+      try {
+        const res = await fetch("/api/conflicts/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            candidateName: checkNewClient ? newClientName : undefined,
+            candidateTaxId: checkNewClient ? newClientTaxId : undefined,
+            opposingParty,
+            opposingCounsel,
+            excludeMatterId: matter?.id,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          conflicts?: ConflictMatch[];
+        };
+        if (data.ok && Array.isArray(data.conflicts)) {
+          setConflicts(data.conflicts);
+        }
+      } catch {
+        // ignore abort/network glitches while typing
+      } finally {
+        setCheckingConflicts(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    open,
+    isEditing,
+    clientId,
+    newClientName,
+    newClientTaxId,
+    opposingParty,
+    opposingCounsel,
+    matter?.id,
+  ]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,6 +213,11 @@ export function MatterFormDrawer({
             <span>{error}</span>
           </div>
         )}
+
+        <ConflictAlertCard
+          conflicts={conflicts}
+          checking={checkingConflicts}
+        />
 
         <div className="space-y-1.5">
           <label

@@ -51,7 +51,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: "lexora",
-    phase: 5,
+    phase: 6,
     supabaseConfigured,
     tablesReady: supabaseConfigured && missingTables.length === 0,
     portalReady,

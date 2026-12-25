@@ -8,6 +8,7 @@ import {
   isAiConfigured,
   mapAiError,
 } from "@/lib/ai/gemini";
+import { createPiiSession, type KnownEntity } from "@/lib/ai/anonymizer";
 import type { DocumentAiAnalysis } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -52,14 +53,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Verifica tu correo electrónico para analizar documentos con IA.",
+          error:
+            "Verifica tu correo electrónico para analizar documentos con IA.",
         },
         { status: 403 }
       );
     }
 
-    const body = (await request.json()) as { documentId?: string };
+    const body = (await request.json()) as {
+      documentId?: string;
+      anonymize?: boolean;
+    };
     const documentId = body.documentId?.trim();
+    const useAnonymizer = body.anonymize !== false;
+
     if (!documentId) {
       return NextResponse.json(
         { ok: false, error: "Falta el identificador del documento." },
@@ -81,30 +88,98 @@ export async function POST(request: Request) {
       );
     }
 
+    // Recoger entidades conocidas del cliente/expediente para pseudonimizar también nombres propios
+    const knownEntities: KnownEntity[] = [];
+    if (useAnonymizer) {
+      const [clientRes, matterRes] = await Promise.all([
+        doc.client_id
+          ? supabase
+              .from("clients")
+              .select("full_name, tax_id, email, phone")
+              .eq("id", doc.client_id)
+              .eq("user_id", user.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        doc.matter_id
+          ? supabase
+              .from("matters")
+              .select("opposing_party, opposing_counsel, procurator")
+              .eq("id", doc.matter_id)
+              .eq("user_id", user.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      if (clientRes.data?.full_name) {
+        knownEntities.push({ role: "CLIENTE", value: clientRes.data.full_name });
+      }
+      if (matterRes.data?.opposing_party) {
+        knownEntities.push({
+          role: "CONTRARIO",
+          value: matterRes.data.opposing_party,
+        });
+      }
+      if (matterRes.data?.opposing_counsel) {
+        knownEntities.push({
+          role: "LETRADO",
+          value: matterRes.data.opposing_counsel,
+        });
+      }
+      if (matterRes.data?.procurator) {
+        knownEntities.push({
+          role: "PROCURADOR",
+          value: matterRes.data.procurator,
+        });
+      }
+    }
+
+    const pii = createPiiSession(knownEntities);
+    const extractedText = String(doc.extracted_text ?? "").trim();
+    const isTextMode = extractedText.length >= 40;
+
+    const safeDocName =
+      isTextMode && useAnonymizer ? pii.anonymize(doc.name) : doc.name;
+
     const prompt = `Eres un asistente jurídico especializado en derecho procesal y práctica legal española.
-Analiza el documento adjunto (nombre: "${doc.name}", categoría: "${doc.category}") y extrae la información clave de forma rigurosa, concisa y en español.
+Analiza el documento adjunto (nombre: "${safeDocName}", categoría: "${doc.category}") y extrae la información clave de forma rigurosa, concisa y en español.
 Reglas:
 - NO inventes fechas, nombres ni plazos que no aparezcan en el documento.
+- Si aparecen marcadores de privacidad entre corchetes como [CLIENTE_1], [CONTRARIO_1], [NIF_1], [EMAIL_1], [TELEFONO_1] o [IBAN_1], consérvalos exactamente con sus corchetes en tu respuesta (por ejemplo en parties o summary) sin intentar alterarlos.
 - Si hay plazos procesales o contractuales (ej. "20 días hábiles para contestar", "10 días", fecha límite concreta), inclúyelos en suggested_deadlines.
 - Para fechas concretas usa el formato AAAA-MM-DD cuando puedas deducir año/mes/día exactos; si no, indica el texto tal cual aparece.`;
 
     const parts: Array<
-      | { text: string }
-      | { inlineData: { mimeType: string; data: string } }
+      { text: string } | { inlineData: { mimeType: string; data: string } }
     > = [{ text: prompt }];
 
-    const extractedText = String(doc.extracted_text ?? "").trim();
+    let privacyReport: NonNullable<DocumentAiAnalysis["privacy_report"]>;
 
-    if (extractedText.length >= 40) {
+    if (isTextMode) {
+      const slice = extractedText.slice(0, 60_000);
+      const payloadText = useAnonymizer ? pii.anonymize(slice) : slice;
       parts.push({
-        text: `CONTENIDO DEL DOCUMENTO:\n\n${extractedText.slice(0, 60_000)}`,
+        text: `CONTENIDO DEL DOCUMENTO:\n\n${payloadText}`,
       });
+
+      if (useAnonymizer) {
+        const rep = pii.report();
+        privacyReport = {
+          protected_count: rep.protectedCount,
+          mode: "pseudonymized",
+          summary: rep.summary,
+        };
+      } else {
+        privacyReport = {
+          protected_count: 0,
+          mode: "unprotected",
+          summary: "Pseudonimización PII desactivada manualmente por el usuario.",
+        };
+      }
     } else if (
       (doc.mime_type === "application/pdf" ||
         doc.mime_type.startsWith("image/")) &&
       Number(doc.size_bytes ?? 0) <= MAX_INLINE_FILE_BYTES
     ) {
-      // Documento escaneado o imagen: descargar de Storage y leer directamente con Gemini multimodal
       const { data: fileBlob, error: dlError } = await supabase.storage
         .from("documents")
         .download(doc.storage_path);
@@ -128,6 +203,12 @@ Reglas:
           data: base64,
         },
       });
+      privacyReport = {
+        protected_count: 0,
+        mode: "visual_direct",
+        summary:
+          "Documento escaneado/imagen sin texto extraíble: leído visualmente por Gemini (sin pseudonimización de texto).",
+      };
     } else {
       return NextResponse.json(
         {
@@ -149,7 +230,8 @@ Reglas:
           properties: {
             document_type: {
               type: Type.STRING,
-              description: "Tipo de documento identificado (ej. Decreto, Contrato, Carta de despido).",
+              description:
+                "Tipo de documento identificado (ej. Decreto, Contrato, Carta de despido).",
             },
             summary: {
               type: Type.STRING,
@@ -158,7 +240,8 @@ Reglas:
             parties: {
               type: Type.ARRAY,
               items: { type: Type.STRING },
-              description: "Personas, empresas u órganos judiciales mencionados.",
+              description:
+                "Personas, empresas u órganos judiciales mencionados.",
             },
             key_dates: {
               type: Type.ARRAY,
@@ -194,13 +277,24 @@ Reglas:
               description: "Plazos o tareas accionables detectados.",
             },
           },
-          required: ["document_type", "summary", "parties", "key_dates", "suggested_deadlines"],
+          required: [
+            "document_type",
+            "summary",
+            "parties",
+            "key_dates",
+            "suggested_deadlines",
+          ],
         },
       },
     });
 
     const rawText = response.text?.trim() || "{}";
-    const parsed = JSON.parse(rawText) as Omit<DocumentAiAnalysis, "analyzed_at">;
+    const parsedRaw = JSON.parse(rawText) as Omit<
+      DocumentAiAnalysis,
+      "analyzed_at"
+    >;
+    const parsed =
+      isTextMode && useAnonymizer ? pii.rehydrateDeep(parsedRaw) : parsedRaw;
 
     const analysis: DocumentAiAnalysis = {
       document_type: parsed.document_type || "Documento jurídico",
@@ -212,6 +306,7 @@ Reglas:
       suggested_deadlines: Array.isArray(parsed.suggested_deadlines)
         ? parsed.suggested_deadlines.slice(0, 8)
         : [],
+      privacy_report: privacyReport,
       analyzed_at: new Date().toISOString(),
     };
 

@@ -21,6 +21,7 @@ interface DeadlineFormDrawerProps {
   matters: SimpleMatterOption[];
   defaultMatterId?: string;
   defaultType?: DeadlineType;
+  defaultDueDate?: string;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -35,6 +36,7 @@ export function DeadlineFormDrawer({
   matters,
   defaultMatterId = "",
   defaultType = "tarea",
+  defaultDueDate,
   onClose,
   onSaved,
 }: DeadlineFormDrawerProps) {
@@ -65,12 +67,12 @@ export function DeadlineFormDrawer({
       setTitle("");
       setItemType(defaultType);
       setMatterId(defaultMatterId);
-      setDueDate(getTodayIso());
+      setDueDate(defaultDueDate || getTodayIso());
       setGraceDate("");
       setPriority("media");
       setNotes("");
     }
-  }, [open, deadline, defaultMatterId, defaultType]);
+  }, [open, deadline, defaultMatterId, defaultType, defaultDueDate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

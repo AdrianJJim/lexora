@@ -10,6 +10,7 @@ import {
   Download,
   FileEdit,
   Loader2,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { addMatterActivityAction } from "@/app/actions/matters";
@@ -63,6 +64,8 @@ export function MatterAiDraftTab({
   const [draftText, setDraftText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [anonymizePii, setAnonymizePii] = useState(true);
+  const [privacySummary, setPrivacySummary] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [savingToLog, setSavingToLog] = useState(false);
   const [savedToLog, setSavedToLog] = useState(false);
@@ -71,6 +74,7 @@ export function MatterAiDraftTab({
     event.preventDefault();
     setError(null);
     setSavedToLog(false);
+    setPrivacySummary(null);
     setLoading(true);
 
     try {
@@ -81,12 +85,14 @@ export function MatterAiDraftTab({
           matterId,
           draftType,
           instructions,
+          anonymize: anonymizePii,
         }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         title?: string;
         draft?: string;
+        privacyReport?: { summary?: string };
         error?: string;
       };
 
@@ -97,6 +103,9 @@ export function MatterAiDraftTab({
 
       setDraftTitle(data.title ?? `Borrador (${matterRef})`);
       setDraftText(data.draft);
+      if (data.privacyReport?.summary) {
+        setPrivacySummary(data.privacyReport.summary);
+      }
     } catch {
       setError("Error de conexión con el servicio de IA.");
     } finally {
@@ -212,6 +221,26 @@ export function MatterAiDraftTab({
           />
         </div>
 
+        <label
+          htmlFor="draft-anonymize"
+          className="flex items-start gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-2.5 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none"
+        >
+          <input
+            id="draft-anonymize"
+            type="checkbox"
+            checked={anonymizePii}
+            onChange={(e) => setAnonymizePii(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer"
+          />
+          <span>
+            <strong className="font-semibold text-[var(--dd-text-primary)]">
+              Escudo de secreto profesional (PII)
+            </strong>{" "}
+            — pseudonimiza nombres, NIF, correos y teléfonos antes de enviar a Gemini
+            y los restaura después.
+          </span>
+        </label>
+
         {error && (
           <div
             role="alert"
@@ -291,6 +320,13 @@ export function MatterAiDraftTab({
             </div>
           )}
         </div>
+
+        {privacySummary && (
+          <div className="flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs text-[var(--dd-success)]">
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{privacySummary}</span>
+          </div>
+        )}
 
         {draftText ? (
           <textarea

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  CalendarPlus,
   Check,
   Clock,
   Eye,
@@ -67,6 +68,7 @@ import {
   toggleDocumentShareAction,
 } from "@/app/actions/portal";
 import { daysUntilDate } from "@/lib/legal/deadlines";
+import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
 
 interface MatterDetailViewProps {
   matter: Matter;
@@ -971,6 +973,26 @@ export function MatterDetailView({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadIcsContent(
+                            `lexora-${matter.reference_number.replace("/", "-")}-${item.due_date}`,
+                            buildDeadlinesCalendarIcs([
+                              {
+                                ...item,
+                                matter_ref: matter.reference_number,
+                                matter_title: matter.title,
+                              },
+                            ])
+                          )
+                        }
+                        title="Descargar evento para calendario (.ics)"
+                        aria-label={`Exportar ${item.title} (.ics)`}
+                        className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-primary)]"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         disabled={togglingPortalKey === `dl-${item.id}`}

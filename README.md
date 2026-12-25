@@ -21,21 +21,21 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 
 ### Gestión del despacho (`/app/*`)
 - **Inicio (`/app`)**: KPIs en tiempo real, alerta destacada de plazos vencidos, próximos vencimientos, expedientes con movimiento reciente y últimos documentos.
-- **Clientes (`/app/clientes` y `/app/clientes/[id]`)**: CRUD completo, validación matemática oficial de **DNI / NIE / CIF españoles** sin duplicados ([spanish-tax-id.ts](src/lib/validation/spanish-tax-id.ts)), control visual de **RGPD** firmado/pendiente, filtros (estado, particular/empresa, RGPD), ordenación (fecha, nombre, nº de expedientes), acceso rápido a WhatsApp y tarjeta **«Portal del cliente»** para generar/copiar/revocar códigos de invitación.
-- **Expedientes (`/app/expedientes` y `/app/expedientes/[id]`)**: numeración automática correlativa (`AAAA/NNNN`), alta rápida de cliente al vuelo, 8 jurisdicciones (*Civil, Mercantil, Familia, Penal, Social/Laboral, Contencioso-administrativo, Vía administrativa y Extrajudicial*), filtros etiquetados por estado y jurisdicción, bitácora cronológica, documentos, plazos/tareas, controles de visibilidad **Interno / En portal** y pestaña **Borradores IA**.
+- **Clientes (`/app/clientes` y `/app/clientes/[id]`)**: CRUD completo, validación matemática oficial de **DNI / NIE / CIF españoles** sin duplicados ([spanish-tax-id.ts](src/lib/validation/spanish-tax-id.ts)), control visual de **RGPD** firmado/pendiente, filtros (estado, particular/empresa, RGPD), ordenación (fecha, nombre, nº de expedientes), detección automática e inline de **conflicto de intereses** ([conflicts.ts](src/lib/legal/conflicts.ts)), acceso rápido a WhatsApp y tarjeta **«Portal del cliente»** para generar/copiar/revocar códigos de invitación.
+- **Expedientes (`/app/expedientes` y `/app/expedientes/[id]`)**: numeración automática correlativa (`AAAA/NNNN`), alta rápida de cliente al vuelo, detección preventiva de conflicto de intereses frente a parte contraria y letrado contrario, 8 jurisdicciones (*Civil, Mercantil, Familia, Penal, Social/Laboral, Contencioso-administrativo, Vía administrativa y Extrajudicial*), filtros etiquetados por estado y jurisdicción, bitácora cronológica, documentos, plazos/tareas con exportación `.ics`, controles de visibilidad **Interno / En portal** y pestaña **Borradores IA**.
 - **Documentos (`/app/documentos`)**: subida a bucket privado `documents` en Supabase Storage (PDF, DOCX, TXT e imágenes hasta 25 MB), extracción automática de texto en servidor (`unpdf` + `mammoth`), visor modal sin descargar, búsqueda por texto interno, filtros por cliente/expediente/categoría y control **Interno / En portal**.
-- **Plazos procesales LEC y Tareas (`/app/plazos`)**:
+- **Plazos procesales LEC, Calendario Visual y Tareas (`/app/plazos`)**:
   - **Motor determinista en TypeScript** ([deadlines.ts](src/lib/legal/deadlines.ts)) conforme a la regla general civil española: **arts. 130.2** (fines de semana, festivos nacionales, agosto y periodo inhábil navideño del 24 dic al 6 ene inclusive), **131.2 y 131.3** (agosto hábil en actuaciones urgentes), **133.1–133.4** (inicio al día siguiente, meses/años de fecha a fecha y prórroga al siguiente hábil) y **135.5 LEC** (día de gracia hasta las 15:00 h del día hábil siguiente).
-  - Presets habituales (Ordinario, Verbal, Apelación, Reposición, Despido urgente), festivos locales configurables, desglose de días inhábiles excluidos, guardado en 1 clic en el expediente y lista priorizada (*Vencidos / Próximos 7 días / Pendientes / Cumplidos*).
+  - Presets habituales (Ordinario, Verbal, Apelación, Reposición, Despido urgente), festivos locales configurables, desglose de días inhábiles excluidos, guardado en 1 clic en el expediente, vista **Lista / Calculadora**, vista mensual de **Calendario Visual** con panel diario interactivo y **exportación iCalendar (`.ics`)** individual o por lote de pendientes compatible con Google Calendar, Outlook y Apple Calendar ([ics.ts](src/lib/legal/ics.ts)).
 - **Buscador global `Ctrl+K`** ([GlobalSearchModal.tsx](src/components/search/GlobalSearchModal.tsx)): búsqueda instantánea tolerante a tildes y teléfonos en clientes, expedientes y texto extraído de documentos desde cualquier pantalla.
 
 ### Capa de Inteligencia Artificial — **Lexor**
-- **Análisis automático de documentos** ([analyze-document/route.ts](src/app/api/ai/analyze-document/route.ts)): lee texto indexado o PDFs/imágenes escaneados de forma multimodal, extrae tipo de resolución, resumen ejecutivo, partes, fechas clave y **plazos sugeridos** con guardado en 1 clic recalculado con el motor LEC.
-- **Asistente agéntico del despacho — Lexor** (`/app/asistente` y botón flotante contextual en toda la app): conectado a Gemini mediante `@google/genai` con resolución automática de modelos activos y autodescubrimiento (`generateContentWithFallback`), sin reintentos bloqueantes y con **11 herramientas reales** sobre Supabase ([tools.ts](src/lib/ai/tools.ts)):
-  - Lectura y navegación: `listar_clientes`, `listar_expedientes`, `obtener_expediente`, `abrir_ficha` (con vía directa de baja latencia), `buscar_en_documentos`, `listar_plazos`.
+- **Análisis automático de documentos** ([analyze-document/route.ts](src/app/api/ai/analyze-document/route.ts)): lee texto indexado (aplicando por defecto el **Escudo de Secreto Profesional** con pseudonimización PII reversible en servidor mediante [anonymizer.ts](src/lib/ai/anonymizer.ts)) o PDFs/imágenes escaneados mediante visión multimodal (informando de forma transparente cuándo se envía imagen directa sin capa de texto), extrae tipo de resolución, resumen ejecutivo, partes, fechas clave y **plazos sugeridos** con guardado en 1 clic recalculado con el motor LEC.
+- **Asistente agéntico del despacho — Lexor** (`/app/asistente` y botón flotante contextual en toda la app): conectado a Gemini mediante `@google/genai` con resolución automática de modelos activos y autodescubrimiento (`generateContentWithFallback`), sin reintentos bloqueantes y con **12 herramientas reales** sobre Supabase ([tools.ts](src/lib/ai/tools.ts)):
+  - Lectura, deontología y navegación: `listar_clientes`, `listar_expedientes`, `obtener_expediente`, `abrir_ficha` (con vía directa de baja latencia), `buscar_en_documentos`, `listar_plazos`, `comprobar_conflicto_intereses`.
   - Cálculo jurídico seguro: `calcular_plazo_lec` (delega en el motor determinista, nunca calcula días hábiles de cabeza).
   - Acciones de escritura con las mismas validaciones Zod del CRM: `crear_cliente` (exige nombre y DNI/CIF/NIE real sin duplicados), `crear_expediente`, `anotar_actuacion` y `crear_plazo_o_tarea`, guardando historial y traza visible de cada herramienta ejecutada.
-- **Redacción de borradores en el expediente** ([draft/route.ts](src/app/api/ai/draft/route.ts)): genera *Correo al cliente*, *Escrito de trámite*, *Requerimiento / Burofax* o *Guion de llamada* usando los datos reales del asunto y marcando los datos faltantes con `[COMPLETAR]`, permitiendo editar, copiar, descargar `.txt` o guardar en la bitácora.
+- **Redacción de borradores en el expediente** ([draft/route.ts](src/app/api/ai/draft/route.ts)): genera *Correo al cliente*, *Escrito de trámite*, *Requerimiento / Burofax* o *Guion de llamada* usando los datos reales del asunto protegidos opcionalmente por el **Escudo de Secreto Profesional** (sustitución temporal de nombres, DNI/CIF/NIE, teléfonos, correos e IBAN antes de invocar al modelo) y marcando datos faltantes con `[COMPLETAR]`.
 
 ---
 
@@ -45,7 +45,7 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 - **Backend / Datos:** Supabase (PostgreSQL + RLS por `auth.uid()` y rol, Auth + Google OAuth, Storage privado `documents` + `avatars`, funciones RPC `SECURITY DEFINER`).
 - **Validación:** Zod en cliente, Server Actions y herramientas de IA ([auth.ts](src/lib/validation/auth.ts), [crm.ts](src/lib/validation/crm.ts), [deadlines.ts](src/lib/validation/deadlines.ts), [portal.ts](src/lib/validation/portal.ts)).
 - **IA:** Google Gemini API (`@google/genai`), ejecutada exclusivamente en rutas de servidor (`/api/ai/*`) sin exponer `GEMINI_API_KEY` al navegador.
-- **Tests:** Vitest (`41` tests unitarios verificando cómputo LEC, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
+- **Tests:** Vitest (`51` tests unitarios en `8` suites verificando cómputo LEC, detector de conflicto de intereses, escudo PII ante la IA, exportación `.ics`, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
 
 ```text
 src/
@@ -58,15 +58,16 @@ src/
 │   ├── actions/                  # Server Actions (auth, profile, clients, matters, deadlines, portal)
 │   └── api/
 │       ├── ai/                   # analyze-document, chat, draft, public-chat
+│       ├── conflicts/check/      # Detector de conflictos de intereses por usuario
 │       ├── documents/            # upload (extracción de texto) y [id] (URL firmada RLS)
 │       ├── portal/               # verify-invite, prepare-oauth
 │       ├── search/               # Buscador global Ctrl+K
 │       ├── call-requests/        # Solicitudes de llamada
 │       └── health/               # Diagnóstico de entorno, tablas y portal
-├── components/                   # UI modular por dominio (ai, auth, clients, matters, documents, deadlines, portal, search, theme)
+├── components/                   # UI modular por dominio (ai, auth, clients, matters, documents, deadlines, legal, portal, search, theme)
 ├── lib/
-│   ├── ai/                       # Cliente Gemini con fallback + 11 herramientas del despacho
-│   ├── legal/                    # Motor determinista de plazos LEC + tests
+│   ├── ai/                       # Cliente Gemini con fallback, escudo PII reversible y 12 herramientas del despacho
+│   ├── legal/                    # Motor determinista LEC, detector de conflictos, exportador .ics y tests
 │   ├── documents/                # Extracción de texto (unpdf / mammoth)
 │   ├── supabase/                 # Clientes SSR/browser, cache de perfil/rol y middleware de aislamiento
 │   └── validation/               # Esquemas Zod, NIF/NIE/CIF y códigos de invitación
@@ -93,10 +94,10 @@ supabase/
 
 ## 4. Qué mejoraría con más tiempo
 
-1. **Facturación, hojas de encargo y presupuestos:** generación de minutas vinculadas al expediente, provisiones de fondos y firma electrónica avanzada con código de un solo uso (OTP) desde el Portal del Cliente.
-2. **Calendario visual e integración externa:** vista mensual/semanal de señalamientos, exportación `.ics` y recordatorios automáticos por correo antes de cada vencimiento y día de gracia.
+1. **Facturación, hojas de encargo y presupuestos:** generación de minutas vinculadas al expediente, provisiones de fondos y aceptación con firma desde el Portal del Cliente.
+2. **Recordatorios automáticos por correo y alertas push:** notificaciones programadas (Cron / Resend) antes de cada vencimiento procesal y cierre del día de gracia de las 15:00 h.
 3. **Calendario procesal completo por Comunidad Autónoma y partido judicial:** precarga oficial de festivos autonómicos y locales además de los nacionales ya integrados.
-4. **Privacidad reforzada ante LLMs:** capa opcional de pseudonimización de datos personales (NIF, nombres, domicilios) antes de enviar documentos extensos al proveedor de IA.
+4. **Control horario y partes de tiempo imputables:** cronómetro por expediente para registrar tiempo de sala, redacción y llamadas con resumen de rentabilidad por asunto.
 5. **Batería E2E automatizada con Playwright:** pruebas end-to-end continuas sobre flujos completos de Abogado, Cliente, subida de archivos e IA en CI.
 
 ---

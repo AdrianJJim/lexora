@@ -17,6 +17,11 @@ import {
   matterSchema,
 } from "@/lib/validation/crm";
 import { deadlineSchema } from "@/lib/validation/deadlines";
+import {
+  findConflicts,
+  type ConflictClientRow,
+  type ConflictMatterRow,
+} from "@/lib/legal/conflicts";
 import type {
   ActivityType,
   Client,
@@ -52,6 +57,7 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   crear_plazo_o_tarea: "Crear plazo o tarea",
   crear_cliente: "Dar de alta cliente",
   crear_expediente: "Crear nuevo expediente",
+  comprobar_conflicto_intereses: "Comprobar conflicto de intereses",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -385,6 +391,29 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ["title", "client_name"],
+    },
+  },
+  {
+    name: "comprobar_conflicto_intereses",
+    description:
+      "Comprueba automáticamente si existen posibles conflictos de intereses deontológicos (art. 13.4 Código Deontológico) cruzando el nombre, DNI/CIF/NIE o parte contraria frente a todos los clientes y expedientes del despacho.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        candidate_name: {
+          type: Type.STRING,
+          description:
+            "Nombre o razón social de la persona o empresa que consulta o solicita encargo.",
+        },
+        candidate_tax_id: {
+          type: Type.STRING,
+          description: "DNI, NIE o CIF opcional del candidato.",
+        },
+        opposing_party: {
+          type: Type.STRING,
+          description: "Nombre o razón social de la posible parte contraria a comprobar.",
+        },
+      },
     },
   },
 ];
@@ -1485,6 +1514,74 @@ export async function executeLexoraTool(
             ok: true,
           },
           navigateTo: nav,
+        };
+      }
+
+      case "comprobar_conflicto_intereses": {
+        const candidateName = String(args.candidate_name ?? "").trim();
+        const candidateTaxId = String(args.candidate_tax_id ?? "").trim();
+        const opposingParty = String(args.opposing_party ?? "").trim();
+
+        if (!candidateName && !candidateTaxId && !opposingParty) {
+          return {
+            result: {
+              error:
+                "Necesito al menos el nombre del candidato, su DNI/CIF/NIE o el nombre de la parte contraria para comprobar conflictos.",
+            },
+            trace: {
+              name,
+              label,
+              summary: "Faltan datos de consulta",
+              ok: false,
+            },
+          };
+        }
+
+        const [{ data: clientsData }, { data: mattersData }] = await Promise.all([
+          supabase
+            .from("clients")
+            .select("id, full_name, tax_id, email, phone, status")
+            .eq("user_id", userId)
+            .limit(300),
+          supabase
+            .from("matters")
+            .select(
+              "id, client_id, reference_number, title, status, opposing_party, opposing_counsel"
+            )
+            .eq("user_id", userId)
+            .limit(300),
+        ]);
+
+        const conflicts = findConflicts(
+          {
+            candidateName,
+            candidateTaxId,
+            opposingParty,
+          },
+          (clientsData ?? []) as ConflictClientRow[],
+          (mattersData ?? []) as ConflictMatterRow[]
+        );
+
+        return {
+          result: {
+            ok: true,
+            count: conflicts.length,
+            conflicts: conflicts.map((c) => ({
+              severity: c.severity,
+              title: c.title,
+              detail: c.detail,
+              href: c.href,
+            })),
+          },
+          trace: {
+            name,
+            label,
+            summary:
+              conflicts.length > 0
+                ? `${conflicts.length} coincidencia(s) detectada(s)`
+                : "Sin conflictos detectados",
+            ok: true,
+          },
         };
       }
 

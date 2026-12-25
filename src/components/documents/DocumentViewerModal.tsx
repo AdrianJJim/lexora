@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  ShieldCheck,
   Sparkles,
   Users,
   X,
@@ -39,6 +40,7 @@ export function DocumentViewerModal({
   const [tab, setTab] = useState<"preview" | "ai" | "text">("preview");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [anonymizePii, setAnonymizePii] = useState(true);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [savingDeadlineIdx, setSavingDeadlineIdx] = useState<number | null>(
     null
@@ -124,7 +126,7 @@ export function DocumentViewerModal({
       const res = await fetch("/api/ai/analyze-document", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: doc.id }),
+        body: JSON.stringify({ documentId: doc.id, anonymize: anonymizePii }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -362,14 +364,31 @@ export function DocumentViewerModal({
                       el expediente en 1 clic.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleAnalyze}
-                    className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+                  <label
+                    htmlFor="doc-anonymize-pii"
+                    className="mx-auto inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none"
                   >
-                    <Sparkles className="h-4 w-4" />
-                    <span>Analizar documento con IA</span>
-                  </button>
+                    <input
+                      id="doc-anonymize-pii"
+                      type="checkbox"
+                      checked={anonymizePii}
+                      onChange={(e) => setAnonymizePii(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer"
+                    />
+                    <span>
+                      Proteger secreto profesional (pseudonimizar PII antes de enviar)
+                    </span>
+                  </label>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleAnalyze}
+                      className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      <span>Analizar documento con IA</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -392,6 +411,18 @@ export function DocumentViewerModal({
                     <p className="text-sm leading-relaxed text-[var(--dd-text-primary)]">
                       {analysis.summary}
                     </p>
+                    {analysis.privacy_report && (
+                      <div className="flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-secondary)]">
+                        <ShieldCheck
+                          className={`h-4 w-4 shrink-0 ${
+                            analysis.privacy_report.mode === "pseudonymized"
+                              ? "text-[var(--dd-success)]"
+                              : "text-[var(--dd-warning)]"
+                          }`}
+                        />
+                        <span>{analysis.privacy_report.summary}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">

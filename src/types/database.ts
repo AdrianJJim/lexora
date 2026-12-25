@@ -121,6 +121,11 @@ export interface DocumentAiAnalysis {
     due_date?: string;
     notes?: string;
   }>;
+  privacy_report?: {
+    protected_count: number;
+    mode: "pseudonymized" | "visual_direct" | "unprotected";
+    summary: string;
+  };
   analyzed_at: string;
 }
 

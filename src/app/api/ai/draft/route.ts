@@ -7,6 +7,7 @@ import {
   isAiConfigured,
   mapAiError,
 } from "@/lib/ai/gemini";
+import { createPiiSession, type KnownEntity } from "@/lib/ai/anonymizer";
 import { JURISDICTION_LABELS, MATTER_STATUS_LABELS } from "@/lib/crm/constants";
 import type {
   Client,
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
       matterId?: string;
       draftType?: DraftType;
       instructions?: string;
+      anonymize?: boolean;
     };
 
     const matterId = body.matterId?.trim();
@@ -93,6 +95,7 @@ export async function POST(request: Request) {
         ? body.draftType
         : "correo_cliente";
     const instructions = String(body.instructions ?? "").trim().slice(0, 1000);
+    const useAnonymizer = body.anonymize !== false;
 
     if (!matterId) {
       return NextResponse.json(
@@ -196,36 +199,81 @@ export async function POST(request: Request) {
       2
     );
 
+    const knownEntities: KnownEntity[] = [];
+    if (useAnonymizer) {
+      if (client?.full_name) {
+        knownEntities.push({ role: "CLIENTE", value: client.full_name });
+      }
+      if (matter.opposing_party) {
+        knownEntities.push({ role: "CONTRARIO", value: matter.opposing_party });
+      }
+      if (matter.opposing_counsel) {
+        knownEntities.push({
+          role: "LETRADO",
+          value: matter.opposing_counsel,
+        });
+      }
+      if (matter.procurator) {
+        knownEntities.push({ role: "PROCURADOR", value: matter.procurator });
+      }
+      if (profileRes.data?.full_name) {
+        knownEntities.push({
+          role: "ABOGADO",
+          value: profileRes.data.full_name,
+        });
+      }
+    }
+
+    const pii = createPiiSession(knownEntities);
+    const safeContextBlock = useAnonymizer
+      ? pii.anonymize(contextBlock)
+      : contextBlock;
+    const safeInstructions =
+      useAnonymizer && instructions ? pii.anonymize(instructions) : instructions;
+
     const prompt = `Redacta en español el siguiente documento jurídico: **${spec.label}**.
 Instrucciones de estilo: ${spec.guidance}
-${instructions ? `Indicaciones adicionales del abogado: ${instructions}` : ""}
+${safeInstructions ? `Indicaciones adicionales del abogado: ${safeInstructions}` : ""}
 
 REGLAS OBLIGATORIAS:
 - Usa EXCLUSIVAMENTE los datos reales del expediente que aparecen abajo.
+- Si aparecen marcadores de privacidad entre corchetes como [CLIENTE_1], [CONTRARIO_1], [ABOGADO_1], [NIF_1], [EMAIL_1], [TELEFONO_1] o [IBAN_1], utilízalos literalmente con sus corchetes donde corresponda para que el sistema los restaure automáticamente después.
 - Nunca inventes fechas, importes, direcciones ni sentencias/jurisprudencia.
 - Cuando falte un dato necesario, escribe exactamente [COMPLETAR: descripción breve].
 - Devuelve directamente el texto del borrador listo para copiar o editar (sin saludos meta tipo "Aquí tienes tu borrador").
 
 DATOS REALES DEL EXPEDIENTE:
-${contextBlock}`;
+${safeContextBlock}`;
 
     const ai = getGeminiClient();
     const { response } = await generateContentWithFallback(ai, {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
     });
 
-    const draft = response.text?.trim() || "";
-    if (!draft) {
+    const rawDraft = response.text?.trim() || "";
+    if (!rawDraft) {
       return NextResponse.json(
         { ok: false, error: "La IA no devolvió contenido para el borrador." },
         { status: 500 }
       );
     }
 
+    const draft = useAnonymizer ? pii.rehydrate(rawDraft) : rawDraft;
+    const privacyReport = useAnonymizer
+      ? pii.report()
+      : {
+          enabled: false,
+          mode: "unprotected" as const,
+          protectedCount: 0,
+          categories: { names: 0, taxIds: 0, emails: 0, phones: 0, ibans: 0 },
+          summary: "Pseudonimización PII desactivada por el usuario.",
+        };
+
     return NextResponse.json({
       ok: true,
       title: `${spec.label} (${matter.reference_number})`,
       draft,
+      privacyReport,
     });
   } catch (err) {
     console.error(
