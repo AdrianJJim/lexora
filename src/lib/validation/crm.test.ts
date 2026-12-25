@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clientSchema, matterActivitySchema, matterSchema } from "./crm";
+import { isValidSpanishTaxId } from "./spanish-tax-id";
 import {
   buildTextSnippet,
   formatBytes,
@@ -75,6 +76,30 @@ describe("CRM validation schemas", () => {
       body: "Confirma que los dos testigos acudirán a la vista.",
     });
     expect(valid.success).toBe(true);
+  });
+
+  it("validates all 15 extended demo Spanish DNI, NIE, and CIF identifiers", () => {
+    const extraSeedTaxIds = [
+      "45821309L",
+      "52619043B",
+      "31740825C",
+      "29483610W",
+      "74195208Z",
+      "48306194F",
+      "X4182930N",
+      "Y2750418T",
+      "B29410636",
+      "B41735200",
+      "A28541092",
+      "H41608324",
+      "B14820575",
+      "F41309261",
+      "B21504832",
+    ];
+    expect(new Set(extraSeedTaxIds).size).toBe(15);
+    for (const id of extraSeedTaxIds) {
+      expect(isValidSpanishTaxId(id), `Invalid tax ID: ${id}`).toBe(true);
+    }
   });
 });
 

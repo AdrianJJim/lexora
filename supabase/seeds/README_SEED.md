@@ -15,6 +15,10 @@ Todos los datos de esta carpeta son **100 % ficticios** (personas, empresas, NIF
    - **5 expedientes** (`2026/0011` a `2026/0015`) en Civil, Social, Mercantil, Familia y Extrajudicial.
    - **12 actuaciones en bitácora** y **7 plazos/tareas** (incluyendo un vencido para probar alertas).
    - Invitación lista para el **Portal del Cliente** de *Alba Serrano Domínguez* (código visible en su ficha).
+4. *(Opcional — lote ampliado)* Si quieres poblar la cuenta con volumen realista para probar filtros, buscador y calendario, ejecuta a continuación `supabase/seeds/demo_extra_15_pedro.sql`:
+   - Añade **15 clientes adicionales** (6 DNI, 2 NIE y 7 CIF con dígito de control oficial válido).
+   - Añade **15 expedientes adicionales** cubriendo las **8 jurisdicciones** (*Civil, Mercantil, Familia, Penal, Social, Contencioso, Vía administrativa y Extrajudicial*) con numeración correlativa automática sin colisiones.
+   - Añade **15 plazos y tareas** repartidos entre el mes actual y el siguiente.
 
 ## 2. Subir los 4 PDFs ficticios de demostración
 

@@ -45,7 +45,7 @@ Lexora cubre el ciclo completo de trabajo de un despacho pequeño en un entorno 
 - **Backend / Datos:** Supabase (PostgreSQL + RLS por `auth.uid()` y rol, Auth + Google OAuth, Storage privado `documents` + `avatars`, funciones RPC `SECURITY DEFINER`).
 - **Validación:** Zod en cliente, Server Actions y herramientas de IA ([auth.ts](src/lib/validation/auth.ts), [crm.ts](src/lib/validation/crm.ts), [deadlines.ts](src/lib/validation/deadlines.ts), [portal.ts](src/lib/validation/portal.ts)).
 - **IA:** Google Gemini API (`@google/genai`), ejecutada exclusivamente en rutas de servidor (`/api/ai/*`) sin exponer `GEMINI_API_KEY` al navegador.
-- **Tests:** Vitest (`46` tests unitarios en `7` suites verificando cómputo LEC, escudo PII ante la IA, exportación `.ics`, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
+- **Tests:** Vitest (`47` tests unitarios en `7` suites verificando cómputo LEC, escudo PII ante la IA, exportación `.ics`, validaciones de acceso/contraseñas, NIF/NIE/CIF, invitaciones del portal y resiliencia/herramientas de IA).
 
 ```text
 src/
