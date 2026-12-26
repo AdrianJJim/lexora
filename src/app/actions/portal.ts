@@ -426,7 +426,7 @@ export async function createSignatureRequestAction(input: {
       return {
         ok: false,
         error:
-          "Ejecuta la migración supabase/migrations/009_client_portal_complete.sql en Supabase para pedir firmas electrónicas.",
+          "Ejecuta la migración supabase/migrations/008_client_portal_complete.sql en Supabase para pedir firmas electrónicas.",
       };
     }
     return {
@@ -528,7 +528,7 @@ export async function updateFinancePortalStatusAction(input: {
       return {
         ok: false,
         error:
-          "Ejecuta la migración supabase/migrations/009_client_portal_complete.sql para emitir facturas al portal.",
+          "Ejecuta la migración supabase/migrations/008_client_portal_complete.sql para emitir facturas al portal.",
       };
     }
     return {
@@ -580,7 +580,7 @@ export async function generatePortalConnectorTokenAction(): Promise<
     return {
       ok: false,
       error:
-        "Ejecuta la migración supabase/migrations/009_client_portal_complete.sql en Supabase para activar el Conector Claude/ChatGPT.",
+        "Ejecuta la migración supabase/migrations/008_client_portal_complete.sql en Supabase para activar el Conector Claude/ChatGPT.",
     };
   }
 

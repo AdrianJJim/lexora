@@ -1,5 +1,5 @@
 -- =============================================================================
--- Lexora — Migración 009: Portal del Cliente completo (inspirado en Despachator)
+-- Lexora — Migración 008: Portal del Cliente completo (inspirado en Despachator)
 -- Incluye:
 --   1. Extensión de public.clients: portal_email (único por despacho),
 --      portal_connector_token y portal_connector_created_at (Conector Claude/ChatGPT).
