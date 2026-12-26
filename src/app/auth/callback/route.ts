@@ -7,28 +7,67 @@ import { getUserRole } from "@/lib/supabase/auth-cache";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type");
   const next = searchParams.get("next");
-
-  if (!isSupabaseConfigured() || !code) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_callback`);
-  }
-
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-
-  if (error || !data.user) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_failed`);
-  }
-
-  const cookieStore = await cookies();
-  const oauthRole = cookieStore.get("lexora-oauth-role")?.value;
-  const oauthInvite = cookieStore.get("lexora-oauth-invite")?.value?.trim() || "";
+  const isRecovery = next === "/reset-password" || type === "recovery";
 
   const clearOauthCookies = (res: NextResponse) => {
     res.cookies.set("lexora-oauth-role", "", { path: "/", maxAge: 0 });
     res.cookies.set("lexora-oauth-invite", "", { path: "/", maxAge: 0 });
     return res;
   };
+
+  if (!isSupabaseConfigured() || (!code && !(tokenHash && type === "recovery"))) {
+    return NextResponse.redirect(
+      isRecovery
+        ? `${origin}/reset-password?error=expired_link`
+        : `${origin}/login?error=oauth_callback`
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  let user = null;
+  let authError = null;
+
+  if (code) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    user = data.user;
+    authError = error;
+  } else if (tokenHash && type === "recovery") {
+    const { data, error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: "recovery",
+    });
+    user = data.user;
+    authError = error;
+  }
+
+  if (authError || !user) {
+    return clearOauthCookies(
+      NextResponse.redirect(
+        isRecovery
+          ? `${origin}/reset-password?error=expired_link`
+          : `${origin}/login?error=oauth_failed`
+      )
+    );
+  }
+
+  // Flujo de recuperación de contraseña (válido tanto para abogados como para clientes)
+  if (isRecovery) {
+    const recoveryRes = NextResponse.redirect(`${origin}/reset-password`);
+    recoveryRes.cookies.set("lexora-remember", "1", {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return clearOauthCookies(recoveryRes);
+  }
+
+  const cookieStore = await cookies();
+  const oauthRole = cookieStore.get("lexora-oauth-role")?.value;
+  const oauthInvite = cookieStore.get("lexora-oauth-invite")?.value?.trim() || "";
 
   // Caso 1: El cliente inició Google OAuth habiendo introducido un código de invitación
   if (oauthRole === "client" && oauthInvite) {
@@ -106,7 +145,7 @@ export async function GET(request: Request) {
   }
 
   // Caso 3: Acceso estándar (o pestaña Abogado)
-  const role = await getUserRole(supabase, data.user.id);
+  const role = await getUserRole(supabase, user.id);
 
   if (oauthRole === "lawyer" && role === "client") {
     await supabase.auth.signOut();

@@ -34,6 +34,24 @@ export const strongPasswordSchema = z
     "La contraseña debe incluir al menos un signo especial (. ! ? @ # etc.)."
   );
 
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Introduce tu correo electrónico.")
+    .email("El formato del correo electrónico no es válido."),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirma tu nueva contraseña."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Las contraseñas no coinciden.",
+    path: ["confirmPassword"],
+  });
+
 export const loginSchema = z.object({
   email: z
     .string()
@@ -148,6 +166,8 @@ export const callRequestSchema = z.object({
   notes: z.string().trim().max(500).optional().default(""),
 });
 
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
@@ -168,7 +188,18 @@ export function mapAuthError(message: string): string {
   if (lower.includes("provider is not enabled")) {
     return "El acceso con Google aún no está activado en el proyecto de Supabase.";
   }
-  if (lower.includes("rate limit")) {
+  if (lower.includes("same password") || lower.includes("should be different")) {
+    return "La nueva contraseña debe ser diferente de la anterior.";
+  }
+  if (
+    lower.includes("otp_expired") ||
+    lower.includes("token has expired") ||
+    lower.includes("expired") ||
+    lower.includes("invalid recovery")
+  ) {
+    return "El enlace de recuperación ha caducado o no es válido. Solicita uno nuevo.";
+  }
+  if (lower.includes("for security purposes") || lower.includes("rate limit")) {
     return "Demasiados intentos en poco tiempo. Espera unos segundos y vuelve a intentarlo.";
   }
   return "No se pudo completar la autenticación. Inténtalo de nuevo.";

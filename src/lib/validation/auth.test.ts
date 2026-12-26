@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   callRequestSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   mapAuthError,
   registerSchema,
+  resetPasswordSchema,
   strongPasswordSchema,
 } from "./auth";
 
@@ -94,8 +96,55 @@ describe("auth and profile schemas", () => {
     expect(result.success).toBe(true);
   });
 
+  it("validates forgot password email requests", () => {
+    const valid = forgotPasswordSchema.safeParse({
+      email: "  abogada@lexora.es ",
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.email).toBe("abogada@lexora.es");
+    }
+
+    expect(forgotPasswordSchema.safeParse({ email: "" }).success).toBe(false);
+    expect(forgotPasswordSchema.safeParse({ email: "no-es-correo" }).success).toBe(
+      false
+    );
+  });
+
+  it("validates password reset with strong rules and matching confirmation", () => {
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "NuevaClave2027!",
+        confirmPassword: "NuevaClave2027!",
+      }).success
+    ).toBe(true);
+
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "NuevaClave2027!",
+        confirmPassword: "OtraClave2027!",
+      }).success
+    ).toBe(false);
+
+    expect(
+      resetPasswordSchema.safeParse({
+        password: "debil",
+        confirmPassword: "debil",
+      }).success
+    ).toBe(false);
+  });
+
   it("maps Supabase auth errors to clear Spanish messages", () => {
     expect(mapAuthError("Invalid login credentials")).toContain("incorrectos");
     expect(mapAuthError("Provider is not enabled")).toContain("Google");
+    expect(
+      mapAuthError("New password should be different from the old password.")
+    ).toContain("diferente");
+    expect(mapAuthError("Email link is invalid or has expired")).toContain(
+      "caducado"
+    );
+    expect(
+      mapAuthError("For security purposes, you can only request this after 45 seconds.")
+    ).toContain("Espera");
   });
 });
