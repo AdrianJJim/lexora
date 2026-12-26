@@ -50,6 +50,7 @@ import {
 } from "@/app/actions/templates";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
 import { printHtmlDocument } from "@/lib/templates/print-html";
+import { downloadDocumentById } from "@/lib/documents/download";
 import { VariablesSidebar } from "@/components/templates/VariablesSidebar";
 import { HighlightedDraftPreview } from "@/components/templates/HighlightedDraftPreview";
 import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
@@ -388,11 +389,10 @@ export function TemplateDetailView({
     }
   }
 
-  async function handleDownloadGeneratedDoc(docId: string) {
-    const res = await fetch(`/api/documents/${docId}?download=1`);
-    const data = (await res.json()) as { ok?: boolean; url?: string };
-    if (data.ok && data.url) {
-      window.open(data.url, "_blank", "noopener,noreferrer");
+  async function handleDownloadGeneratedDoc(docId: string, docName?: string) {
+    const result = await downloadDocumentById(docId, docName);
+    if (!result.ok && result.error) {
+      setPreviewError(result.error);
     }
   }
 
@@ -934,9 +934,12 @@ export function TemplateDetailView({
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          handleDownloadGeneratedDoc(generatedDoc.document.id)
-                        }
+                        onClick={() => {
+                          void handleDownloadGeneratedDoc(
+                            generatedDoc.document.id,
+                            generatedDoc.document.name
+                          );
+                        }}
                         className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)]"
                       >
                         <Download className="h-3.5 w-3.5" />

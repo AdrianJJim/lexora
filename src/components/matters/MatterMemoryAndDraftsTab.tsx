@@ -26,6 +26,7 @@ import type {
 import { buildSelectableTemplates } from "@/lib/templates/common-templates";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
 import { printHtmlDocument } from "@/lib/templates/print-html";
+import { downloadDocumentById } from "@/lib/documents/download";
 import { formatShortDate, TEMPLATE_TYPE_LABELS } from "@/lib/crm/constants";
 import { updateMatterAiMemoryAction } from "@/app/actions/matters";
 import { MatterAiDraftTab } from "@/components/matters/MatterAiDraftTab";
@@ -205,11 +206,10 @@ export function MatterMemoryAndDraftsTab({
     }
   }
 
-  async function handleDownloadWord(docId: string) {
-    const res = await fetch(`/api/documents/${docId}?download=1`);
-    const data = (await res.json()) as { ok?: boolean; url?: string };
-    if (data.ok && data.url) {
-      window.open(data.url, "_blank", "noopener,noreferrer");
+  async function handleDownloadWord(docId: string, docName?: string) {
+    const result = await downloadDocumentById(docId, docName);
+    if (!result.ok && result.error) {
+      setTplError(result.error);
     }
   }
 
@@ -504,7 +504,12 @@ export function MatterMemoryAndDraftsTab({
                 )}
                 <button
                   type="button"
-                  onClick={() => handleDownloadWord(generatedDoc.document.id)}
+                  onClick={() => {
+                    void handleDownloadWord(
+                      generatedDoc.document.id,
+                      generatedDoc.document.name
+                    );
+                  }}
                   className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)]"
                 >
                   <Download className="h-3.5 w-3.5" />

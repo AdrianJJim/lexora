@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
+import mammoth from "mammoth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getUserRole } from "@/lib/supabase/auth-cache";
+import {
+  buildContentDisposition,
+  buildDocumentPreviewHtml,
+  sanitizeDownloadFilename,
+} from "@/lib/documents/preview-html";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET(
   request: Request,
@@ -8,6 +17,8 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const { searchParams } = new URL(request.url);
+  const mode = searchParams.get("mode");
+  const embed = searchParams.get("embed") === "1";
   const download = searchParams.get("download") === "1";
 
   const supabase = await createServerSupabaseClient();
@@ -51,10 +62,143 @@ export async function GET(
     );
   }
 
+  const docName = (doc.name as string) || "documento";
+  const docMime = (doc.mime_type as string) || "application/octet-stream";
+  const extractedText = ((doc.extracted_text as string) || "").trim();
+
+  // Modo descarga directa: devuelve el binario con Content-Disposition seguro (sin popups)
+  if (mode === "download") {
+    const { data: fileBlob, error: dlError } = await supabase.storage
+      .from("documents")
+      .download(doc.storage_path);
+
+    if (dlError || !fileBlob) {
+      return NextResponse.json(
+        { ok: false, error: "No se pudo descargar el archivo desde almacenamiento." },
+        { status: 500 }
+      );
+    }
+
+    const buffer = Buffer.from(await fileBlob.arrayBuffer());
+    return new NextResponse(new Uint8Array(buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": docMime,
+        "Content-Disposition": buildContentDisposition("attachment", docName),
+        "Content-Length": String(buffer.byteLength),
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  // Modo vista previa en pestaña nueva o embebida: NUNCA dispara descarga
+  if (mode === "preview") {
+    const lowerName = docName.toLowerCase();
+    const isPdf = docMime === "application/pdf" || lowerName.endsWith(".pdf");
+    const isImage = docMime.startsWith("image/");
+    const isDocx =
+      docMime ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      lowerName.endsWith(".docx");
+    const downloadUrl = `/api/documents/${encodeURIComponent(id)}?mode=download`;
+
+    // PDF e imágenes: stream inline nativo del navegador
+    if (isPdf || isImage) {
+      const { data: fileBlob, error: dlError } = await supabase.storage
+        .from("documents")
+        .download(doc.storage_path);
+
+      if (dlError || !fileBlob) {
+        return new NextResponse(
+          buildDocumentPreviewHtml({
+            title: docName,
+            plainText: extractedText,
+            downloadUrl,
+            embed,
+            notice: "No se pudo cargar el archivo original para vista previa.",
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
+
+      const buffer = Buffer.from(await fileBlob.arrayBuffer());
+      return new NextResponse(new Uint8Array(buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": isPdf ? "application/pdf" : docMime,
+          "Content-Disposition": buildContentDisposition("inline", docName),
+          "Content-Length": String(buffer.byteLength),
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    // Word .docx: renderizar HTML formateado con mammoth (o texto extraído como respaldo)
+    if (isDocx) {
+      let bodyHtml = "";
+      try {
+        const { data: fileBlob } = await supabase.storage
+          .from("documents")
+          .download(doc.storage_path);
+        if (fileBlob) {
+          const buffer = Buffer.from(await fileBlob.arrayBuffer());
+          const converted = await mammoth.convertToHtml({ buffer });
+          if (converted.value && converted.value.trim()) {
+            bodyHtml = converted.value;
+          }
+        }
+      } catch {
+        // Fallback al texto extraído si mammoth no puede convertirlo
+      }
+
+      const html = buildDocumentPreviewHtml({
+        title: docName,
+        bodyHtml: bodyHtml || undefined,
+        plainText: bodyHtml ? undefined : extractedText,
+        downloadUrl,
+        embed,
+        notice: bodyHtml
+          ? undefined
+          : "Vista previa basada en el texto extraído del documento Word.",
+      });
+
+      return new NextResponse(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    // Texto plano, correos .eml, .doc u otros con texto extraído
+    const html = buildDocumentPreviewHtml({
+      title: docName,
+      plainText: extractedText || undefined,
+      downloadUrl,
+      embed,
+    });
+
+    return new NextResponse(html, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  const safeDownloadName = sanitizeDownloadFilename(docName).ascii;
   const { data: signed, error: signError } = await supabase.storage
     .from("documents")
     .createSignedUrl(doc.storage_path, 300, {
-      download: download ? doc.name : undefined,
+      download: download ? safeDownloadName : undefined,
     });
 
   if (signError || !signed?.signedUrl) {

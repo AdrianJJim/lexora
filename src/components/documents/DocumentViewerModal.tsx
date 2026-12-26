@@ -29,6 +29,7 @@ import { createDeadlineAction } from "@/app/actions/deadlines";
 import { trashDocumentAction } from "@/app/actions/documents";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
 import { printHtmlDocument } from "@/lib/templates/print-html";
+import { downloadDocumentById } from "@/lib/documents/download";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
@@ -60,6 +61,7 @@ export function DocumentViewerModal({
   const [tab, setTab] = useState<"preview" | "ai" | "text">("preview");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
@@ -88,16 +90,13 @@ export function DocumentViewerModal({
     setSavedDeadlineIndices([]);
     setConfirmTrashOpen(false);
 
-    const isWordOrEml =
+    const isLegacyTextOnly =
       doc.mime_type === "message/rfc822" ||
       doc.mime_type === "application/msword" ||
-      doc.mime_type ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
       doc.name.toLowerCase().endsWith(".eml") ||
-      doc.name.toLowerCase().endsWith(".docx") ||
       doc.name.toLowerCase().endsWith(".doc");
 
-    setTab(isWordOrEml ? "text" : "preview");
+    setTab(isLegacyTextOnly ? "text" : "preview");
 
     fetch(`/api/documents/${doc.id}`)
       .then((res) => res.json())
@@ -146,20 +145,34 @@ export function DocumentViewerModal({
 
   if (!doc) return null;
 
-  const isPdf = doc.mime_type === "application/pdf";
+  const isPdf =
+    doc.mime_type === "application/pdf" ||
+    doc.name.toLowerCase().endsWith(".pdf");
   const isImage = doc.mime_type.startsWith("image/");
+  const isDocx =
+    doc.mime_type ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    doc.name.toLowerCase().endsWith(".docx");
   const isPlainText =
     doc.mime_type === "text/plain" || doc.mime_type === "message/rfc822";
+
+  const previewTabUrl = `/api/documents/${encodeURIComponent(doc.id)}?mode=preview`;
+  const embeddedPreviewUrl = `${previewTabUrl}&embed=1`;
 
   const canExportLetterheadPdf =
     allowAiAnalysis && extractedText.trim().length >= 30;
 
   async function handleDownload() {
-    if (!doc) return;
-    const res = await fetch(`/api/documents/${doc.id}?download=1`);
-    const data = (await res.json()) as { ok?: boolean; url?: string };
-    if (data.ok && data.url) {
-      window.open(data.url, "_blank", "noopener,noreferrer");
+    if (!doc || downloading) return;
+    setDownloading(true);
+    setError(null);
+    try {
+      const result = await downloadDocumentById(doc.id, doc.name);
+      if (!result.ok && result.error) {
+        setError(result.error);
+      }
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -364,24 +377,32 @@ export function DocumentViewerModal({
 
             <button
               type="button"
-              onClick={handleDownload}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+              disabled={downloading}
+              onClick={() => {
+                void handleDownload();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] disabled:opacity-60 min-h-[36px]"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Descargar</span>
+              {downloading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {downloading ? "Descargando..." : "Descargar"}
+              </span>
             </button>
 
-            {signedUrl && (
-              <a
-                href={signedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Abrir en pestaña nueva"
-                className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-2 text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
-              >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            )}
+            <a
+              href={previewTabUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir vista previa en pestaña nueva"
+              aria-label="Abrir vista previa en pestaña nueva"
+              className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-2 text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
 
             {allowAiAnalysis && !doc.deleted_at && (
               <button
@@ -703,6 +724,12 @@ export function DocumentViewerModal({
           ) : isPdf && signedUrl ? (
             <iframe
               src={signedUrl}
+              title={doc.name}
+              className="h-full w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-white"
+            />
+          ) : isDocx ? (
+            <iframe
+              src={embeddedPreviewUrl}
               title={doc.name}
               className="h-full w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-white"
             />
