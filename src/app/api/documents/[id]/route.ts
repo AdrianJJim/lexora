@@ -70,12 +70,46 @@ export async function GET(
     );
   }
 
+  let firmProfile: {
+    full_name: string;
+    firm_name: string;
+    bar_number: string;
+    bar_association: string;
+    firm_city: string;
+    letterhead_config: Record<string, unknown> | null;
+  } | null = null;
+
+  if (role === "lawyer") {
+    const { data: profileData } = await supabase
+      .from("profiles")
+      .select(
+        "full_name, firm_name, bar_number, bar_association, firm_city, letterhead_config"
+      )
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileData) {
+      firmProfile = {
+        full_name: (profileData as { full_name?: string }).full_name ?? "",
+        firm_name: (profileData as { firm_name?: string }).firm_name ?? "",
+        bar_number: (profileData as { bar_number?: string }).bar_number ?? "",
+        bar_association:
+          (profileData as { bar_association?: string }).bar_association ?? "",
+        firm_city: (profileData as { firm_city?: string }).firm_city ?? "",
+        letterhead_config:
+          (profileData as { letterhead_config?: Record<string, unknown> | null })
+            .letterhead_config ?? null,
+      };
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     url: signed.signedUrl,
     name: doc.name,
     mimeType: doc.mime_type,
     extractedText: doc.extracted_text ?? "",
+    firmProfile,
   });
 }
 

@@ -25,6 +25,7 @@ import type {
 } from "@/types/database";
 import { buildSelectableTemplates } from "@/lib/templates/common-templates";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
+import { printHtmlDocument } from "@/lib/templates/print-html";
 import { formatShortDate, TEMPLATE_TYPE_LABELS } from "@/lib/crm/constants";
 import { updateMatterAiMemoryAction } from "@/app/actions/matters";
 import { MatterAiDraftTab } from "@/components/matters/MatterAiDraftTab";
@@ -212,19 +213,20 @@ export function MatterMemoryAndDraftsTab({
     }
   }
 
-  function handleExportLetterheadPdf(doc: DocumentRecord, bodyText: string) {
+  async function handleExportLetterheadPdf(
+    doc: DocumentRecord,
+    bodyText: string
+  ) {
     const html = buildLetterheadPrintHtml({
       title: doc.name,
       bodyText,
       dateLabel: formatShortDate(doc.created_at),
       firmProfile: profile,
     });
-    const win = window.open("", "_blank", "width=840,height=960");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
+    const result = await printHtmlDocument(html, { documentTitle: doc.name });
+    if (!result.ok && result.error) {
+      setTplError(result.error);
+    }
   }
 
   return (

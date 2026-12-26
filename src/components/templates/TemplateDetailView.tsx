@@ -49,6 +49,7 @@ import {
   updateTemplateAction,
 } from "@/app/actions/templates";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
+import { printHtmlDocument } from "@/lib/templates/print-html";
 import { VariablesSidebar } from "@/components/templates/VariablesSidebar";
 import { HighlightedDraftPreview } from "@/components/templates/HighlightedDraftPreview";
 import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
@@ -395,19 +396,17 @@ export function TemplateDetailView({
     }
   }
 
-  function handleOpenLetterheadPdf(doc: DocumentRecord, text: string) {
+  async function handleOpenLetterheadPdf(doc: DocumentRecord, text: string) {
     const html = buildLetterheadPrintHtml({
       title: doc.name,
       bodyText: text,
       dateLabel: formatShortDate(doc.created_at),
       firmProfile,
     });
-    const win = window.open("", "_blank", "width=840,height=960");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
+    const result = await printHtmlDocument(html, { documentTitle: doc.name });
+    if (!result.ok && result.error) {
+      setPreviewError(result.error);
+    }
   }
 
   return (

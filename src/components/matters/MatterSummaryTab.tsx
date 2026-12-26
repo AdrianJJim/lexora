@@ -56,6 +56,8 @@ import {
   summarizeMatterEconomy,
 } from "@/lib/legal/matter-tools";
 import { daysUntilDate } from "@/lib/legal/deadlines";
+import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
+import { printHtmlDocument } from "@/lib/templates/print-html";
 import { Badge } from "@/components/ui/StatusBadge";
 import {
   addMatterPartyAction,
@@ -1424,15 +1426,14 @@ export function MatterSummaryTab({
                 <button
                   type="button"
                   onClick={() => {
-                    const win = window.open("", "_blank", "width=820,height=920");
-                    if (!win) return;
-                    win.document.write(
-                      `<pre style="font-family:Georgia,serif;white-space:pre-wrap;padding:36px;line-height:1.55;">${engagementDraft
-                        .replace(/&/g, "&amp;")
-                        .replace(/</g, "&lt;")}</pre>`
-                    );
-                    win.document.close();
-                    win.print();
+                    const html = buildLetterheadPrintHtml({
+                      title: `Hoja de encargo ${matter.reference_number}`,
+                      bodyText: engagementDraft,
+                      firmProfile: profile ?? null,
+                    });
+                    void printHtmlDocument(html, {
+                      documentTitle: `Hoja de encargo ${matter.reference_number}`,
+                    });
                   }}
                   className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
                 >

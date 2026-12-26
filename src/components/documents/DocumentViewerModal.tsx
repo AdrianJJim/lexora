@@ -28,6 +28,7 @@ import { calculateProceduralDeadline } from "@/lib/legal/deadlines";
 import { createDeadlineAction } from "@/app/actions/deadlines";
 import { trashDocumentAction } from "@/app/actions/documents";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
+import { printHtmlDocument } from "@/lib/templates/print-html";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
@@ -59,8 +60,12 @@ export function DocumentViewerModal({
   const [tab, setTab] = useState<"preview" | "ai" | "text">("preview");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
+  const [fetchedFirmProfile, setFetchedFirmProfile] = useState<
+    DocumentViewerModalProps["firmProfile"]
+  >(null);
   const [anonymizePii, setAnonymizePii] = useState(true);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [savingDeadlineIdx, setSavingDeadlineIdx] = useState<number | null>(
@@ -101,6 +106,7 @@ export function DocumentViewerModal({
           ok?: boolean;
           url?: string;
           extractedText?: string;
+          firmProfile?: DocumentViewerModalProps["firmProfile"];
           error?: string;
         }) => {
           if (cancelled) return;
@@ -111,6 +117,9 @@ export function DocumentViewerModal({
           setSignedUrl(data.url);
           if (typeof data.extractedText === "string") {
             setExtractedText(data.extractedText);
+          }
+          if (data.firmProfile) {
+            setFetchedFirmProfile(data.firmProfile);
           }
         }
       )
@@ -154,20 +163,26 @@ export function DocumentViewerModal({
     }
   }
 
-  function handleExportLetterheadPdf() {
-    if (!doc || !extractedText.trim()) return;
-    const html = buildLetterheadPrintHtml({
-      title: doc.name,
-      bodyText: extractedText,
-      dateLabel: formatShortDate(doc.created_at),
-      firmProfile,
-    });
-    const win = window.open("", "_blank", "width=840,height=960");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
+  async function handleExportLetterheadPdf() {
+    if (!doc || !extractedText.trim() || exportingPdf) return;
+    setExportingPdf(true);
+    setError(null);
+    try {
+      const html = buildLetterheadPrintHtml({
+        title: doc.name,
+        bodyText: extractedText,
+        dateLabel: formatShortDate(doc.created_at),
+        firmProfile: firmProfile ?? fetchedFirmProfile,
+      });
+      const result = await printHtmlDocument(html, {
+        documentTitle: doc.name,
+      });
+      if (!result.ok && result.error) {
+        setError(result.error);
+      }
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   async function handleMoveToTrash() {
@@ -329,12 +344,21 @@ export function DocumentViewerModal({
             {canExportLetterheadPdf && (
               <button
                 type="button"
-                onClick={handleExportLetterheadPdf}
+                disabled={exportingPdf}
+                onClick={() => {
+                  void handleExportLetterheadPdf();
+                }}
                 title="Maquetar e imprimir en PDF con el membrete del despacho"
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] disabled:opacity-60 min-h-[36px]"
               >
-                <Printer className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                <span className="hidden md:inline">PDF con membrete</span>
+                {exportingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                )}
+                <span className="hidden md:inline">
+                  {exportingPdf ? "Preparando PDF..." : "PDF con membrete"}
+                </span>
               </button>
             )}
 
