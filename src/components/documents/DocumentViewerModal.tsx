@@ -29,6 +29,7 @@ import { createDeadlineAction } from "@/app/actions/deadlines";
 import { trashDocumentAction } from "@/app/actions/documents";
 import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface DocumentViewerModalProps {
   document: DocumentRecord | null;
@@ -59,6 +60,7 @@ export function DocumentViewerModal({
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [trashing, setTrashing] = useState(false);
+  const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
   const [anonymizePii, setAnonymizePii] = useState(true);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [savingDeadlineIdx, setSavingDeadlineIdx] = useState<number | null>(
@@ -79,6 +81,7 @@ export function DocumentViewerModal({
     setExtractedText(doc.extracted_text || "");
     setAnalysis(doc.ai_analysis ?? null);
     setSavedDeadlineIndices([]);
+    setConfirmTrashOpen(false);
 
     const isWordOrEml =
       doc.mime_type === "message/rfc822" ||
@@ -126,11 +129,11 @@ export function DocumentViewerModal({
   useEffect(() => {
     if (!doc) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !confirmTrashOpen) onClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [doc, onClose]);
+  }, [doc, confirmTrashOpen, onClose]);
 
   if (!doc) return null;
 
@@ -177,6 +180,7 @@ export function DocumentViewerModal({
         setError(res.error ?? "No se pudo enviar a la papelera.");
         return;
       }
+      setConfirmTrashOpen(false);
       router.refresh();
       onClose();
     } finally {
@@ -359,8 +363,8 @@ export function DocumentViewerModal({
               <button
                 type="button"
                 disabled={trashing}
-                onClick={handleMoveToTrash}
-                title="Enviar documento a la papelera (recuperable durante 30 días)"
+                onClick={() => setConfirmTrashOpen(true)}
+                title="Borrar documento (enviar a la papelera durante 30 días)"
                 className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-secondary)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[36px]"
               >
                 {trashing ? (
@@ -712,6 +716,19 @@ export function DocumentViewerModal({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmTrashOpen}
+        title={`¿Seguro que quieres borrar "${doc.name}"?`}
+        description="El documento se enviará a la papelera durante 30 días. Podrás recuperarlo desde Documentos → Papelera antes de que se elimine definitivamente."
+        confirmLabel="Sí, borrar documento"
+        loadingLabel="Borrando..."
+        loading={trashing}
+        onConfirm={handleMoveToTrash}
+        onCancel={() => {
+          if (!trashing) setConfirmTrashOpen(false);
+        }}
+      />
     </div>
   );
 }

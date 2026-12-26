@@ -94,6 +94,7 @@ export function DocumentsManager({
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [viewingDoc, setViewingDoc] = useState<DocumentRecord | null>(null);
+  const [trashingDoc, setTrashingDoc] = useState<DocumentListItem | null>(null);
   const [permanentDeletingDoc, setPermanentDeletingDoc] =
     useState<DocumentListItem | null>(null);
   const [emptyTrashOpen, setEmptyTrashOpen] = useState(false);
@@ -238,16 +239,18 @@ export function DocumentsManager({
     }
   }
 
-  async function handleTrashDoc(doc: DocumentListItem) {
-    setBusyId(doc.id);
+  async function handleConfirmTrashDoc() {
+    if (!trashingDoc) return;
+    setBusyId(trashingDoc.id);
     setActionError(null);
     try {
-      const res = await trashDocumentAction(doc.id, doc.matter_id);
+      const res = await trashDocumentAction(trashingDoc.id, trashingDoc.matter_id);
       if (!res.ok) {
         setActionError(res.error ?? "No se pudo enviar a la papelera.");
         return;
       }
-      setSelectedIds((prev) => prev.filter((id) => id !== doc.id));
+      setSelectedIds((prev) => prev.filter((id) => id !== trashingDoc.id));
+      setTrashingDoc(null);
       router.refresh();
     } finally {
       setBusyId(null);
@@ -841,9 +844,9 @@ export function DocumentsManager({
                         <button
                           type="button"
                           disabled={busyId === doc.id}
-                          onClick={() => handleTrashDoc(doc)}
-                          title="Enviar a la papelera (30 días)"
-                          aria-label={`Enviar ${doc.name} a la papelera`}
+                          onClick={() => setTrashingDoc(doc)}
+                          title="Borrar documento (enviar a la papelera)"
+                          aria-label={`Borrar ${doc.name}`}
                           className="rounded-[var(--dd-radius-md)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -873,6 +876,19 @@ export function DocumentsManager({
         document={viewingDoc}
         onClose={() => setViewingDoc(null)}
         firmProfile={firmProfile}
+      />
+
+      <ConfirmDialog
+        open={Boolean(trashingDoc)}
+        title={`¿Seguro que quieres borrar "${trashingDoc?.name ?? ""}"?`}
+        description="El documento se enviará a la papelera durante 30 días. Podrás recuperarlo desde la pestaña Papelera antes de que se elimine definitivamente."
+        confirmLabel="Sí, borrar documento"
+        loadingLabel="Borrando..."
+        loading={Boolean(trashingDoc && busyId === trashingDoc.id)}
+        onConfirm={handleConfirmTrashDoc}
+        onCancel={() => {
+          if (!busyId) setTrashingDoc(null);
+        }}
       />
 
       <ConfirmDialog

@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   getUserRole,
 } from "@/lib/supabase/auth-cache";
+import { getClientUnreadChatsCount } from "@/lib/messages/unread-server";
 import { PortalShell } from "@/components/portal/PortalShell";
 
 export const dynamic = "force-dynamic";
@@ -51,23 +52,18 @@ export default async function ClientPortalLayout({
     // Fallback silencioso
   }
 
-  // Contadores ligeros para badges en la barra lateral (mensajes sin leer y firmas pendientes)
+  // Contadores ligeros para badges en la barra lateral (chats sin leer y firmas pendientes)
   let unreadMessagesCount = 0;
   let pendingSignaturesCount = 0;
   try {
-    const [unreadRes, pendingSigRes] = await Promise.all([
-      supabase
-        .from("client_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("channel", "portal")
-        .eq("sender_role", "lawyer")
-        .eq("read_by_client", false),
+    const [unreadChats, pendingSigRes] = await Promise.all([
+      getClientUnreadChatsCount(supabase),
       supabase
         .from("signature_requests")
         .select("id", { count: "exact", head: true })
         .eq("status", "pendiente"),
     ]);
-    unreadMessagesCount = unreadRes.count ?? 0;
+    unreadMessagesCount = unreadChats;
     pendingSignaturesCount = pendingSigRes.count ?? 0;
   } catch {
     // Si 005 o 008 aún no están aplicadas, continuar con 0

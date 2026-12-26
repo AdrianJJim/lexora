@@ -76,6 +76,9 @@ export async function sendLawyerClientMessageAction(
 
   revalidatePath(`/app/clientes/${parsed.data.clientId}`);
   revalidatePath("/app/clientes");
+  revalidatePath("/app/mensajes");
+  revalidatePath("/app", "layout");
+  revalidatePath("/portal", "layout");
   revalidatePath("/portal");
   revalidatePath("/portal/mensajes");
   return { ok: true };
@@ -104,6 +107,8 @@ export async function markLawyerMessagesReadAction(
 
   revalidatePath(`/app/clientes/${clientId}`);
   revalidatePath("/app/clientes");
+  revalidatePath("/app/mensajes");
+  revalidatePath("/app", "layout");
   return { ok: true };
 }
 
@@ -162,8 +167,11 @@ export async function sendPortalClientMessageAction(input: {
 
   await supabase.rpc("mark_portal_messages_read_by_client");
 
+  revalidatePath("/portal", "layout");
   revalidatePath("/portal");
   revalidatePath("/portal/mensajes");
+  revalidatePath("/app", "layout");
+  revalidatePath("/app/mensajes");
   revalidatePath(`/app/clientes/${clientRow.id}`);
   return { ok: true };
 }

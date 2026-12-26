@@ -39,6 +39,7 @@ import {
   parseAdvancedDocumentQuery,
 } from "@/lib/documents/search";
 import { Badge, DocumentCategoryBadge } from "@/components/ui/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   applyMatterFolderStructureAction,
   createDocumentFolderAction,
@@ -92,6 +93,8 @@ export function MatterDocumentsExplorer({
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [folderBusy, setFolderBusy] = useState(false);
+  const [trashingDoc, setTrashingDoc] = useState<DocumentRecord | null>(null);
+  const [trashingBusy, setTrashingBusy] = useState(false);
 
   // Renombrar / Mover carpeta
   const [renamingFolder, setRenamingFolder] = useState<DocumentFolder | null>(
@@ -372,15 +375,22 @@ export function MatterDocumentsExplorer({
     }
   }
 
-  async function handleTrashDoc(doc: DocumentRecord) {
+  async function handleConfirmTrashDoc() {
+    if (!trashingDoc) return;
+    setTrashingBusy(true);
     setError(null);
-    const res = await trashDocumentAction(doc.id, matterId);
-    if (!res.ok) {
-      setError(res.error ?? "No se pudo enviar a la papelera.");
-      return;
+    try {
+      const res = await trashDocumentAction(trashingDoc.id, matterId);
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo enviar a la papelera.");
+        return;
+      }
+      setSelectedDocIds((prev) => prev.filter((id) => id !== trashingDoc.id));
+      setTrashingDoc(null);
+      router.refresh();
+    } finally {
+      setTrashingBusy(false);
     }
-    setSelectedDocIds((prev) => prev.filter((id) => id !== doc.id));
-    router.refresh();
   }
 
   const currentFolderLabel = currentFolderId
@@ -1107,9 +1117,9 @@ export function MatterDocumentsExplorer({
 
                   <button
                     type="button"
-                    onClick={() => handleTrashDoc(doc)}
-                    title="Enviar a la papelera (30 días)"
-                    aria-label={`Enviar ${doc.name} a la papelera`}
+                    onClick={() => setTrashingDoc(doc)}
+                    title="Borrar documento (enviar a la papelera)"
+                    aria-label={`Borrar ${doc.name}`}
                     className="rounded-[var(--dd-radius-md)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -1120,6 +1130,19 @@ export function MatterDocumentsExplorer({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(trashingDoc)}
+        title={`¿Seguro que quieres borrar "${trashingDoc?.name ?? ""}"?`}
+        description="El documento se enviará a la papelera durante 30 días. Podrás recuperarlo desde Documentos → Papelera antes de que se elimine definitivamente."
+        confirmLabel="Sí, borrar documento"
+        loadingLabel="Borrando..."
+        loading={trashingBusy}
+        onConfirm={handleConfirmTrashDoc}
+        onCancel={() => {
+          if (!trashingBusy) setTrashingDoc(null);
+        }}
+      />
     </div>
   );
 }

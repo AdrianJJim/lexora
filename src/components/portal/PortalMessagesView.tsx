@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, MessageSquare, Send } from "lucide-react";
 import type { ClientMessage, Matter } from "@/types/database";
 import { formatDateTime } from "@/lib/crm/constants";
 import { sendPortalClientMessageAction } from "@/app/actions/messages";
+import { notifyUnreadChatsUpdated } from "@/lib/messages/unread";
 
 interface PortalMessagesViewProps {
   clientName: string;
@@ -29,6 +30,10 @@ export function PortalMessagesView({
   const [sentNotice, setSentNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    notifyUnreadChatsUpdated();
+  }, [messages.length]);
+
   const matterMap = new Map(
     matters.map((m) => [m.id, `${m.reference_number} · ${m.title}`])
   );
@@ -50,6 +55,7 @@ export function PortalMessagesView({
       }
       setBody("");
       setSentNotice(true);
+      notifyUnreadChatsUpdated();
       router.refresh();
     } finally {
       setBusy(false);

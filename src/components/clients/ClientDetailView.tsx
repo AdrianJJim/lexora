@@ -80,6 +80,7 @@ import {
   markLawyerMessagesReadAction,
   sendLawyerClientMessageAction,
 } from "@/app/actions/messages";
+import { notifyUnreadChatsUpdated } from "@/lib/messages/unread";
 import {
   generateClientInviteAction,
   toggleClientPortalEnabledAction,
@@ -154,9 +155,16 @@ export function ClientDetailView({
   const unreadCount = messages.filter((m) => !m.read_by_lawyer).length;
 
   useEffect(() => {
-    if (unreadCount > 0) {
-      void markLawyerMessagesReadAction(client.id);
-    }
+    if (unreadCount <= 0) return;
+    let cancelled = false;
+    void markLawyerMessagesReadAction(client.id).then((res) => {
+      if (!cancelled && res.ok) {
+        notifyUnreadChatsUpdated();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [client.id, unreadCount]);
 
   const portalActivated = Boolean(client.portal_user_id);

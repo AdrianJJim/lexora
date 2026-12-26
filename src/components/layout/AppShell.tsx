@@ -29,12 +29,15 @@ import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBann
 import { FloatingAiAssistant } from "@/components/ai/FloatingAiAssistant";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import { signOutAction } from "@/app/actions/auth";
+import { formatUnreadChatsBadge } from "@/lib/messages/unread";
+import { useUnreadChatsCount } from "@/lib/messages/useUnreadChatsCount";
 
 interface NavItem {
   label: string;
   href: string;
   icon: typeof Home;
   indent?: boolean;
+  badgeKey?: "messages";
 }
 
 interface NavGroup {
@@ -70,7 +73,12 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Seguimiento",
     items: [
       { label: "Plazos y tareas", href: "/app/plazos", icon: Clock },
-      { label: "Mensajes de clientes", href: "/app/mensajes", icon: MessageSquare },
+      {
+        label: "Mensajes de clientes",
+        href: "/app/mensajes",
+        icon: MessageSquare,
+        badgeKey: "messages",
+      },
     ],
   },
   {
@@ -85,6 +93,7 @@ interface AppShellProps {
   userEmail: string;
   avatarUrl?: string;
   emailVerified?: boolean;
+  unreadChatsCount?: number;
   children: ReactNode;
 }
 
@@ -110,9 +119,11 @@ export function AppShell({
   userEmail,
   avatarUrl = "",
   emailVerified = true,
+  unreadChatsCount = 0,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const liveUnreadChats = useUnreadChatsCount(unreadChatsCount, pathname);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
@@ -186,6 +197,8 @@ export function AppShell({
               item.href === "/app"
                 ? pathname === "/app"
                 : pathname.startsWith(item.href);
+            const badgeCount =
+              item.badgeKey === "messages" ? liveUnreadChats : 0;
 
             return (
               <Link
@@ -193,7 +206,7 @@ export function AppShell({
                 href={item.href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] py-2 text-sm font-medium transition-colors ${
+                className={`group flex items-center justify-between gap-2 rounded-[var(--dd-radius-md)] py-2 text-sm font-medium transition-colors ${
                   item.indent ? "ml-4 pl-3 pr-3 text-xs min-h-[36px]" : "px-3 min-h-[42px]"
                 } ${
                   active
@@ -201,19 +214,31 @@ export function AppShell({
                     : "border border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
                 }`}
               >
-                {item.href === "/app/asistente" ? (
-                  <LexorAvatar size="xs" />
-                ) : (
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active
-                        ? "text-[var(--dd-primary)]"
-                        : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+                <span className="flex items-center gap-3 min-w-0">
+                  {item.href === "/app/asistente" ? (
+                    <LexorAvatar size="xs" />
+                  ) : (
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active
+                          ? "text-[var(--dd-primary)]"
+                          : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {badgeCount > 0 && (
+                  <span
+                    aria-label={`${badgeCount} ${
+                      badgeCount === 1 ? "chat sin leer" : "chats sin leer"
                     }`}
-                    aria-hidden="true"
-                  />
+                    className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--dd-primary)] px-1.5 text-[11px] font-bold leading-none text-[var(--dd-text-on-primary)] tabular-nums"
+                  >
+                    {formatUnreadChatsBadge(badgeCount)}
+                  </span>
                 )}
-                <span>{item.label}</span>
               </Link>
             );
           })}

@@ -26,6 +26,7 @@ import {
   markLawyerMessagesReadAction,
   sendLawyerClientMessageAction,
 } from "@/app/actions/messages";
+import { notifyUnreadChatsUpdated } from "@/lib/messages/unread";
 
 interface ClientMessagesInboxProps {
   clients: Pick<Client, "id" | "full_name" | "email" | "portal_enabled" | "portal_user_id">[];
@@ -115,11 +116,22 @@ export function ClientMessagesInbox({
     [matters]
   );
 
+  const activeClientId = activeThread?.client.id ?? null;
+  const activeUnread = activeThread?.unread ?? 0;
+
   useEffect(() => {
-    if (activeThread && activeThread.unread > 0) {
-      void markLawyerMessagesReadAction(activeThread.client.id);
-    }
-  }, [activeThread]);
+    if (!activeClientId || activeUnread <= 0) return;
+    let cancelled = false;
+    void markLawyerMessagesReadAction(activeClientId).then((res) => {
+      if (!cancelled && res.ok) {
+        notifyUnreadChatsUpdated();
+        router.refresh();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeClientId, activeUnread, router]);
 
   const totalUnread = useMemo(
     () =>
@@ -145,6 +157,7 @@ export function ClientMessagesInbox({
         return;
       }
       setReplyBody("");
+      notifyUnreadChatsUpdated();
       router.refresh();
     } finally {
       setSending(false);

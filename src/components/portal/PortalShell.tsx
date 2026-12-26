@@ -22,6 +22,8 @@ import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { signOutAction } from "@/app/actions/auth";
+import { formatUnreadChatsBadge } from "@/lib/messages/unread";
+import { useUnreadChatsCount } from "@/lib/messages/useUnreadChatsCount";
 
 interface PortalNavItem {
   label: string;
@@ -103,6 +105,7 @@ export function PortalShell({
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
+  const liveUnreadChats = useUnreadChatsCount(unreadMessagesCount, pathname);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, startSignOut] = useTransition();
@@ -168,7 +171,7 @@ export function PortalShell({
               item.badgeKey === "signatures"
                 ? pendingSignaturesCount
                 : item.badgeKey === "messages"
-                ? unreadMessagesCount
+                ? liveUnreadChats
                 : 0;
 
             return (
@@ -195,8 +198,17 @@ export function PortalShell({
                   <span className="truncate">{item.label}</span>
                 </span>
                 {badgeCount > 0 && (
-                  <span className="shrink-0 rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--dd-text-on-primary)] tabular-nums">
-                    {badgeCount}
+                  <span
+                    aria-label={
+                      item.badgeKey === "messages"
+                        ? `${badgeCount} ${
+                            badgeCount === 1 ? "chat sin leer" : "chats sin leer"
+                          }`
+                        : `${badgeCount} pendientes`
+                    }
+                    className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--dd-primary)] px-1.5 text-[11px] font-bold leading-none text-[var(--dd-text-on-primary)] tabular-nums"
+                  >
+                    {formatUnreadChatsBadge(badgeCount)}
                   </span>
                 )}
               </Link>
