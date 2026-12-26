@@ -5,12 +5,18 @@ import type {
   ClientType,
   Contact,
   ContactType,
+  Matter,
+  MatterCustomFieldDefinition,
 } from "@/types/database";
 import {
   CLIENT_STATUS_LABELS,
   CLIENT_TYPE_LABELS,
   CONTACT_TYPE_LABELS,
+  ENGAGEMENT_STATUS_LABELS,
   formatShortDate,
+  JURISDICTION_LABELS,
+  MATTER_FEE_TYPE_LABELS,
+  MATTER_STATUS_LABELS,
   normalizeSearchText,
 } from "@/lib/crm/constants";
 import {
@@ -82,6 +88,80 @@ export function buildClientsExcelCsv(
 
     const customRow = customFields.map(
       (f) => c.custom_fields?.[f.field_key] ?? ""
+    );
+
+    lines.push([...baseRow, ...customRow].map(escapeCsvCell).join(";"));
+  }
+
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+export function buildMattersExcelCsv(
+  matters: Array<Matter & { client_name?: string }>,
+  customFields: MatterCustomFieldDefinition[] = []
+): string {
+  const baseHeaders = [
+    "Referencia",
+    "Asunto",
+    "Cliente",
+    "Estado",
+    "Jurisdicción",
+    "Materia",
+    "Tipo de procedimiento",
+    "Posición del cliente",
+    "Órgano judicial",
+    "Autos",
+    "NIG",
+    "Fase procesal",
+    "Parte contraria",
+    "Letrado contrario",
+    "Procurador",
+    "Cuantía (€)",
+    "Modalidad honorarios",
+    "Importe honorarios",
+    "Horas presupuestadas",
+    "Hoja de encargo",
+    "Responsable",
+    "Fecha de apertura",
+    "Última actualización",
+  ];
+
+  const customHeaders = customFields.map((f) => f.label);
+  const lines: string[] = [
+    [...baseHeaders, ...customHeaders].map(escapeCsvCell).join(";"),
+  ];
+
+  for (const m of matters) {
+    const baseRow = [
+      m.reference_number,
+      m.title,
+      m.client_name ?? "",
+      MATTER_STATUS_LABELS[m.status] ?? m.status,
+      JURISDICTION_LABELS[m.jurisdiction] ?? m.jurisdiction,
+      m.subject_area ?? "",
+      m.procedure_type ?? "",
+      m.client_position ?? "",
+      m.court,
+      m.case_number,
+      m.nig,
+      m.procedural_phase,
+      m.opposing_party,
+      m.opposing_counsel,
+      m.procurator,
+      m.claim_amount ?? "",
+      m.fee_type ? MATTER_FEE_TYPE_LABELS[m.fee_type] ?? m.fee_type : "",
+      m.fee_amount ?? "",
+      m.budgeted_hours ?? "",
+      m.engagement_status
+        ? ENGAGEMENT_STATUS_LABELS[m.engagement_status] ?? m.engagement_status
+        : "",
+      m.responsible_name ?? "",
+      formatShortDate(m.opened_at || m.created_at),
+      formatShortDate(m.updated_at),
+    ];
+
+    const customRow = customFields.map(
+      (f) => m.custom_fields?.[f.field_key] ?? ""
     );
 
     lines.push([...baseRow, ...customRow].map(escapeCsvCell).join(";"));

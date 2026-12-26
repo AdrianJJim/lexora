@@ -49,6 +49,9 @@ export function DeadlineFormDrawer({
   const [graceDate, setGraceDate] = useState("");
   const [priority, setPriority] = useState<Priority>("media");
   const [notes, setNotes] = useState("");
+  const [visibleToClient, setVisibleToClient] = useState(
+    defaultType === "plazo" && Boolean(defaultMatterId)
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,6 +66,7 @@ export function DeadlineFormDrawer({
       setGraceDate(deadline.grace_date ?? "");
       setPriority(deadline.priority);
       setNotes(deadline.notes);
+      setVisibleToClient(Boolean(deadline.visible_to_client));
     } else {
       setTitle("");
       setItemType(defaultType);
@@ -71,6 +75,7 @@ export function DeadlineFormDrawer({
       setGraceDate("");
       setPriority("media");
       setNotes("");
+      setVisibleToClient(defaultType === "plazo" && Boolean(defaultMatterId));
     }
   }, [open, deadline, defaultMatterId, defaultType, defaultDueDate]);
 
@@ -88,6 +93,7 @@ export function DeadlineFormDrawer({
       calculationBasis: deadline?.calculation_basis || "",
       priority,
       notes,
+      visibleToClient: Boolean(visibleToClient && matterId),
     };
 
     const parsed = deadlineSchema.safeParse(payload);
@@ -266,6 +272,25 @@ export function DeadlineFormDrawer({
             className="w-full resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
+
+        <label className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-3 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={visibleToClient && Boolean(matterId)}
+            disabled={!matterId}
+            onChange={(e) => setVisibleToClient(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-primary)] disabled:opacity-40"
+          />
+          <span>
+            <strong className="text-[var(--dd-text-primary)]">
+              Mostrar al cliente en su portal
+            </strong>
+            <br />
+            {matterId
+              ? "Desmárcala si esta cita o tarea es privada del despacho."
+              : "Vincula primero un expediente para poder mostrar esta cita en el portal."}
+          </span>
+        </label>
 
         <div className="flex flex-col-reverse gap-2.5 border-t border-[var(--dd-border-subtle)] pt-4 sm:flex-row sm:justify-end">
           <button

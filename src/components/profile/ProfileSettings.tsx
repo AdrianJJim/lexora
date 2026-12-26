@@ -10,10 +10,12 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Palette,
   Save,
   Trash2,
   User,
 } from "lucide-react";
+import type { LetterheadConfig } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import {
   changePasswordAction,
@@ -25,6 +27,7 @@ import {
   profileUpdateSchema,
 } from "@/lib/validation/auth";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
+import { LetterheadSettings } from "@/components/profile/LetterheadSettings";
 
 interface ProfileSettingsProps {
   userId: string;
@@ -34,7 +37,11 @@ interface ProfileSettingsProps {
   initialLastName: string;
   initialFirmName: string;
   initialBarNumber: string;
+  initialBarAssociation?: string;
+  initialFirmCity?: string;
   initialAvatarUrl: string;
+  initialLetterheadConfig?: Partial<LetterheadConfig> | null;
+  initialTab?: "perfil" | "membrete";
   portalMode?: boolean;
 }
 
@@ -49,17 +56,26 @@ export function ProfileSettings({
   initialLastName,
   initialFirmName,
   initialBarNumber,
+  initialBarAssociation = "",
+  initialFirmCity = "",
   initialAvatarUrl,
+  initialLetterheadConfig = null,
+  initialTab = "perfil",
   portalMode = false,
 }: ProfileSettingsProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [activeTab, setActiveTab] = useState<"perfil" | "membrete">(
+    portalMode ? "perfil" : initialTab
+  );
 
   // Datos del perfil
   const [firstName, setFirstName] = useState(initialFirstName);
   const [lastName, setLastName] = useState(initialLastName);
   const [firmName, setFirmName] = useState(initialFirmName);
   const [barNumber, setBarNumber] = useState(initialBarNumber);
+  const [barAssociation, setBarAssociation] = useState(initialBarAssociation);
+  const [firmCity, setFirmCity] = useState(initialFirmCity);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl);
 
   const [avatarLoading, setAvatarLoading] = useState(false);
@@ -174,6 +190,8 @@ export function ProfileSettings({
       lastName,
       firmName,
       barNumber,
+      barAssociation,
+      firmCity,
     });
 
     if (!parsed.success) {
@@ -233,7 +251,56 @@ export function ProfileSettings({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="space-y-6">
+      {!portalMode && (
+        <div
+          role="tablist"
+          aria-label="Secciones de configuración del perfil"
+          className="flex items-center gap-1 border-b border-[var(--dd-border)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "perfil"}
+            onClick={() => setActiveTab("perfil")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+              activeTab === "perfil"
+                ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+                : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+            }`}
+          >
+            <User className="h-4 w-4" aria-hidden="true" />
+            <span>Datos y seguridad</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "membrete"}
+            onClick={() => setActiveTab("membrete")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+              activeTab === "membrete"
+                ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+                : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+            }`}
+          >
+            <Palette className="h-4 w-4" aria-hidden="true" />
+            <span>Personalización y membrete</span>
+          </button>
+        </div>
+      )}
+
+      {!portalMode && activeTab === "membrete" ? (
+        <LetterheadSettings
+          userId={userId}
+          firmName={firmName}
+          lawyerName={`${firstName} ${lastName}`.trim()}
+          barNumber={barNumber}
+          initialBarAssociation={barAssociation}
+          initialFirmCity={firmCity}
+          initialConfig={initialLetterheadConfig}
+        />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-12">
       {/* Columna 1: Foto + Datos del perfil */}
       <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 lg:col-span-7 space-y-6">
         <div className="flex items-center gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
@@ -368,43 +435,83 @@ export function ProfileSettings({
           </div>
 
           {!portalMode && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-firm"
-                  className="block text-sm font-medium text-[var(--dd-text-primary)]"
-                >
-                  Nombre del despacho
-                </label>
-                <input
-                  id="profile-firm"
-                  type="text"
-                  required
-                  value={firmName}
-                  onChange={(e) => setFirmName(e.target.value)}
-                  placeholder="Nombre del despacho"
-                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-                />
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="profile-firm"
+                    className="block text-sm font-medium text-[var(--dd-text-primary)]"
+                  >
+                    Nombre del despacho
+                  </label>
+                  <input
+                    id="profile-firm"
+                    type="text"
+                    required
+                    value={firmName}
+                    onChange={(e) => setFirmName(e.target.value)}
+                    placeholder="Nombre del despacho"
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="profile-bar"
+                    className="block text-sm font-medium text-[var(--dd-text-primary)]"
+                  >
+                    Nº de colegiado{" "}
+                    <span className="text-[var(--dd-text-muted)]">(opcional)</span>
+                  </label>
+                  <input
+                    id="profile-bar"
+                    type="text"
+                    value={barNumber}
+                    onChange={(e) => setBarNumber(e.target.value)}
+                    placeholder="Nº de colegiado"
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-bar"
-                  className="block text-sm font-medium text-[var(--dd-text-primary)]"
-                >
-                  Nº de colegiado{" "}
-                  <span className="text-[var(--dd-text-muted)]">(opcional)</span>
-                </label>
-                <input
-                  id="profile-bar"
-                  type="text"
-                  value={barNumber}
-                  onChange={(e) => setBarNumber(e.target.value)}
-                  placeholder="Nº de colegiado"
-                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="profile-bar-assoc"
+                    className="block text-sm font-medium text-[var(--dd-text-primary)]"
+                  >
+                    Colegio de Abogados{" "}
+                    <span className="text-[var(--dd-text-muted)]">(opcional)</span>
+                  </label>
+                  <input
+                    id="profile-bar-assoc"
+                    type="text"
+                    value={barAssociation}
+                    onChange={(e) => setBarAssociation(e.target.value)}
+                    placeholder="Ej.: ICAM (Madrid)"
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="profile-firm-city"
+                    className="block text-sm font-medium text-[var(--dd-text-primary)]"
+                  >
+                    Ciudad del despacho{" "}
+                    <span className="text-[var(--dd-text-muted)]">(opcional)</span>
+                  </label>
+                  <input
+                    id="profile-firm-city"
+                    type="text"
+                    value={firmCity}
+                    onChange={(e) => setFirmCity(e.target.value)}
+                    placeholder="Ej.: Madrid"
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+            </>
           )}
 
           <div className="space-y-1.5">
@@ -591,6 +698,8 @@ export function ProfileSettings({
           </>
         )}
       </section>
+        </div>
+      )}
     </div>
   );
 }

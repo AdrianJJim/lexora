@@ -20,11 +20,62 @@ export type MatterStatus =
 
 export type ActivityType =
   | "nota"
-  | "actuacion"
-  | "llamada"
   | "escrito"
   | "notificacion"
+  | "resolucion"
+  | "llamada"
+  | "email"
+  | "reunion"
+  | "vista"
+  | "otro"
+  | "actuacion"
   | "ia";
+
+export type MatterFeeType =
+  | "fijo"
+  | "horas"
+  | "cuota_litis"
+  | "mixto"
+  | "iguala";
+
+export type EngagementStatus =
+  | "pendiente"
+  | "enviada"
+  | "firmada"
+  | "no_aplica";
+
+export type MatterAccessLevel = "despacho" | "reservado";
+
+export type MatterPartyRole =
+  | "cliente_adicional"
+  | "parte_contraria"
+  | "abogado_contrario"
+  | "procurador"
+  | "perito"
+  | "notario"
+  | "juzgado"
+  | "otro";
+
+export type MatterInstanceStage =
+  | "primera_instancia"
+  | "apelacion"
+  | "casacion"
+  | "ejecucion"
+  | "recurso_suplicacion"
+  | "via_administrativa"
+  | "otra";
+
+export type MatterFinanceEntryType = "tiempo" | "gasto" | "provision";
+export type FinancePortalStatus = "borrador" | "emitida" | "cobrada";
+
+export type SignatureDocType =
+  | "presupuesto"
+  | "hoja_encargo"
+  | "contrato"
+  | "autorizacion"
+  | "otro";
+
+export type SignatureStatus = "pendiente" | "firmado" | "cancelado";
 
 export type DocumentCategory =
   | "escrito"
@@ -59,6 +110,60 @@ export type CustomFieldType =
   | "select"
   | "boolean";
 
+export type FolderStructureMode = "numbered" | "custom";
+export type DocumentSortOption = "date_desc" | "date_asc" | "name_asc";
+
+export type TemplateType =
+  | "escrito_tramite"
+  | "demanda_contestacion"
+  | "recurso"
+  | "contrato"
+  | "carta_burofax"
+  | "hoja_encargo"
+  | "otro";
+
+export type TemplateSourceKind = "text" | "docx";
+
+export type LetterheadLogoPosition = "left" | "center" | "right";
+export type LetterheadFontFamily =
+  | "Georgia"
+  | "Times New Roman"
+  | "Calibri"
+  | "Arial"
+  | "Garamond";
+
+export interface LetterheadConfig {
+  logo_url: string;
+  secondary_logo_url: string;
+  logo_position: LetterheadLogoPosition;
+  logo_width_px: number;
+  header_text: string;
+  footer_text: string;
+  show_page_numbers: boolean;
+  font_family: LetterheadFontFamily;
+  font_size_pt: number;
+  line_spacing: number;
+}
+
+export interface DocumentTemplate {
+  id: string;
+  user_id: string;
+  name: string;
+  template_type: TemplateType;
+  jurisdiction: Jurisdiction | "";
+  description: string;
+  source_kind: TemplateSourceKind;
+  content: string;
+  storage_path: string;
+  original_filename: string;
+  size_bytes: number;
+  variables: string[];
+  base_common_key: string;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Profile {
   id: string;
   role?: UserRole;
@@ -67,7 +172,12 @@ export interface Profile {
   full_name: string;
   firm_name: string;
   bar_number: string;
+  bar_association?: string;
+  firm_city?: string;
   avatar_url: string;
+  folder_mode?: FolderStructureMode;
+  default_doc_sort?: DocumentSortOption;
+  letterhead_config?: Partial<LetterheadConfig> | null;
   created_at: string;
   updated_at: string;
 }
@@ -86,10 +196,13 @@ export interface Client {
   rgpd_consent: boolean;
   notes: string;
   portal_user_id?: string | null;
+  portal_email?: string;
   portal_invite_code?: string | null;
   portal_invite_expires_at?: string | null;
   portal_enabled?: boolean;
   portal_activated_at?: string | null;
+  portal_connector_token?: string | null;
+  portal_connector_created_at?: string | null;
   referral_source?: string;
   tags?: string[];
   custom_fields?: Record<string, string | number | boolean | null>;
@@ -156,6 +269,11 @@ export interface ClientSavedFilter {
   created_at: string;
 }
 
+export interface MatterAccessLogEntry {
+  actor: string;
+  opened_at: string;
+}
+
 export interface Matter {
   id: string;
   user_id: string;
@@ -172,6 +290,25 @@ export interface Matter {
   procurator: string;
   procedural_phase: string;
   description: string;
+  subject_area?: string;
+  procedure_type?: string;
+  client_position?: string;
+  claim_amount?: number | null;
+  opened_at?: string;
+  fee_type?: MatterFeeType;
+  fee_amount?: number | null;
+  budgeted_hours?: number | null;
+  engagement_status?: EngagementStatus;
+  responsible_name?: string;
+  access_level?: MatterAccessLevel;
+  authorized_members?: string[];
+  access_log?: MatterAccessLogEntry[];
+  ai_facts?: string;
+  ai_strategy?: string;
+  ai_instructions?: string;
+  custom_fields?: Record<string, string | number | boolean | null>;
+  dismissed_duplicate_ids?: string[];
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -183,9 +320,121 @@ export interface MatterActivity {
   activity_type: ActivityType;
   title: string;
   body: string;
+  duration_minutes?: number | null;
   created_by_ai: boolean;
   visible_to_client?: boolean;
   occurred_at: string;
+  created_at: string;
+}
+
+export interface MatterParty {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  role: MatterPartyRole;
+  full_name: string;
+  contact_id: string | null;
+  additional_client_id: string | null;
+  external_reference: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface MatterInstance {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  stage_type: MatterInstanceStage;
+  court: string;
+  case_number: string;
+  is_current: boolean;
+  started_at: string;
+  ended_at: string | null;
+  outcome: string;
+  costs_ruling: string;
+  is_final: boolean;
+  notes: string;
+  created_at: string;
+}
+
+export interface MatterFinanceEntry {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  activity_id: string | null;
+  entry_type: MatterFinanceEntryType;
+  concept: string;
+  entry_date: string;
+  minutes: number;
+  hourly_rate: number;
+  amount: number;
+  billable: boolean;
+  billed: boolean;
+  invoice_ref: string;
+  portal_status?: FinancePortalStatus;
+  created_at: string;
+}
+
+export interface SignatureRequest {
+  id: string;
+  user_id: string;
+  client_id: string;
+  matter_id: string | null;
+  document_id: string | null;
+  title: string;
+  doc_type: SignatureDocType;
+  content_text: string;
+  amount_eur: number | null;
+  status: SignatureStatus;
+  public_token: string;
+  signer_name: string;
+  signer_tax_id: string;
+  signer_email: string;
+  signature_data_url: string;
+  document_sha256: string;
+  signer_ip: string;
+  signer_user_agent: string;
+  signed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PortalAiConversation {
+  id: string;
+  portal_user_id: string;
+  client_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PortalAiMessage {
+  id: string;
+  portal_user_id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  tool_calls: unknown;
+  created_at: string;
+}
+
+export interface MatterTeamNote {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface MatterCustomFieldDefinition {
+  id: string;
+  user_id: string;
+  field_key: string;
+  label: string;
+  field_type: CustomFieldType;
+  options: string[];
+  position: number;
   created_at: string;
 }
 
@@ -209,6 +458,17 @@ export interface DocumentAiAnalysis {
   analyzed_at: string;
 }
 
+export interface DocumentFolder {
+  id: string;
+  user_id: string;
+  matter_id: string;
+  parent_id: string | null;
+  name: string;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface DocumentRecord {
   id: string;
   user_id: string;
@@ -221,6 +481,12 @@ export interface DocumentRecord {
   size_bytes: number;
   extracted_text: string;
   ai_analysis: DocumentAiAnalysis | null;
+  folder?: string;
+  folder_id?: string | null;
+  content_hash?: string;
+  is_duplicate?: boolean;
+  deleted_at?: string | null;
+  original_modified_at?: string | null;
   shared_with_client?: boolean;
   created_at: string;
   updated_at: string;

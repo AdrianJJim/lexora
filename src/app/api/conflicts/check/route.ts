@@ -46,9 +46,7 @@ export async function POST(request: Request) {
         .limit(400),
       supabase
         .from("matters")
-        .select(
-          "id, client_id, reference_number, title, status, opposing_party, opposing_counsel"
-        )
+        .select("*")
         .eq("user_id", user.id)
         .limit(400),
       supabase
@@ -58,10 +56,16 @@ export async function POST(request: Request) {
         .limit(400),
     ]);
 
+    const activeMatters = (
+      (mattersRes.data ?? []) as Array<
+        ConflictSourceMatter & { deleted_at?: string | null }
+      >
+    ).filter((m) => !m.deleted_at);
+
     const result = checkConflictOfInterest(
       body,
       (clientsRes.data ?? []) as ConflictSourceClient[],
-      (mattersRes.data ?? []) as ConflictSourceMatter[],
+      activeMatters,
       (contactsRes.data ?? []) as ConflictSourceContact[]
     );
 

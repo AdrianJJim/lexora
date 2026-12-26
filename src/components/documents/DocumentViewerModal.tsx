@@ -11,27 +11,45 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  Printer,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
-import type { DocumentAiAnalysis, DocumentRecord } from "@/types/database";
-import { formatBytes, formatDateTime } from "@/lib/crm/constants";
+import type {
+  DocumentAiAnalysis,
+  DocumentRecord,
+  Profile,
+} from "@/types/database";
+import { formatBytes, formatDateTime, formatShortDate } from "@/lib/crm/constants";
 import { calculateProceduralDeadline } from "@/lib/legal/deadlines";
 import { createDeadlineAction } from "@/app/actions/deadlines";
+import { trashDocumentAction } from "@/app/actions/documents";
+import { buildLetterheadPrintHtml } from "@/lib/templates/letterhead-html";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 
 interface DocumentViewerModalProps {
   document: DocumentRecord | null;
   onClose: () => void;
   allowAiAnalysis?: boolean;
+  firmProfile?: Pick<
+    Profile,
+    | "full_name"
+    | "firm_name"
+    | "bar_number"
+    | "bar_association"
+    | "firm_city"
+    | "letterhead_config"
+  > | null;
 }
 
 export function DocumentViewerModal({
   document: doc,
   onClose,
   allowAiAnalysis = true,
+  firmProfile = null,
 }: DocumentViewerModalProps) {
   const router = useRouter();
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
@@ -40,6 +58,7 @@ export function DocumentViewerModal({
   const [tab, setTab] = useState<"preview" | "ai" | "text">("preview");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [trashing, setTrashing] = useState(false);
   const [anonymizePii, setAnonymizePii] = useState(true);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [savingDeadlineIdx, setSavingDeadlineIdx] = useState<number | null>(
@@ -60,7 +79,17 @@ export function DocumentViewerModal({
     setExtractedText(doc.extracted_text || "");
     setAnalysis(doc.ai_analysis ?? null);
     setSavedDeadlineIndices([]);
-    setTab("preview");
+
+    const isWordOrEml =
+      doc.mime_type === "message/rfc822" ||
+      doc.mime_type === "application/msword" ||
+      doc.mime_type ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      doc.name.toLowerCase().endsWith(".eml") ||
+      doc.name.toLowerCase().endsWith(".docx") ||
+      doc.name.toLowerCase().endsWith(".doc");
+
+    setTab(isWordOrEml ? "text" : "preview");
 
     fetch(`/api/documents/${doc.id}`)
       .then((res) => res.json())
@@ -107,7 +136,11 @@ export function DocumentViewerModal({
 
   const isPdf = doc.mime_type === "application/pdf";
   const isImage = doc.mime_type.startsWith("image/");
-  const isPlainText = doc.mime_type === "text/plain";
+  const isPlainText =
+    doc.mime_type === "text/plain" || doc.mime_type === "message/rfc822";
+
+  const canExportLetterheadPdf =
+    allowAiAnalysis && extractedText.trim().length >= 30;
 
   async function handleDownload() {
     if (!doc) return;
@@ -115,6 +148,39 @@ export function DocumentViewerModal({
     const data = (await res.json()) as { ok?: boolean; url?: string };
     if (data.ok && data.url) {
       window.open(data.url, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  function handleExportLetterheadPdf() {
+    if (!doc || !extractedText.trim()) return;
+    const html = buildLetterheadPrintHtml({
+      title: doc.name,
+      bodyText: extractedText,
+      dateLabel: formatShortDate(doc.created_at),
+      firmProfile,
+    });
+    const win = window.open("", "_blank", "width=840,height=960");
+    if (!win) return;
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    win.print();
+  }
+
+  async function handleMoveToTrash() {
+    if (!doc) return;
+    setTrashing(true);
+    setError(null);
+    try {
+      const res = await trashDocumentAction(doc.id, doc.matter_id);
+      if (!res.ok) {
+        setError(res.error ?? "No se pudo enviar a la papelera.");
+        return;
+      }
+      router.refresh();
+      onClose();
+    } finally {
+      setTrashing(false);
     }
   }
 
@@ -165,7 +231,6 @@ export function DocumentViewerModal({
       let graceDate = "";
       let basis = suggestion.notes ?? "";
 
-      // Si no trae fecha cerrada pero sí días (ej. 20 días hábiles), calcular con motor LEC desde hoy
       if (!dueDate) {
         const todayIso = new Date().toISOString().slice(0, 10);
         const days = Math.max(1, Math.floor(suggestion.days ?? 10));
@@ -220,7 +285,7 @@ export function DocumentViewerModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex h-[88dvh] w-full max-w-[1000px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
+      <div className="relative z-10 flex h-[88dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
         {/* Cabecera */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-3.5">
           <div className="min-w-0 space-y-1">
@@ -236,10 +301,11 @@ export function DocumentViewerModal({
             <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
               {formatBytes(doc.size_bytes)} · Subido el{" "}
               {formatDateTime(doc.created_at)}
+              {doc.folder && doc.matter_id ? ` · Carpeta: ${doc.folder}` : ""}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {allowAiAnalysis && (
               <button
                 type="button"
@@ -255,6 +321,19 @@ export function DocumentViewerModal({
                 <span>{analysis ? "Ver análisis IA" : "Analizar con IA"}</span>
               </button>
             )}
+
+            {canExportLetterheadPdf && (
+              <button
+                type="button"
+                onClick={handleExportLetterheadPdf}
+                title="Maquetar e imprimir en PDF con el membrete del despacho"
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+              >
+                <Printer className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                <span className="hidden md:inline">PDF con membrete</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleDownload}
@@ -263,6 +342,7 @@ export function DocumentViewerModal({
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Descargar</span>
             </button>
+
             {signedUrl && (
               <a
                 href={signedUrl}
@@ -274,6 +354,24 @@ export function DocumentViewerModal({
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
+
+            {allowAiAnalysis && !doc.deleted_at && (
+              <button
+                type="button"
+                disabled={trashing}
+                onClick={handleMoveToTrash}
+                title="Enviar documento a la papelera (recuperable durante 30 días)"
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-secondary)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[36px]"
+              >
+                {trashing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">A la papelera</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onClose}
@@ -301,6 +399,17 @@ export function DocumentViewerModal({
             </button>
             <button
               type="button"
+              onClick={() => setTab("text")}
+              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+                tab === "text"
+                  ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                  : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+              }`}
+            >
+              Texto ({extractedText.length > 0 ? "extraído" : "sin texto"})
+            </button>
+            <button
+              type="button"
               onClick={() => setTab("ai")}
               className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "ai"
@@ -310,17 +419,6 @@ export function DocumentViewerModal({
             >
               <Sparkles className="h-3 w-3" />
               <span>Análisis IA {analysis ? "(listo)" : ""}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("text")}
-              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
-                tab === "text"
-                  ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
-                  : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
-              }`}
-            >
-              Texto indexado ({extractedText.length > 0 ? "disponible" : "sin texto"})
             </button>
           </div>
         )}
@@ -476,7 +574,7 @@ export function DocumentViewerModal({
                     </div>
                   </div>
 
-                  {/* Plazos propuestos con guardado en 1 clic */}
+                  {/* Plazos propuestos */}
                   <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
                       Plazos y actuaciones detectados
@@ -556,16 +654,21 @@ export function DocumentViewerModal({
               <span>{error}</span>
             </div>
           ) : tab === "text" ? (
-            <div className="mx-auto max-w-[760px] rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6">
+            <div className="mx-auto max-w-[780px] rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-3">
               {extractedText ? (
-                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--dd-text-primary)]">
-                  {extractedText}
-                </pre>
+                <>
+                  <p className="text-xs text-[var(--dd-text-muted)]">
+                    Texto extraído del archivo (de Word o correos .eml se
+                    muestra su texto; para ver el formato original, descárgalo).
+                  </p>
+                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--dd-text-primary)]">
+                    {extractedText}
+                  </pre>
+                </>
               ) : (
                 <p className="text-sm text-[var(--dd-text-secondary)]">
-                  No se ha extraído texto buscable de este archivo (por ejemplo,
-                  si es una imagen o un PDF escaneado). Puedes usar la pestaña{" "}
-                  <strong>Análisis IA</strong> para leerlo visualmente.
+                  No se ha extraído texto buscable de este archivo. Puedes usar
+                  la pestaña <strong>Análisis IA</strong> para leerlo visualmente.
                 </p>
               )}
             </div>
@@ -585,7 +688,7 @@ export function DocumentViewerModal({
               />
             </div>
           ) : isPlainText || extractedText ? (
-            <div className="mx-auto max-w-[760px] rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6">
+            <div className="mx-auto max-w-[780px] rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6">
               <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--dd-text-primary)]">
                 {extractedText}
               </pre>

@@ -32,8 +32,9 @@ export default async function PortalDocumentosPage() {
   >[];
   const matterMap = new Map(matters.map((m) => [m.id, m]));
 
-  const items: PortalDocItem[] = ((docsRes.data ?? []) as DocumentRecord[]).map(
-    (doc) => {
+  const items: PortalDocItem[] = ((docsRes.data ?? []) as DocumentRecord[])
+    .filter((doc) => !doc.deleted_at)
+    .map((doc) => {
       const m = doc.matter_id ? matterMap.get(doc.matter_id) : undefined;
       return {
         ...doc,

@@ -55,6 +55,7 @@ export async function createDeadlineAction(
       priority: parsed.data.priority,
       status: "pendiente",
       notes: parsed.data.notes || "",
+      visible_to_client: Boolean(parsed.data.visibleToClient && matterId),
     })
     .select("id")
     .single();
@@ -118,6 +119,7 @@ export async function updateDeadlineAction(
       calculation_basis: parsed.data.calculationBasis || "",
       priority: parsed.data.priority,
       notes: parsed.data.notes || "",
+      visible_to_client: Boolean(parsed.data.visibleToClient && matterId),
     })
     .eq("id", deadlineId)
     .eq("user_id", user.id);

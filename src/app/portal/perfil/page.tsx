@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 import { ProfileSettings } from "@/components/profile/ProfileSettings";
+import { PortalDeleteAccessCard } from "@/components/portal/PortalDeleteAccessCard";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mi perfil",
+  title: "Mi cuenta · Portal",
 };
 
 export default async function PortalPerfilPage() {
@@ -57,10 +58,11 @@ export default async function PortalPerfilPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-          Mi perfil
+          Mi cuenta
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Gestiona tu foto de perfil, tus datos y la seguridad de tu cuenta.
+          Cambia tu contraseña, actualiza tu perfil o elimina tu acceso al
+          portal.
         </p>
       </div>
 
@@ -75,6 +77,8 @@ export default async function PortalPerfilPage() {
         initialAvatarUrl={avatarUrl}
         portalMode={true}
       />
+
+      <PortalDeleteAccessCard firmName={firmName} />
     </div>
   );
 }

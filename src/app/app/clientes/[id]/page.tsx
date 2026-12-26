@@ -63,8 +63,12 @@ export default async function ClientDetailPage({
   return (
     <ClientDetailView
       client={client}
-      matters={(mattersRes.data ?? []) as Matter[]}
-      documents={(docsRes.data ?? []) as DocumentRecord[]}
+      matters={((mattersRes.data ?? []) as Matter[]).filter(
+        (m) => !m.deleted_at
+      )}
+      documents={((docsRes.data ?? []) as DocumentRecord[]).filter(
+        (d) => !d.deleted_at
+      )}
       messages={(messagesRes.data ?? []) as ClientMessage[]}
       customFieldDefs={
         (customFieldsRes.data ?? []) as ClientCustomFieldDefinition[]

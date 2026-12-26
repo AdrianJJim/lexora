@@ -44,34 +44,44 @@ export async function GET(request: Request) {
   const qPhone = normalizePhone(rawQuery);
   const tokens = q.split(/\s+/).filter(Boolean);
 
-  const [{ data: clientsData }, { data: mattersData }, { data: docsData }] =
-    await Promise.all([
-      supabase
-        .from("clients")
-        .select("id, full_name, tax_id, email, phone, status, client_type")
-        .eq("user_id", user.id)
-        .limit(250),
-      supabase
-        .from("matters")
-        .select(
-          "id, client_id, reference_number, title, jurisdiction, status, court, case_number, opposing_party"
-        )
-        .eq("user_id", user.id)
-        .limit(250),
-      supabase
-        .from("documents")
-        .select(
-          "id, user_id, client_id, matter_id, name, category, storage_path, mime_type, size_bytes, extracted_text, ai_analysis, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
+  const [
+    { data: clientsData },
+    { data: mattersData },
+    { data: docsData },
+    instancesRes,
+    partiesRes,
+  ] = await Promise.all([
+    supabase
+      .from("clients")
+      .select("*")
+      .eq("user_id", user.id)
+      .limit(250),
+    supabase
+      .from("matters")
+      .select("*")
+      .eq("user_id", user.id)
+      .limit(250),
+    supabase
+      .from("documents")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase
+      .from("matter_instances")
+      .select("matter_id, court, case_number")
+      .eq("user_id", user.id)
+      .limit(500),
+    supabase
+      .from("matter_parties")
+      .select("matter_id, full_name, external_reference")
+      .eq("user_id", user.id)
+      .limit(500),
+  ]);
 
-  const allClients = (clientsData ?? []) as Pick<
-    Client,
-    "id" | "full_name" | "tax_id" | "email" | "phone" | "status" | "client_type"
-  >[];
+  const allClients = ((clientsData ?? []) as Client[]).filter(
+    (c) => !c.deleted_at
+  );
   const clientMap = new Map(allClients.map((c) => [c.id, c.full_name]));
 
   const matchedClients = allClients
@@ -83,40 +93,79 @@ export async function GET(request: Request) {
       }
       return false;
     })
-    .slice(0, 6);
+    .slice(0, 6)
+    .map((c) => ({
+      id: c.id,
+      full_name: c.full_name,
+      tax_id: c.tax_id,
+      email: c.email,
+      phone: c.phone,
+    }));
 
-  const allMatters = (mattersData ?? []) as Pick<
-    Matter,
-    | "id"
-    | "client_id"
-    | "reference_number"
-    | "title"
-    | "jurisdiction"
-    | "status"
-    | "court"
-    | "case_number"
-    | "opposing_party"
-  >[];
+  const instancesByMatter = new Map<string, string>();
+  if (!instancesRes.error && instancesRes.data) {
+    for (const inst of instancesRes.data as Array<{
+      matter_id: string;
+      court: string;
+      case_number: string;
+    }>) {
+      const prev = instancesByMatter.get(inst.matter_id) ?? "";
+      instancesByMatter.set(
+        inst.matter_id,
+        `${prev} ${inst.court} ${inst.case_number}`
+      );
+    }
+  }
+
+  const partiesByMatter = new Map<string, string>();
+  if (!partiesRes.error && partiesRes.data) {
+    for (const party of partiesRes.data as Array<{
+      matter_id: string;
+      full_name: string;
+      external_reference: string;
+    }>) {
+      const prev = partiesByMatter.get(party.matter_id) ?? "";
+      partiesByMatter.set(
+        party.matter_id,
+        `${prev} ${party.full_name} ${party.external_reference}`
+      );
+    }
+  }
+
+  const allMatters = ((mattersData ?? []) as Matter[]).filter(
+    (m) => !m.deleted_at
+  );
   const matterMap = new Map(
     allMatters.map((m) => [m.id, `${m.reference_number} · ${m.title}`])
   );
 
+  // Por defecto prioriza expedientes en curso; si no hay o coinciden también otros no eliminados,
+  // los expedientes en curso se devuelven primero (en línea con Despachator).
+  const activeStatuses = new Set(["abierto", "en_tramite", "suspendido"]);
   const matchedMatters = allMatters
     .filter((m) => {
+      if (!activeStatuses.has(m.status)) return false;
       const clientName = clientMap.get(m.client_id) ?? "";
+      const extraInst = instancesByMatter.get(m.id) ?? "";
+      const extraParties = partiesByMatter.get(m.id) ?? "";
       const hay = normalizeSearchText(
-        `${m.reference_number} ${m.title} ${clientName} ${m.court} ${m.case_number} ${m.opposing_party}`
+        `${m.reference_number} ${m.title} ${clientName} ${m.court} ${m.case_number} ${m.nig} ${m.opposing_party} ${m.subject_area ?? ""} ${extraInst} ${extraParties}`
       );
       return tokens.every((t) => hay.includes(t));
     })
     .slice(0, 6)
     .map((m) => ({
-      ...m,
+      id: m.id,
+      reference_number: m.reference_number,
+      title: m.title,
+      status: m.status,
+      court: m.court,
       client_name: clientMap.get(m.client_id) ?? "",
     }));
 
   const matchedDocuments = ((docsData ?? []) as DocumentRecord[])
     .filter((d) => {
+      if (d.deleted_at) return false;
       const hay = normalizeSearchText(`${d.name} ${d.extracted_text}`);
       return tokens.every((t) => hay.includes(t));
     })

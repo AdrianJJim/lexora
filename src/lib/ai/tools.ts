@@ -8,15 +8,39 @@ import {
 import {
   buildTextSnippet,
   JURISDICTION_LABELS,
+  MATTER_INSTANCE_STAGE_LABELS,
   MATTER_STATUS_LABELS,
   normalizeSearchText,
+  TEMPLATE_TYPE_LABELS,
+  TEMPLATE_TYPES,
 } from "@/lib/crm/constants";
+import {
+  buildSelectableTemplates,
+  getCommonTemplateById,
+} from "@/lib/templates/common-templates";
+import {
+  CORE_TEMPLATE_VARIABLES,
+  extractTemplateVariables,
+  findUnknownTemplateVariables,
+} from "@/lib/templates/variables";
+import { generateAndSaveMatterDocument } from "@/lib/templates/server-generator";
 import {
   clientSchema,
   contactSchema,
   matterActivitySchema,
+  matterAdvanceInstanceSchema,
+  matterPartySchema,
   matterSchema,
 } from "@/lib/validation/crm";
+import { summarizeMatterEconomy } from "@/lib/legal/matter-tools";
+import {
+  getFolderDepth,
+  getFolderPathString,
+  matchesDocumentQuery,
+  MAX_FOLDER_DEPTH,
+  parseAdvancedDocumentQuery,
+} from "@/lib/documents/search";
+import { generateInviteCode } from "@/lib/validation/portal";
 import { deadlineSchema } from "@/lib/validation/deadlines";
 import {
   checkConflictOfInterest,
@@ -27,12 +51,20 @@ import {
 import type {
   ActivityType,
   Client,
+  ContactType,
   Deadline,
+  DocumentFolder,
   DocumentRecord,
+  DocumentTemplate,
   Jurisdiction,
   Matter,
   MatterActivity,
+  MatterFeeType,
+  MatterFinanceEntry,
+  MatterInstanceStage,
+  MatterPartyRole,
   Priority,
+  TemplateType,
 } from "@/types/database";
 
 export interface ToolTraceItem {
@@ -63,6 +95,16 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   comprobar_conflicto_intereses: "Comprobar conflicto de intereses",
   gestionar_contactos: "Consultar o guardar contactos",
   mensajes_cliente: "Mensajes con el cliente",
+  gestionar_partes_expediente: "Gestionar partes del expediente",
+  pasar_instancia_expediente: "Pasar expediente a otra instancia",
+  leer_documento: "Leer contenido de documento",
+  organizar_carpetas_expediente: "Crear carpetas y ordenar documentos",
+  listar_plantillas: "Consultar plantillas de escritos",
+  leer_plantilla: "Leer plantilla de escrito",
+  crear_plantilla: "Guardar nueva plantilla del despacho",
+  generar_escrito_expediente: "Generar escrito en Word en expediente",
+  gestionar_portal_cliente: "Gestionar acceso al portal del cliente",
+  compartir_en_portal: "Compartir documento o actuación en el portal",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -158,7 +200,7 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         section: {
           type: Type.STRING,
           description:
-            "Si target_type es seccion: inicio, clientes, expedientes, documentos, plazos o perfil.",
+            "Si target_type es seccion: inicio, clientes, expedientes, plantillas, documentos, plazos, perfil o membrete.",
         },
       },
       required: ["target_type"],
@@ -167,17 +209,27 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "buscar_en_documentos",
     description:
-      "Busca documentos del despacho por nombre o por texto extraído de su contenido, opcionalmente filtrado a un expediente.",
+      "Busca documentos del despacho por nombre o por texto extraído de su contenido (admite frases exactas entre comillas, OR y -exclusión), opcionalmente filtrado a un expediente por ID, referencia o nombre del cliente/asunto.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         query: {
           type: Type.STRING,
-          description: "Palabras clave a buscar en el nombre o texto interno del documento.",
+          description:
+            "Palabras clave o consulta avanzada (ej. '\"rendimiento\" OR despido -borrador').",
         },
         matter_id: {
           type: Type.STRING,
           description: "UUID opcional del expediente al que limitar la búsqueda.",
+        },
+        reference_number: {
+          type: Type.STRING,
+          description: "Referencia opcional del expediente (ej. 2026/0014).",
+        },
+        matter_query: {
+          type: Type.STRING,
+          description:
+            "Nombre del cliente o título del asunto si no se conoce el UUID o referencia (ej. 'despido de Elena Prieto').",
         },
       },
     },
@@ -230,21 +282,27 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "anotar_actuacion",
     description:
-      "Anota una nueva entrada en la bitácora de actuaciones de un expediente (nota interna, llamada, actuación, escrito o notificación).",
+      "Anota una nueva entrada en la bitácora de actuaciones de un expediente (nota, escrito, notificacion, resolucion, llamada, email, reunion, vista u otro). Permite apuntar minutos dedicados (que pasan a las horas facturables del expediente) y marcar si se comparte con el cliente.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         matter_id: {
           type: Type.STRING,
-          description: "UUID del expediente (o usa reference_number si no tienes el UUID).",
+          description: "UUID del expediente (o usa reference_number o client_name si no tienes el UUID).",
         },
         reference_number: {
           type: Type.STRING,
           description: "Número de referencia del expediente (ej. 2026/0011).",
         },
+        client_name: {
+          type: Type.STRING,
+          description:
+            "Nombre del cliente o palabras clave del título para localizar el expediente si no se dio la referencia.",
+        },
         activity_type: {
           type: Type.STRING,
-          description: "nota, actuacion, llamada, escrito o notificacion.",
+          description:
+            "nota, escrito, notificacion, resolucion, llamada, email, reunion, vista, otro o actuacion.",
         },
         title: {
           type: Type.STRING,
@@ -253,6 +311,15 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         body: {
           type: Type.STRING,
           description: "Detalle o contenido de la actuación.",
+        },
+        duration_minutes: {
+          type: Type.NUMBER,
+          description:
+            "Minutos dedicados opcionales (ej. 15). Se anotan también en las horas facturables del expediente.",
+        },
+        visible_to_client: {
+          type: Type.BOOLEAN,
+          description: "true para compartir con el cliente en su portal; por defecto false (interna).",
         },
       },
       required: ["title"],
@@ -381,6 +448,30 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           type: Type.STRING,
           description:
             "civil, mercantil, familia, penal, social, contencioso, administrativa o extrajudicial.",
+        },
+        subject_area: {
+          type: Type.STRING,
+          description: "Materia del asunto (ej. Arrendamientos urbanos, Despido, Divorcio).",
+        },
+        procedure_type: {
+          type: Type.STRING,
+          description: "Tipo de procedimiento (ej. Juicio ordinario, Juicio verbal, Monitorio).",
+        },
+        client_position: {
+          type: Type.STRING,
+          description: "Posición del cliente (ej. Demandante, Demandado, Recurrente).",
+        },
+        claim_amount: {
+          type: Type.NUMBER,
+          description: "Cuantía del asunto en euros (opcional).",
+        },
+        fee_type: {
+          type: Type.STRING,
+          description: "Modalidad de honorarios: fijo, horas, cuota_litis, mixto o iguala.",
+        },
+        fee_amount: {
+          type: Type.NUMBER,
+          description: "Importe pactado en € (o porcentaje en cuota litis).",
         },
         court: {
           type: Type.STRING,
@@ -525,6 +616,336 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["action", "client_name"],
     },
   },
+  {
+    name: "gestionar_partes_expediente",
+    description:
+      "Añade una parte interviniente (parte contraria, letrado contrario, procurador, perito, notario, juzgado u otro) o un cliente adicional a un expediente, enlazándola o creándola automáticamente en Contactos.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        reference_number: {
+          type: Type.STRING,
+          description: "Referencia del expediente (ej. 2026/0014).",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID del expediente si se conoce.",
+        },
+        client_name: {
+          type: Type.STRING,
+          description: "Nombre del cliente si no se conoce la referencia.",
+        },
+        role: {
+          type: Type.STRING,
+          description:
+            "procurador, parte_contraria, abogado_contrario, perito, notario, juzgado, otro o cliente_adicional.",
+        },
+        full_name: {
+          type: Type.STRING,
+          description: "Nombre completo o razón social de la parte a añadir.",
+        },
+        external_reference: {
+          type: Type.STRING,
+          description: "Referencia opcional (ej. número de siniestro o póliza).",
+        },
+        notes: {
+          type: Type.STRING,
+          description: "Notas opcionales sobre su intervención.",
+        },
+      },
+      required: ["role", "full_name"],
+    },
+  },
+  {
+    name: "pasar_instancia_expediente",
+    description:
+      "Pasa un expediente a una nueva instancia procesal (apelacion, casacion, ejecucion, recurso_suplicacion, otra): archiva la instancia en curso con su resultado, costas y firmeza, y abre la nueva instancia actualizando juzgado y autos.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        reference_number: {
+          type: Type.STRING,
+          description: "Referencia del expediente (ej. 2026/0011).",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID del expediente si se conoce.",
+        },
+        client_name: {
+          type: Type.STRING,
+          description: "Nombre del cliente si no se indicó la referencia.",
+        },
+        new_stage_type: {
+          type: Type.STRING,
+          description:
+            "apelacion, casacion, ejecucion, recurso_suplicacion, primera_instancia, via_administrativa u otra.",
+        },
+        new_court: {
+          type: Type.STRING,
+          description: "Órgano judicial de la nueva instancia (ej. Audiencia Provincial de Sevilla).",
+        },
+        new_case_number: {
+          type: Type.STRING,
+          description: "Número de autos o rollo en la nueva instancia (opcional).",
+        },
+        previous_outcome: {
+          type: Type.STRING,
+          description: "Resultado de la instancia que termina (ej. Estimada en parte, Desestimada).",
+        },
+        previous_costs_ruling: {
+          type: Type.STRING,
+          description: "Pronunciamiento sobre costas (ej. Sin imposición de costas).",
+        },
+        previous_is_final: {
+          type: Type.BOOLEAN,
+          description: "true si la resolución es firme, false si no es firme.",
+        },
+        notes: {
+          type: Type.STRING,
+          description: "Observaciones adicionales de la nueva instancia.",
+        },
+      },
+      required: ["new_stage_type"],
+    },
+  },
+  {
+    name: "leer_documento",
+    description:
+      "Lee el texto extraído y el análisis IA de un documento concreto del despacho (por document_id, o buscando por nombre de archivo + referencia/cliente del expediente).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        document_id: {
+          type: Type.STRING,
+          description: "UUID exacto del documento si se conoce.",
+        },
+        document_name: {
+          type: Type.STRING,
+          description:
+            "Nombre o palabras clave del documento (ej. 'carta de despido').",
+        },
+        reference_number: {
+          type: Type.STRING,
+          description: "Referencia opcional del expediente (ej. 2026/0014).",
+        },
+        matter_query: {
+          type: Type.STRING,
+          description: "Nombre del cliente o título del asunto si no hay referencia.",
+        },
+      },
+    },
+  },
+  {
+    name: "organizar_carpetas_expediente",
+    description:
+      "Crea carpetas (o subcarpetas) dentro de un expediente y opcionalmente mueve documentos del expediente a esas carpetas.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        reference_number: {
+          type: Type.STRING,
+          description: "Referencia del expediente (ej. 2026/0014).",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID del expediente si se conoce.",
+        },
+        matter_query: {
+          type: Type.STRING,
+          description: "Nombre del cliente o asunto si no hay referencia.",
+        },
+        folders_to_create: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description:
+            "Lista de carpetas a crear (ej. ['Escritos', 'Prueba', 'Resoluciones']). Admite subcarpetas con '/'.",
+        },
+        auto_organize_by_category: {
+          type: Type.BOOLEAN,
+          description:
+            "Si es true, ordena automáticamente los documentos del expediente en las carpetas creadas o existentes según su categoría.",
+        },
+      },
+    },
+  },
+  {
+    name: "listar_plantillas",
+    description:
+      "Lista las plantillas de escritos disponibles (las propias del despacho salen primero, luego las comunes de Lexora). Permite filtrar por texto, tipo de escrito o jurisdicción.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: {
+          type: Type.STRING,
+          description:
+            "Texto opcional para buscar por nombre o finalidad (ej. 'requerimiento de pago', 'personación', 'testigos').",
+        },
+        template_type: {
+          type: Type.STRING,
+          description:
+            "Filtro opcional: escrito_tramite, demanda_contestacion, recurso, contrato, carta_burofax, hoja_encargo u otro.",
+        },
+        jurisdiction: {
+          type: Type.STRING,
+          description: "Filtro opcional de jurisdicción.",
+        },
+      },
+    },
+  },
+  {
+    name: "leer_plantilla",
+    description:
+      "Lee el texto completo y las variables de una plantilla concreta (propia del despacho o común de Lexora) por ID o nombre.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        template_id: {
+          type: Type.STRING,
+          description: "ID exacto de la plantilla (UUID o 'common:...').",
+        },
+        template_name: {
+          type: Type.STRING,
+          description: "Nombre o palabras clave de la plantilla.",
+        },
+      },
+    },
+  },
+  {
+    name: "crear_plantilla",
+    description:
+      "Crea y guarda una nueva plantilla de texto en «De tu despacho» usando las variables automáticas entre llaves dobles (ej. {{cliente.nombre_completo}}, {{expediente.numero_autos}}, {{extra}}). Nota: no puede subir archivos Word (.docx); eso se hace desde la pantalla Plantillas.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: {
+          type: Type.STRING,
+          description: "Nombre de la plantilla.",
+        },
+        template_type: {
+          type: Type.STRING,
+          description:
+            "escrito_tramite, demanda_contestacion, recurso, contrato, carta_burofax, hoja_encargo u otro.",
+        },
+        jurisdiction: {
+          type: Type.STRING,
+          description: "Jurisdicción opcional.",
+        },
+        description: {
+          type: Type.STRING,
+          description: "Para qué sirve esta plantilla.",
+        },
+        content: {
+          type: Type.STRING,
+          description:
+            "Texto completo de la plantilla con variables entre llaves dobles {{...}}.",
+        },
+      },
+      required: ["name", "content"],
+    },
+  },
+  {
+    name: "generar_escrito_expediente",
+    description:
+      "Genera un escrito borrador en Word (.docx) dentro de un expediente, lo guarda en Documentos como «Interno» (con membrete del despacho o conservando el diseño del Word si la plantilla es Word) y lo anota en la bitácora. Úsala tanto con una plantilla (template_id o template_name + extra_text opcional) como redactando el texto directamente (raw_content) si no existe plantilla adecuada.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID del expediente si se conoce.",
+        },
+        reference_number: {
+          type: Type.STRING,
+          description: "Número de referencia del expediente (ej. 2026/0014).",
+        },
+        matter_query: {
+          type: Type.STRING,
+          description: "Nombre del cliente o título del expediente si no se conoce la referencia.",
+        },
+        template_id: {
+          type: Type.STRING,
+          description: "ID exacto de la plantilla a usar (opcional si se pasa template_name o raw_content).",
+        },
+        template_name: {
+          type: Type.STRING,
+          description: "Nombre o palabras clave de la plantilla a utilizar (ej. 'citación de testigos', 'aportar documentos').",
+        },
+        extra_text: {
+          type: Type.STRING,
+          description: "Texto específico propio de este escrito (se inserta en {{extra}} o antes del SUPLICO).",
+        },
+        custom_title: {
+          type: Type.STRING,
+          description: "Título opcional del archivo .docx generado.",
+        },
+        raw_content: {
+          type: Type.STRING,
+          description:
+            "Texto completo redactado por la IA cuando NO hay plantilla para el escrito solicitado. Usa [COMPLETAR: ...] para datos que falten.",
+        },
+        template_type: {
+          type: Type.STRING,
+          description:
+            "Tipo de escrito cuando se usa raw_content: escrito_tramite, demanda_contestacion, recurso, contrato, carta_burofax, hoja_encargo u otro.",
+        },
+      },
+    },
+  },
+  {
+    name: "gestionar_portal_cliente",
+    description:
+      "Crea o regenera el acceso al Portal del Cliente para un cliente del despacho y devuelve su código y enlace de invitación (o consulta/desactiva su acceso). Úsala cuando te pidan «Dale acceso al portal a... y dame el enlace».",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        client_name: {
+          type: Type.STRING,
+          description: "Nombre o apellidos del cliente.",
+        },
+        client_id: {
+          type: Type.STRING,
+          description: "UUID del cliente si se conoce.",
+        },
+        action: {
+          type: Type.STRING,
+          description: "crear_acceso (por defecto), estado, desactivar o reactivar.",
+        },
+        portal_email: {
+          type: Type.STRING,
+          description: "Correo opcional para el acceso al portal del cliente.",
+        },
+      },
+    },
+  },
+  {
+    name: "compartir_en_portal",
+    description:
+      "Marca un documento como «Compartido»/«Interno» o una actuación de la bitácora como «Visible al cliente»/«Interna» en el Portal del Cliente. Úsala para peticiones como «Comparte el decreto de admisión con Elena Prieto» o «Haz visible para el cliente la actuación de hoy del despido de Elena».",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        target_type: {
+          type: Type.STRING,
+          description: "documento o actuacion.",
+        },
+        query: {
+          type: Type.STRING,
+          description:
+            "Nombre o palabras clave del documento o título de la actuación.",
+        },
+        client_or_matter_query: {
+          type: Type.STRING,
+          description:
+            "Nombre del cliente, referencia (ej. 2026/0014) o título del asunto.",
+        },
+        visible: {
+          type: Type.BOOLEAN,
+          description: "true para compartir/hacer visible en el portal (por defecto), false para devolver a interno.",
+        },
+      },
+      required: ["target_type"],
+    },
+  },
 ];
 
 async function resolveMatterId(
@@ -532,7 +953,8 @@ async function resolveMatterId(
   userId: string,
   matterId?: string,
   referenceNumber?: string,
-  fallbackMatterId?: string | null
+  fallbackMatterId?: string | null,
+  queryHint?: string
 ): Promise<{ id: string; reference_number: string; title: string } | null> {
   if (matterId) {
     const { data } = await supabase
@@ -552,6 +974,36 @@ async function resolveMatterId(
       .ilike("reference_number", referenceNumber.trim())
       .maybeSingle();
     if (data) return data;
+  }
+
+  if (queryHint && queryHint.trim().length >= 2) {
+    const qNorm = normalizeSearchText(queryHint);
+    const [{ data: mattersList }, { data: clientsList }] = await Promise.all([
+      supabase
+        .from("matters")
+        .select("*")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(100),
+      supabase.from("clients").select("id, full_name").eq("user_id", userId),
+    ]);
+    const clientMap = new Map(
+      (clientsList ?? []).map((c) => [c.id, c.full_name])
+    );
+    const matched = ((mattersList ?? []) as Matter[]).find((m) => {
+      if (m.deleted_at) return false;
+      const hay = normalizeSearchText(
+        `${m.reference_number} ${m.title} ${clientMap.get(m.client_id) ?? ""} ${m.opposing_party}`
+      );
+      return hay.includes(qNorm);
+    });
+    if (matched) {
+      return {
+        id: matched.id,
+        reference_number: matched.reference_number,
+        title: matched.title,
+      };
+    }
   }
 
   if (fallbackMatterId) {
@@ -626,25 +1078,43 @@ export async function executeLexoraTool(
         const status = String(args.status ?? "en_curso").trim();
         const jurisdiction = String(args.jurisdiction ?? "").trim();
 
-        const [{ data: mattersData }, { data: clientsData }] = await Promise.all([
-          supabase
-            .from("matters")
-            .select(
-              "id, client_id, reference_number, title, jurisdiction, status, court, case_number, opposing_party, procedural_phase, updated_at"
-            )
-            .eq("user_id", userId)
-            .order("updated_at", { ascending: false })
-            .limit(100),
-          supabase.from("clients").select("id, full_name").eq("user_id", userId),
-        ]);
+        const [{ data: mattersData }, { data: clientsData }, instancesRes] =
+          await Promise.all([
+            supabase
+              .from("matters")
+              .select("*")
+              .eq("user_id", userId)
+              .order("updated_at", { ascending: false })
+              .limit(100),
+            supabase.from("clients").select("id, full_name").eq("user_id", userId),
+            supabase
+              .from("matter_instances")
+              .select("matter_id, court, case_number")
+              .eq("user_id", userId)
+              .limit(300),
+          ]);
 
         const clientMap = new Map(
           (clientsData ?? []).map((c) => [c.id, c.full_name])
         );
+        const instByMatter = new Map<string, string>();
+        if (!instancesRes.error && instancesRes.data) {
+          for (const inst of instancesRes.data as Array<{
+            matter_id: string;
+            court: string;
+            case_number: string;
+          }>) {
+            instByMatter.set(
+              inst.matter_id,
+              `${instByMatter.get(inst.matter_id) ?? ""} ${inst.court} ${inst.case_number}`
+            );
+          }
+        }
         const qNorm = normalizeSearchText(query);
 
         const filtered = ((mattersData ?? []) as Matter[])
           .filter((m) => {
+            if (m.deleted_at) return false;
             if (status === "en_curso") {
               if (!["abierto", "en_tramite", "suspendido"].includes(m.status)) {
                 return false;
@@ -656,7 +1126,7 @@ export async function executeLexoraTool(
             if (!qNorm) return true;
             const clientName = clientMap.get(m.client_id) ?? "";
             const hay = normalizeSearchText(
-              `${m.reference_number} ${m.title} ${clientName} ${m.court} ${m.case_number} ${m.opposing_party}`
+              `${m.reference_number} ${m.title} ${clientName} ${m.court} ${m.case_number} ${m.opposing_party} ${m.subject_area ?? ""} ${instByMatter.get(m.id) ?? ""}`
             );
             return hay.includes(qNorm);
           })
@@ -667,11 +1137,13 @@ export async function executeLexoraTool(
             title: m.title,
             client_name: clientMap.get(m.client_id) ?? "",
             jurisdiction: JURISDICTION_LABELS[m.jurisdiction] ?? m.jurisdiction,
+            subject_area: m.subject_area ?? "",
             status: MATTER_STATUS_LABELS[m.status] ?? m.status,
             court: m.court,
             case_number: m.case_number,
             procedural_phase: m.procedural_phase,
             opposing_party: m.opposing_party,
+            responsible_name: m.responsible_name ?? "",
           }));
 
         return {
@@ -703,36 +1175,64 @@ export async function executeLexoraTool(
           };
         }
 
-        const [matterRes, activitiesRes, docsRes, deadlinesRes] =
-          await Promise.all([
-            supabase
-              .from("matters")
-              .select("*")
-              .eq("id", resolved.id)
-              .eq("user_id", userId)
-              .single(),
-            supabase
-              .from("matter_activities")
-              .select("activity_type, title, body, occurred_at, created_by_ai")
-              .eq("matter_id", resolved.id)
-              .eq("user_id", userId)
-              .order("occurred_at", { ascending: false })
-              .limit(10),
-            supabase
-              .from("documents")
-              .select("id, name, category, created_at, ai_analysis")
-              .eq("matter_id", resolved.id)
-              .eq("user_id", userId)
-              .order("created_at", { ascending: false })
-              .limit(15),
-            supabase
-              .from("deadlines")
-              .select("title, item_type, due_date, grace_date, priority, status")
-              .eq("matter_id", resolved.id)
-              .eq("user_id", userId)
-              .order("due_date", { ascending: true })
-              .limit(15),
-          ]);
+        const [
+          matterRes,
+          activitiesRes,
+          docsRes,
+          deadlinesRes,
+          partiesRes,
+          instancesRes,
+          financeRes,
+        ] = await Promise.all([
+          supabase
+            .from("matters")
+            .select("*")
+            .eq("id", resolved.id)
+            .eq("user_id", userId)
+            .single(),
+          supabase
+            .from("matter_activities")
+            .select("*")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .order("occurred_at", { ascending: false })
+            .limit(12),
+          supabase
+            .from("documents")
+            .select("id, name, category, created_at, ai_analysis")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(15),
+          supabase
+            .from("deadlines")
+            .select("title, item_type, due_date, grace_date, priority, status")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .order("due_date", { ascending: true })
+            .limit(15),
+          supabase
+            .from("matter_parties")
+            .select("role, full_name, external_reference, notes")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .limit(25),
+          supabase
+            .from("matter_instances")
+            .select(
+              "stage_type, court, case_number, is_current, started_at, ended_at, outcome, costs_ruling, is_final"
+            )
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(10),
+          supabase
+            .from("matter_finance_entries")
+            .select("*")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .limit(100),
+        ]);
 
         const matter = matterRes.data as Matter;
         const { data: clientData } = await supabase
@@ -741,10 +1241,23 @@ export async function executeLexoraTool(
           .eq("id", matter.client_id)
           .maybeSingle();
 
+        const financeEntries = financeRes.error
+          ? []
+          : ((financeRes.data ?? []) as MatterFinanceEntry[]);
+        const economy = summarizeMatterEconomy(financeEntries, matter);
+
         return {
           result: {
             matter,
+            ai_memory: {
+              facts: matter.ai_facts ?? "",
+              strategy: matter.ai_strategy ?? "",
+              instructions: matter.ai_instructions ?? "",
+            },
             client: clientData,
+            parties: partiesRes.error ? [] : partiesRes.data ?? [],
+            instances: instancesRes.error ? [] : instancesRes.data ?? [],
+            economy,
             recent_activities: (activitiesRes.data ?? []) as MatterActivity[],
             documents: docsRes.data ?? [],
             deadlines: deadlinesRes.data ?? [],
@@ -772,9 +1285,17 @@ export async function executeLexoraTool(
             inicio: { href: "/app", label: "Inicio" },
             clientes: { href: "/app/clientes", label: "Clientes" },
             expedientes: { href: "/app/expedientes", label: "Expedientes" },
+            plantillas: {
+              href: "/app/plantillas",
+              label: "Plantillas de escritos",
+            },
             documentos: { href: "/app/documentos", label: "Documentos" },
             plazos: { href: "/app/plazos", label: "Plazos y tareas" },
             perfil: { href: "/app/perfil", label: "Mi perfil" },
+            membrete: {
+              href: "/app/perfil?tab=membrete",
+              label: "Membrete del despacho",
+            },
           };
           const target = sectionMap[sectionKey];
           if (!target) {
@@ -931,39 +1452,82 @@ export async function executeLexoraTool(
 
       case "buscar_en_documentos": {
         const query = String(args.query ?? "").trim();
-        const matterId =
+        let resolvedMatterId =
           typeof args.matter_id === "string" && args.matter_id.trim()
             ? args.matter_id.trim()
-            : currentMatterId || undefined;
+            : undefined;
+
+        if (
+          !resolvedMatterId &&
+          (typeof args.reference_number === "string" ||
+            typeof args.matter_query === "string")
+        ) {
+          const foundMatter = await resolveMatterId(
+            supabase,
+            userId,
+            undefined,
+            typeof args.reference_number === "string"
+              ? args.reference_number
+              : undefined,
+            null,
+            typeof args.matter_query === "string" ? args.matter_query : undefined
+          );
+          if (foundMatter) resolvedMatterId = foundMatter.id;
+        } else if (!resolvedMatterId && currentMatterId) {
+          resolvedMatterId = currentMatterId;
+        }
 
         let req = supabase
           .from("documents")
-          .select("id, name, category, matter_id, extracted_text, ai_analysis, created_at")
+          .select("*")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
-          .limit(60);
+          .limit(120);
 
-        if (matterId) {
-          req = req.eq("matter_id", matterId);
+        if (resolvedMatterId) {
+          req = req.eq("matter_id", resolvedMatterId);
         }
 
-        const { data } = await req;
-        const qNorm = normalizeSearchText(query);
+        const [{ data }, { data: mattersList }] = await Promise.all([
+          req,
+          supabase
+            .from("matters")
+            .select("id, reference_number, title")
+            .eq("user_id", userId),
+        ]);
+
+        const matterMap = new Map(
+          (mattersList ?? []).map((m) => [
+            m.id,
+            `${m.reference_number} · ${m.title}`,
+          ])
+        );
+        const parsedQuery = parseAdvancedDocumentQuery(query);
 
         const matches = ((data ?? []) as DocumentRecord[])
           .filter((doc) => {
-            if (!qNorm) return true;
-            const hay = normalizeSearchText(`${doc.name} ${doc.extracted_text}`);
-            return hay.includes(qNorm);
+            if (doc.deleted_at) return false;
+            if (!parsedQuery.raw) return true;
+            return matchesDocumentQuery(
+              `${doc.name} ${doc.folder ?? ""} ${doc.extracted_text ?? ""}`,
+              parsedQuery
+            );
           })
-          .slice(0, 8)
+          .slice(0, 10)
           .map((doc) => ({
             id: doc.id,
             name: doc.name,
             category: doc.category,
+            folder: doc.folder || "General",
             matter_id: doc.matter_id,
+            matter: doc.matter_id ? matterMap.get(doc.matter_id) ?? "" : "General",
+            shared_with_client: Boolean(doc.shared_with_client),
             snippet: doc.extracted_text
-              ? buildTextSnippet(doc.extracted_text, query, 280)
+              ? buildTextSnippet(
+                  doc.extracted_text,
+                  parsedQuery.highlightTokens[0] ?? query,
+                  280
+                )
               : "",
             ai_summary: doc.ai_analysis?.summary ?? null,
           }));
@@ -1100,14 +1664,15 @@ export async function executeLexoraTool(
           typeof args.reference_number === "string"
             ? args.reference_number
             : undefined,
-          currentMatterId
+          currentMatterId,
+          typeof args.client_name === "string" ? args.client_name : undefined
         );
 
         if (!resolved) {
           return {
             result: {
               error:
-                "Indica el número de referencia del expediente donde quieres anotar la actuación.",
+                "Indica el número de referencia o el cliente del expediente donde quieres anotar la actuación.",
             },
             trace: { name, label, summary: "Expediente no especificado", ok: false },
           };
@@ -1115,12 +1680,19 @@ export async function executeLexoraTool(
 
         const allowedTypes: ActivityType[] = [
           "nota",
-          "actuacion",
-          "llamada",
           "escrito",
           "notificacion",
+          "resolucion",
+          "llamada",
+          "email",
+          "reunion",
+          "vista",
+          "otro",
+          "actuacion",
         ];
-        const rawType = String(args.activity_type ?? "nota") as ActivityType;
+        const rawType = String(args.activity_type ?? "nota")
+          .trim()
+          .toLowerCase() as ActivityType;
         const activityType = allowedTypes.includes(rawType) ? rawType : "nota";
 
         const parsedActivity = matterActivitySchema.safeParse({
@@ -1128,6 +1700,11 @@ export async function executeLexoraTool(
           activityType,
           title: String(args.title ?? "").trim(),
           body: String(args.body ?? "").trim(),
+          durationMinutes:
+            typeof args.duration_minutes === "number"
+              ? args.duration_minutes
+              : undefined,
+          visibleToClient: Boolean(args.visible_to_client),
         });
 
         if (!parsedActivity.success) {
@@ -1141,15 +1718,50 @@ export async function executeLexoraTool(
           };
         }
 
-        const { error } = await supabase.from("matter_activities").insert({
-          user_id: userId,
-          matter_id: parsedActivity.data.matterId,
-          activity_type: parsedActivity.data.activityType,
-          title: parsedActivity.data.title,
-          body: parsedActivity.data.body,
-          created_by_ai: true,
-          occurred_at: new Date().toISOString(),
-        });
+        const nowIso = new Date().toISOString();
+        let { data: actInserted, error } = await supabase
+          .from("matter_activities")
+          .insert({
+            user_id: userId,
+            matter_id: parsedActivity.data.matterId,
+            activity_type: parsedActivity.data.activityType,
+            title: parsedActivity.data.title,
+            body: parsedActivity.data.body,
+            duration_minutes: parsedActivity.data.durationMinutes,
+            visible_to_client: parsedActivity.data.visibleToClient,
+            created_by_ai: true,
+            occurred_at: nowIso,
+          })
+          .select("id")
+          .single();
+
+        if (error) {
+          const legacySet = new Set([
+            "nota",
+            "actuacion",
+            "llamada",
+            "escrito",
+            "notificacion",
+          ]);
+          const retry = await supabase
+            .from("matter_activities")
+            .insert({
+              user_id: userId,
+              matter_id: parsedActivity.data.matterId,
+              activity_type: legacySet.has(parsedActivity.data.activityType)
+                ? parsedActivity.data.activityType
+                : "actuacion",
+              title: parsedActivity.data.title,
+              body: parsedActivity.data.body,
+              visible_to_client: parsedActivity.data.visibleToClient,
+              created_by_ai: true,
+              occurred_at: nowIso,
+            })
+            .select("id")
+            .single();
+          actInserted = retry.data;
+          error = retry.error;
+        }
 
         if (error) {
           return {
@@ -1158,9 +1770,28 @@ export async function executeLexoraTool(
           };
         }
 
+        if (
+          parsedActivity.data.durationMinutes &&
+          parsedActivity.data.durationMinutes > 0
+        ) {
+          await supabase.from("matter_finance_entries").insert({
+            user_id: userId,
+            matter_id: resolved.id,
+            activity_id: actInserted?.id ?? null,
+            entry_type: "tiempo",
+            concept: parsedActivity.data.title,
+            entry_date: nowIso.slice(0, 10),
+            minutes: parsedActivity.data.durationMinutes,
+            hourly_rate: 0,
+            amount: 0,
+            billable: true,
+            billed: false,
+          });
+        }
+
         await supabase
           .from("matters")
-          .update({ updated_at: new Date().toISOString() })
+          .update({ updated_at: nowIso })
           .eq("id", resolved.id)
           .eq("user_id", userId);
 
@@ -1171,11 +1802,14 @@ export async function executeLexoraTool(
             matter_title: resolved.title,
             activity_type: parsedActivity.data.activityType,
             title: parsedActivity.data.title,
+            duration_minutes: parsedActivity.data.durationMinutes,
           },
           trace: {
             name,
             label,
-            summary: `Anotado en ${resolved.reference_number}`,
+            summary: parsedActivity.data.durationMinutes
+              ? `Anotado en ${resolved.reference_number} (${parsedActivity.data.durationMinutes} min)`
+              : `Anotado en ${resolved.reference_number}`,
             ok: true,
           },
         };
@@ -1539,6 +2173,18 @@ export async function executeLexoraTool(
           ? rawJur
           : "civil";
 
+        const allowedFeeTypes: MatterFeeType[] = [
+          "fijo",
+          "horas",
+          "cuota_litis",
+          "mixto",
+          "iguala",
+        ];
+        const rawFee = String(args.fee_type ?? "fijo")
+          .trim()
+          .toLowerCase() as MatterFeeType;
+        const feeType = allowedFeeTypes.includes(rawFee) ? rawFee : "fijo";
+
         const parsedMatter = matterSchema.safeParse({
           clientId: resolvedClientId,
           title,
@@ -1547,6 +2193,14 @@ export async function executeLexoraTool(
           court: String(args.court ?? "").trim(),
           opposingParty: String(args.opposing_party ?? "").trim(),
           description: String(args.description ?? "").trim(),
+          subjectArea: String(args.subject_area ?? "").trim(),
+          procedureType: String(args.procedure_type ?? "").trim(),
+          clientPosition: String(args.client_position ?? "").trim(),
+          claimAmount:
+            typeof args.claim_amount === "number" ? args.claim_amount : null,
+          feeType,
+          feeAmount:
+            typeof args.fee_amount === "number" ? args.fee_amount : null,
         });
 
         if (!parsedMatter.success) {
@@ -1579,21 +2233,41 @@ export async function executeLexoraTool(
         }
         const referenceNumber = `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
 
-        const { data: createdMatter, error: mErr } = await supabase
+        const baseMatterInsert = {
+          user_id: userId,
+          client_id: resolvedClientId,
+          reference_number: referenceNumber,
+          title: parsedMatter.data.title,
+          jurisdiction: parsedMatter.data.jurisdiction,
+          status: "abierto" as const,
+          court: parsedMatter.data.court,
+          opposing_party: parsedMatter.data.opposingParty,
+          description: parsedMatter.data.description,
+        };
+
+        let { data: createdMatter, error: mErr } = await supabase
           .from("matters")
           .insert({
-            user_id: userId,
-            client_id: resolvedClientId,
-            reference_number: referenceNumber,
-            title: parsedMatter.data.title,
-            jurisdiction: parsedMatter.data.jurisdiction,
-            status: "abierto",
-            court: parsedMatter.data.court,
-            opposing_party: parsedMatter.data.opposingParty,
-            description: parsedMatter.data.description,
+            ...baseMatterInsert,
+            subject_area: parsedMatter.data.subjectArea,
+            procedure_type: parsedMatter.data.procedureType,
+            client_position: parsedMatter.data.clientPosition,
+            claim_amount: parsedMatter.data.claimAmount,
+            fee_type: parsedMatter.data.feeType,
+            fee_amount: parsedMatter.data.feeAmount,
           })
           .select("id, reference_number, title")
           .single();
+
+        if (mErr) {
+          const retry = await supabase
+            .from("matters")
+            .insert(baseMatterInsert)
+            .select("id, reference_number, title")
+            .single();
+          createdMatter = retry.data;
+          mErr = retry.error;
+        }
 
         if (mErr || !createdMatter) {
           return {
@@ -1950,6 +2624,1283 @@ export async function executeLexoraTool(
             name,
             label,
             summary: `${(msgs ?? []).length} mensaje(s) de ${clientMatch.full_name}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "gestionar_partes_expediente": {
+        if (!emailVerified) {
+          return {
+            result: { error: "Verifica tu correo antes de añadir partes a un expediente." },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const resolved = await resolveMatterId(
+          supabase,
+          userId,
+          typeof args.matter_id === "string" ? args.matter_id : undefined,
+          typeof args.reference_number === "string"
+            ? args.reference_number
+            : undefined,
+          currentMatterId,
+          typeof args.client_name === "string" ? args.client_name : undefined
+        );
+
+        if (!resolved) {
+          return {
+            result: {
+              error:
+                "Indica la referencia o cliente del expediente al que añadir la parte.",
+            },
+            trace: { name, label, summary: "Expediente no localizado", ok: false },
+          };
+        }
+
+        const allowedRoles: MatterPartyRole[] = [
+          "cliente_adicional",
+          "parte_contraria",
+          "abogado_contrario",
+          "procurador",
+          "perito",
+          "notario",
+          "juzgado",
+          "otro",
+        ];
+        const rawRole = String(args.role ?? "otro")
+          .trim()
+          .toLowerCase() as MatterPartyRole;
+        const role = allowedRoles.includes(rawRole) ? rawRole : "otro";
+        const fullName = String(args.full_name ?? "").trim();
+
+        let additionalClientId: string | null = null;
+        if (role === "cliente_adicional") {
+          const { data: clList } = await supabase
+            .from("clients")
+            .select("id, full_name, deleted_at")
+            .eq("user_id", userId);
+          const foundCl = (clList ?? []).find(
+            (c) =>
+              !c.deleted_at &&
+              normalizeSearchText(c.full_name).includes(
+                normalizeSearchText(fullName)
+              )
+          );
+          if (!foundCl) {
+            return {
+              result: {
+                error: `No se encontró el cliente adicional «${fullName}» en la lista de clientes.`,
+              },
+              trace: { name, label, summary: "Cliente no encontrado", ok: false },
+            };
+          }
+          additionalClientId = foundCl.id;
+        }
+
+        const parsedParty = matterPartySchema.safeParse({
+          matterId: resolved.id,
+          role,
+          fullName,
+          additionalClientId,
+          externalReference: String(args.external_reference ?? "").trim(),
+          notes: String(args.notes ?? "").trim(),
+        });
+
+        if (!parsedParty.success) {
+          return {
+            result: {
+              error:
+                parsedParty.error.issues[0]?.message ??
+                "Revisa el nombre y papel de la parte.",
+            },
+            trace: { name, label, summary: "Datos incompletos", ok: false },
+          };
+        }
+
+        let contactId: string | null = null;
+        if (role !== "cliente_adicional") {
+          const { data: contactsList } = await supabase
+            .from("contacts")
+            .select("id, full_name")
+            .eq("user_id", userId);
+          const existing = (contactsList ?? []).find(
+            (c) =>
+              normalizeSearchText(c.full_name) ===
+              normalizeSearchText(parsedParty.data.fullName)
+          );
+          if (existing) {
+            contactId = existing.id;
+          } else {
+            const roleMap: Record<string, ContactType> = {
+              parte_contraria: "parte_contraria",
+              abogado_contrario: "abogado_contrario",
+              procurador: "procurador",
+              perito: "perito",
+              notario: "notario",
+              juzgado: "juzgado",
+              otro: "otro",
+            };
+            const { data: createdCt } = await supabase
+              .from("contacts")
+              .insert({
+                user_id: userId,
+                contact_type: roleMap[role] ?? "otro",
+                full_name: parsedParty.data.fullName,
+                notes: parsedParty.data.notes,
+              })
+              .select("id")
+              .single();
+            contactId = createdCt?.id ?? null;
+          }
+        }
+
+        const { error: partyErr } = await supabase.from("matter_parties").insert({
+          user_id: userId,
+          matter_id: resolved.id,
+          role,
+          full_name: parsedParty.data.fullName,
+          contact_id: contactId,
+          additional_client_id: additionalClientId,
+          external_reference: parsedParty.data.externalReference,
+          notes: parsedParty.data.notes,
+        });
+
+        if (partyErr) {
+          return {
+            result: {
+              error:
+                "No se pudo añadir la parte (comprueba haber ejecutado la migración 006_matters_complete.sql).",
+            },
+            trace: { name, label, summary: "Error al guardar parte", ok: false },
+          };
+        }
+
+        // Actualizar campo rápido principal en matters si aplica
+        if (role === "procurador") {
+          await supabase
+            .from("matters")
+            .update({ procurator: parsedParty.data.fullName })
+            .eq("id", resolved.id)
+            .eq("user_id", userId);
+        } else if (role === "parte_contraria") {
+          await supabase
+            .from("matters")
+            .update({ opposing_party: parsedParty.data.fullName })
+            .eq("id", resolved.id)
+            .eq("user_id", userId);
+        } else if (role === "abogado_contrario") {
+          await supabase
+            .from("matters")
+            .update({ opposing_counsel: parsedParty.data.fullName })
+            .eq("id", resolved.id)
+            .eq("user_id", userId);
+        }
+
+        return {
+          result: {
+            ok: true,
+            matter_reference: resolved.reference_number,
+            role,
+            full_name: parsedParty.data.fullName,
+            linked_contact: Boolean(contactId),
+            href: `/app/expedientes/${resolved.id}`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Añadido ${parsedParty.data.fullName} (${role}) a ${resolved.reference_number}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "pasar_instancia_expediente": {
+        if (!emailVerified) {
+          return {
+            result: { error: "Verifica tu correo antes de cambiar la instancia del expediente." },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const resolved = await resolveMatterId(
+          supabase,
+          userId,
+          typeof args.matter_id === "string" ? args.matter_id : undefined,
+          typeof args.reference_number === "string"
+            ? args.reference_number
+            : undefined,
+          currentMatterId,
+          typeof args.client_name === "string" ? args.client_name : undefined
+        );
+
+        if (!resolved) {
+          return {
+            result: {
+              error:
+                "Indica la referencia o cliente del expediente que deseas pasar a otra instancia.",
+            },
+            trace: { name, label, summary: "Expediente no localizado", ok: false },
+          };
+        }
+
+        const allowedStages: MatterInstanceStage[] = [
+          "primera_instancia",
+          "apelacion",
+          "casacion",
+          "ejecucion",
+          "recurso_suplicacion",
+          "via_administrativa",
+          "otra",
+        ];
+        const rawStage = String(args.new_stage_type ?? "apelacion")
+          .trim()
+          .toLowerCase() as MatterInstanceStage;
+        const stageType = allowedStages.includes(rawStage)
+          ? rawStage
+          : "apelacion";
+
+        const parsedInst = matterAdvanceInstanceSchema.safeParse({
+          matterId: resolved.id,
+          newStageType: stageType,
+          newCourt:
+            String(args.new_court ?? "").trim() ||
+            `Órgano competente (${MATTER_INSTANCE_STAGE_LABELS[stageType]})`,
+          newCaseNumber: String(args.new_case_number ?? "").trim(),
+          previousOutcome: String(args.previous_outcome ?? "").trim(),
+          previousCostsRuling: String(args.previous_costs_ruling ?? "").trim(),
+          previousIsFinal: Boolean(args.previous_is_final),
+          notes: String(args.notes ?? "").trim(),
+        });
+
+        if (!parsedInst.success) {
+          return {
+            result: {
+              error:
+                parsedInst.error.issues[0]?.message ??
+                "Datos de la nueva instancia inválidos.",
+            },
+            trace: { name, label, summary: "Validación fallida", ok: false },
+          };
+        }
+
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const [{ data: matterRow }, { data: currentInst }] = await Promise.all([
+          supabase
+            .from("matters")
+            .select("court, case_number")
+            .eq("id", resolved.id)
+            .eq("user_id", userId)
+            .maybeSingle(),
+          supabase
+            .from("matter_instances")
+            .select("id")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId)
+            .eq("is_current", true)
+            .maybeSingle(),
+        ]);
+
+        if (currentInst?.id) {
+          await supabase
+            .from("matter_instances")
+            .update({
+              is_current: false,
+              ended_at: todayIso,
+              outcome: parsedInst.data.previousOutcome,
+              costs_ruling: parsedInst.data.previousCostsRuling,
+              is_final: parsedInst.data.previousIsFinal,
+            })
+            .eq("id", currentInst.id)
+            .eq("user_id", userId);
+        } else if (matterRow && (matterRow.court || matterRow.case_number)) {
+          await supabase.from("matter_instances").insert({
+            user_id: userId,
+            matter_id: resolved.id,
+            stage_type: "primera_instancia",
+            court: matterRow.court || "",
+            case_number: matterRow.case_number || "",
+            is_current: false,
+            ended_at: todayIso,
+            outcome: parsedInst.data.previousOutcome,
+            costs_ruling: parsedInst.data.previousCostsRuling,
+            is_final: parsedInst.data.previousIsFinal,
+          });
+        }
+
+        const { error: instErr } = await supabase
+          .from("matter_instances")
+          .insert({
+            user_id: userId,
+            matter_id: resolved.id,
+            stage_type: parsedInst.data.newStageType,
+            court: parsedInst.data.newCourt,
+            case_number: parsedInst.data.newCaseNumber,
+            is_current: true,
+            started_at: todayIso,
+            notes: parsedInst.data.notes,
+          });
+
+        if (instErr) {
+          return {
+            result: {
+              error:
+                "No se pudo pasar de instancia (comprueba haber ejecutado la migración 006_matters_complete.sql).",
+            },
+            trace: { name, label, summary: "Error en cambio de instancia", ok: false },
+          };
+        }
+
+        const stageLabel = MATTER_INSTANCE_STAGE_LABELS[parsedInst.data.newStageType];
+
+        await supabase
+          .from("matters")
+          .update({
+            court: parsedInst.data.newCourt,
+            case_number: parsedInst.data.newCaseNumber || matterRow?.case_number || "",
+            procedural_phase: stageLabel,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", resolved.id)
+          .eq("user_id", userId);
+
+        await supabase.from("matter_activities").insert({
+          user_id: userId,
+          matter_id: resolved.id,
+          activity_type: "nota",
+          title: `Paso a nueva instancia: ${stageLabel}`,
+          body: [
+            parsedInst.data.previousOutcome
+              ? `Resultado anterior: ${parsedInst.data.previousOutcome}.`
+              : "",
+            parsedInst.data.previousCostsRuling
+              ? `Costas: ${parsedInst.data.previousCostsRuling}.`
+              : "",
+            `Firmeza: ${parsedInst.data.previousIsFinal ? "Sí" : "No"}.`,
+            `Nuevo órgano: ${parsedInst.data.newCourt}.`,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          created_by_ai: true,
+        });
+
+        return {
+          result: {
+            ok: true,
+            matter_reference: resolved.reference_number,
+            new_stage: stageLabel,
+            new_court: parsedInst.data.newCourt,
+            new_case_number: parsedInst.data.newCaseNumber,
+            href: `/app/expedientes/${resolved.id}`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `${resolved.reference_number} → ${stageLabel}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "leer_documento": {
+        const docId =
+          typeof args.document_id === "string" ? args.document_id.trim() : "";
+        const docName = String(args.document_name ?? "").trim();
+
+        let targetDoc: DocumentRecord | null = null;
+
+        if (docId) {
+          const { data } = await supabase
+            .from("documents")
+            .select("*")
+            .eq("id", docId)
+            .eq("user_id", userId)
+            .maybeSingle();
+          targetDoc = (data as DocumentRecord | null) ?? null;
+        } else {
+          const resolvedMatter = await resolveMatterId(
+            supabase,
+            userId,
+            undefined,
+            typeof args.reference_number === "string"
+              ? args.reference_number
+              : undefined,
+            currentMatterId,
+            typeof args.matter_query === "string"
+              ? args.matter_query
+              : undefined
+          );
+
+          let req = supabase
+            .from("documents")
+            .select("*")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(80);
+          if (resolvedMatter) {
+            req = req.eq("matter_id", resolvedMatter.id);
+          }
+
+          const { data } = await req;
+          const activeDocs = ((data ?? []) as DocumentRecord[]).filter(
+            (d) => !d.deleted_at
+          );
+          const qNorm = normalizeSearchText(docName);
+
+          targetDoc =
+            (qNorm
+              ? activeDocs.find((d) =>
+                  normalizeSearchText(d.name).includes(qNorm)
+                ) ??
+                activeDocs.find((d) =>
+                  normalizeSearchText(
+                    `${d.name} ${d.extracted_text ?? ""}`
+                  ).includes(qNorm)
+                )
+              : activeDocs[0]) ?? null;
+        }
+
+        if (!targetDoc || targetDoc.deleted_at) {
+          return {
+            result: {
+              error:
+                "No encontré ningún documento activo con ese nombre o identificador.",
+            },
+            trace: { name, label, summary: "Documento no encontrado", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            ok: true,
+            id: targetDoc.id,
+            name: targetDoc.name,
+            category: targetDoc.category,
+            folder: targetDoc.folder || "General",
+            shared_with_client: Boolean(targetDoc.shared_with_client),
+            extracted_text: (targetDoc.extracted_text || "").slice(0, 14_000),
+            ai_analysis: targetDoc.ai_analysis ?? null,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Leído «${targetDoc.name}»`,
+            ok: true,
+          },
+        };
+      }
+
+      case "organizar_carpetas_expediente": {
+        if (!emailVerified) {
+          return {
+            result: { error: "Verifica tu correo antes de organizar carpetas." },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const resolved = await resolveMatterId(
+          supabase,
+          userId,
+          typeof args.matter_id === "string" ? args.matter_id : undefined,
+          typeof args.reference_number === "string"
+            ? args.reference_number
+            : undefined,
+          currentMatterId,
+          typeof args.matter_query === "string" ? args.matter_query : undefined
+        );
+
+        if (!resolved) {
+          return {
+            result: {
+              error:
+                "Indica la referencia o el asunto del expediente donde quieres crear las carpetas.",
+            },
+            trace: { name, label, summary: "Expediente no localizado", ok: false },
+          };
+        }
+
+        const rawList = Array.isArray(args.folders_to_create)
+          ? (args.folders_to_create as unknown[])
+              .map((v) => String(v ?? "").trim())
+              .filter(Boolean)
+          : [];
+        const autoOrganize = Boolean(args.auto_organize_by_category);
+
+        const { data: existingFoldersData, error: listErr } = await supabase
+          .from("document_folders")
+          .select("*")
+          .eq("matter_id", resolved.id)
+          .eq("user_id", userId);
+
+        if (listErr) {
+          return {
+            result: {
+              error:
+                "Ejecuta primero supabase/migrations/007_documents_complete.sql en Supabase para usar carpetas jerárquicas.",
+            },
+            trace: { name, label, summary: "Falta migración 007", ok: false },
+          };
+        }
+
+        const folders = [...((existingFoldersData ?? []) as DocumentFolder[])];
+        const createdNames: string[] = [];
+
+        for (const folderSpec of rawList.slice(0, 20)) {
+          const segments = folderSpec
+            .split("/")
+            .map((s) => s.trim().slice(0, 80))
+            .filter(Boolean)
+            .slice(0, MAX_FOLDER_DEPTH);
+
+          let parentId: string | null = null;
+          for (const seg of segments) {
+            const found = folders.find(
+              (f) =>
+                (f.parent_id ?? null) === parentId &&
+                normalizeSearchText(f.name) === normalizeSearchText(seg)
+            );
+            if (found) {
+              parentId = found.id;
+              continue;
+            }
+            if (getFolderDepth(parentId, folders) >= MAX_FOLDER_DEPTH) break;
+
+            const { data: created } = await supabase
+              .from("document_folders")
+              .insert({
+                user_id: userId,
+                matter_id: resolved.id,
+                parent_id: parentId,
+                name: seg,
+                position: folders.length,
+              })
+              .select("*")
+              .single();
+
+            if (created) {
+              const cf = created as DocumentFolder;
+              folders.push(cf);
+              parentId = cf.id;
+              createdNames.push(getFolderPathString(cf.id, folders));
+            }
+          }
+        }
+
+        let movedCount = 0;
+        if (autoOrganize && folders.length > 0) {
+          const { data: matterDocs } = await supabase
+            .from("documents")
+            .select("*")
+            .eq("matter_id", resolved.id)
+            .eq("user_id", userId);
+
+          const findFolderByHint = (hints: string[]): DocumentFolder | undefined =>
+            folders.find((f) =>
+              hints.some((h) => normalizeSearchText(f.name).includes(h))
+            );
+
+          for (const doc of ((matterDocs ?? []) as DocumentRecord[]).filter(
+            (d) => !d.deleted_at
+          )) {
+            let target: DocumentFolder | undefined;
+            if (doc.category === "escrito") {
+              target = findFolderByHint(["escrito", "demanda"]);
+            } else if (
+              doc.category === "resolucion" ||
+              doc.category === "notificacion_lexnet"
+            ) {
+              target = findFolderByHint(["resolucion", "notificacion", "juzgado"]);
+            } else if (doc.category === "prueba") {
+              target = findFolderByHint(["prueba", "documental"]);
+            } else if (
+              doc.category === "contrato" ||
+              doc.category === "hoja_encargo"
+            ) {
+              target = findFolderByHint(["encargo", "contrato", "cliente"]);
+            }
+
+            if (target && doc.folder_id !== target.id) {
+              const pathLabel = getFolderPathString(target.id, folders);
+              await supabase
+                .from("documents")
+                .update({ folder_id: target.id, folder: pathLabel })
+                .eq("id", doc.id)
+                .eq("user_id", userId);
+              movedCount++;
+            }
+          }
+        }
+
+        return {
+          result: {
+            ok: true,
+            matter_reference: resolved.reference_number,
+            created_folders: createdNames,
+            moved_documents: movedCount,
+            href: `/app/expedientes/${resolved.id}?tab=documentos`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `${createdNames.length} carpeta(s) creada(s), ${movedCount} doc(s) ordenados`,
+            ok: true,
+          },
+        };
+      }
+
+      case "listar_plantillas": {
+        const query = String(args.query ?? "").trim();
+        const typeFilter = String(args.template_type ?? "").trim();
+        const jurFilter = String(args.jurisdiction ?? "").trim();
+
+        const { data: firmData, error: tplErr } = await supabase
+          .from("document_templates")
+          .select("*")
+          .eq("user_id", userId)
+          .is("archived_at", null)
+          .order("updated_at", { ascending: false });
+
+        const firmTemplates = tplErr
+          ? []
+          : ((firmData ?? []) as DocumentTemplate[]);
+        const allOptions = buildSelectableTemplates(firmTemplates);
+        const qNorm = normalizeSearchText(query);
+
+        const filtered = allOptions.filter((t) => {
+          if (typeFilter && t.template_type !== typeFilter) return false;
+          if (jurFilter && t.jurisdiction !== jurFilter) return false;
+          if (!qNorm) return true;
+          return normalizeSearchText(
+            `${t.name} ${t.description} ${TEMPLATE_TYPE_LABELS[t.template_type]} ${t.originLabel}`
+          ).includes(qNorm);
+        });
+
+        return {
+          result: {
+            count: filtered.length,
+            templates: filtered.slice(0, 25).map((t) => ({
+              id: t.id,
+              name: t.name,
+              origin: t.originLabel,
+              source_kind: t.source_kind,
+              template_type: t.template_type,
+              template_type_label: TEMPLATE_TYPE_LABELS[t.template_type],
+              jurisdiction: t.jurisdiction,
+              description: t.description,
+              variables_count: t.variables.length,
+              href: `/app/plantillas/${encodeURIComponent(t.id)}`,
+            })),
+          },
+          trace: {
+            name,
+            label,
+            summary: `${filtered.length} plantilla(s) encontrada(s)`,
+            ok: true,
+          },
+        };
+      }
+
+      case "leer_plantilla": {
+        const templateId = String(args.template_id ?? "").trim();
+        const templateName = String(args.template_name ?? "").trim();
+
+        if (templateId.startsWith("common:")) {
+          const common = getCommonTemplateById(templateId);
+          if (!common) {
+            return {
+              result: { error: "Plantilla común no encontrada." },
+              trace: { name, label, summary: "No encontrada", ok: false },
+            };
+          }
+          return {
+            result: {
+              id: common.id,
+              name: common.name,
+              origin: "Común de Lexora",
+              template_type: common.template_type,
+              description: common.description,
+              variables: common.variables,
+              content: common.content,
+            },
+            trace: { name, label, summary: `Leída «${common.name}»`, ok: true },
+          };
+        }
+
+        const { data: firmData, error: tplErr } = await supabase
+          .from("document_templates")
+          .select("*")
+          .eq("user_id", userId)
+          .is("archived_at", null);
+
+        const firmTemplates = tplErr
+          ? []
+          : ((firmData ?? []) as DocumentTemplate[]);
+        const allOptions = buildSelectableTemplates(firmTemplates);
+        const qNorm = normalizeSearchText(templateName);
+
+        const match =
+          (templateId
+            ? allOptions.find((t) => t.id === templateId)
+            : undefined) ??
+          (qNorm
+            ? allOptions.find((t) =>
+                normalizeSearchText(`${t.name} ${t.description}`).includes(qNorm)
+              )
+            : undefined);
+
+        if (!match) {
+          return {
+            result: {
+              error: "No encontré ninguna plantilla con ese nombre o ID.",
+              available: allOptions.slice(0, 12).map((t) => ({
+                id: t.id,
+                name: t.name,
+                origin: t.originLabel,
+              })),
+            },
+            trace: { name, label, summary: "Plantilla no encontrada", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            id: match.id,
+            name: match.name,
+            origin: match.originLabel,
+            source_kind: match.source_kind,
+            template_type: match.template_type,
+            description: match.description,
+            variables: match.variables,
+            content: match.content,
+          },
+          trace: { name, label, summary: `Leída «${match.name}»`, ok: true },
+        };
+      }
+
+      case "crear_plantilla": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "Verifica tu correo electrónico para guardar nuevas plantillas en el despacho.",
+            },
+            trace: { name, label, summary: "Email sin verificar", ok: false },
+          };
+        }
+
+        const tplName = String(args.name ?? "").trim();
+        const tplContent = String(args.content ?? "").trim();
+        const rawType = String(args.template_type ?? "escrito_tramite").trim();
+        const templateType: TemplateType = TEMPLATE_TYPES.includes(
+          rawType as TemplateType
+        )
+          ? (rawType as TemplateType)
+          : "escrito_tramite";
+        const jurisdiction = String(args.jurisdiction ?? "").trim();
+        const description = String(args.description ?? "").trim().slice(0, 500);
+
+        if (tplName.length < 2 || tplContent.length < 10) {
+          return {
+            result: {
+              error:
+                "Indica un nombre (mín. 2 caracteres) y el texto de la plantilla.",
+            },
+            trace: { name, label, summary: "Datos incompletos", ok: false },
+          };
+        }
+
+        const variables = extractTemplateVariables(tplContent);
+        const unknownVars = findUnknownTemplateVariables(
+          tplContent,
+          CORE_TEMPLATE_VARIABLES
+        );
+
+        const { data: created, error: insErr } = await supabase
+          .from("document_templates")
+          .insert({
+            user_id: userId,
+            name: tplName.slice(0, 160),
+            template_type: templateType,
+            jurisdiction,
+            description,
+            source_kind: "text",
+            content: tplContent,
+            variables,
+          })
+          .select("*")
+          .single();
+
+        if (insErr || !created) {
+          return {
+            result: {
+              error:
+                insErr?.code === "42P01" || insErr?.code === "PGRST205"
+                  ? "Falta aplicar la migración 009_templates_and_letterhead.sql en Supabase."
+                  : "No se pudo guardar la plantilla en la base de datos.",
+            },
+            trace: { name, label, summary: "Error al guardar", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            ok: true,
+            template_id: created.id,
+            name: created.name,
+            variables_count: variables.length,
+            unknown_variables: unknownVars,
+            href: `/app/plantillas/${created.id}`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Plantilla «${created.name}» guardada`,
+            ok: true,
+          },
+        };
+      }
+
+      case "generar_escrito_expediente": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "Verifica tu correo electrónico para generar y guardar escritos en expedientes.",
+            },
+            trace: { name, label, summary: "Email sin verificar", ok: false },
+          };
+        }
+
+        const resolvedMatter = await resolveMatterId(
+          supabase,
+          userId,
+          typeof args.matter_id === "string" ? args.matter_id : undefined,
+          typeof args.reference_number === "string"
+            ? args.reference_number
+            : undefined,
+          currentMatterId,
+          typeof args.matter_query === "string" ? args.matter_query : undefined
+        );
+
+        if (!resolvedMatter) {
+          return {
+            result: {
+              error:
+                "No encontré el expediente indicado. Indica la referencia (ej. 2026/0014) o el cliente.",
+            },
+            trace: { name, label, summary: "Expediente no encontrado", ok: false },
+          };
+        }
+
+        let templateId = String(args.template_id ?? "").trim();
+        const templateName = String(args.template_name ?? "").trim();
+        const rawContent = String(args.raw_content ?? "").trim();
+        const extraText = String(args.extra_text ?? "").trim();
+        const customTitle = String(args.custom_title ?? "").trim();
+        const rawType = String(args.template_type ?? "escrito_tramite").trim();
+        const templateType: TemplateType = TEMPLATE_TYPES.includes(
+          rawType as TemplateType
+        )
+          ? (rawType as TemplateType)
+          : "escrito_tramite";
+
+        // Si pidió plantilla por nombre, resolverla dando prioridad a las del despacho
+        if (!templateId && templateName) {
+          const { data: firmData, error: tplErr } = await supabase
+            .from("document_templates")
+            .select("*")
+            .eq("user_id", userId)
+            .is("archived_at", null);
+          const firmTemplates = tplErr
+            ? []
+            : ((firmData ?? []) as DocumentTemplate[]);
+          const allOptions = buildSelectableTemplates(firmTemplates);
+          const qNorm = normalizeSearchText(templateName);
+          const found = allOptions.find((t) =>
+            normalizeSearchText(`${t.name} ${t.description}`).includes(qNorm)
+          );
+          if (found) {
+            templateId = found.id;
+          } else if (!rawContent) {
+            return {
+              result: {
+                error: `No encontré ninguna plantilla llamada «${templateName}».`,
+                available_templates: allOptions.slice(0, 12).map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  origin: t.originLabel,
+                })),
+              },
+              trace: {
+                name,
+                label,
+                summary: "Plantilla no encontrada",
+                ok: false,
+              },
+            };
+          }
+        }
+
+        const generated = await generateAndSaveMatterDocument({
+          supabase,
+          userId,
+          matterId: resolvedMatter.id,
+          templateId: templateId || undefined,
+          customTitle: customTitle || undefined,
+          rawContent: !templateId ? rawContent : undefined,
+          extraText,
+          templateTypeOverride: templateType,
+          createdByAi: true,
+        });
+
+        if (!generated.ok || !generated.document) {
+          return {
+            result: {
+              error: generated.error ?? "No se pudo generar el escrito.",
+            },
+            trace: { name, label, summary: "Error al generar", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            ok: true,
+            matter_reference: resolvedMatter.reference_number,
+            document_id: generated.document.id,
+            document_name: generated.document.name,
+            visibility: "Interno (no visible para el cliente)",
+            missing_count: generated.missingCount ?? 0,
+            missing_tokens: (generated.missingTokens ?? []).slice(0, 15),
+            href: `/app/expedientes/${resolvedMatter.id}?tab=documentos`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Escrito guardado en ${resolvedMatter.reference_number} (${generated.missingCount ?? 0} [COMPLETAR])`,
+            ok: true,
+          },
+        };
+      }
+
+      case "gestionar_portal_cliente": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "Tu correo electrónico no está verificado. Verifícalo antes de gestionar accesos al portal.",
+            },
+            trace: { name, label, summary: "Correo no verificado", ok: false },
+          };
+        }
+
+        const action = String(args.action ?? "crear_acceso").toLowerCase();
+        const clientIdArg =
+          typeof args.client_id === "string" ? args.client_id.trim() : "";
+        const clientNameArg =
+          typeof args.client_name === "string" ? args.client_name.trim() : "";
+        const portalEmailArg =
+          typeof args.portal_email === "string"
+            ? args.portal_email.trim().toLowerCase()
+            : "";
+
+        const { data: clientsData } = await supabase
+          .from("clients")
+          .select("*")
+          .eq("user_id", userId);
+
+        const allClients = ((clientsData ?? []) as Client[]).filter(
+          (c) => !c.deleted_at
+        );
+
+        const target = clientIdArg
+          ? allClients.find((c) => c.id === clientIdArg)
+          : allClients.find((c) =>
+              normalizeSearchText(c.full_name).includes(
+                normalizeSearchText(clientNameArg)
+              )
+            );
+
+        if (!target) {
+          return {
+            result: {
+              error: `No encontré ningún cliente que coincida con "${clientNameArg || clientIdArg}".`,
+            },
+            trace: { name, label, summary: "Cliente no encontrado", ok: false },
+          };
+        }
+
+        if (action === "estado") {
+          return {
+            result: {
+              client_name: target.full_name,
+              portal_enabled: Boolean(target.portal_enabled),
+              activated: Boolean(target.portal_user_id),
+              portal_email: target.portal_email || target.email,
+              invite_code: target.portal_invite_code || null,
+            },
+            trace: {
+              name,
+              label,
+              summary: `Estado del portal de ${target.full_name}`,
+              ok: true,
+            },
+          };
+        }
+
+        if (action === "desactivar" || action === "reactivar") {
+          const nextEnabled = action === "reactivar";
+          await supabase
+            .from("clients")
+            .update({ portal_enabled: nextEnabled })
+            .eq("id", target.id)
+            .eq("user_id", userId);
+
+          return {
+            result: {
+              ok: true,
+              client_name: target.full_name,
+              portal_enabled: nextEnabled,
+            },
+            trace: {
+              name,
+              label,
+              summary: nextEnabled
+                ? `Portal reactivado (${target.full_name})`
+                : `Portal desactivado (${target.full_name})`,
+              ok: true,
+            },
+          };
+        }
+
+        // crear_acceso
+        const targetEmail = portalEmailArg || (target.portal_email || target.email || "").trim().toLowerCase();
+        if (targetEmail) {
+          const emailConflict = allClients.find(
+            (c) =>
+              c.id !== target.id &&
+              (c.portal_email ?? "").trim().toLowerCase() === targetEmail
+          );
+          if (emailConflict) {
+            return {
+              result: {
+                error: `El correo ${targetEmail} ya da acceso al portal a otro cliente del despacho (${emailConflict.full_name}). Indica un correo distinto.`,
+              },
+              trace: { name, label, summary: "Correo duplicado", ok: false },
+            };
+          }
+        }
+
+        const code = generateInviteCode();
+        const expiresAt = new Date(
+          Date.now() + 30 * 24 * 60 * 60 * 1000
+        ).toISOString();
+
+        const updatePayload: Record<string, unknown> = {
+          portal_invite_code: code,
+          portal_invite_expires_at: expiresAt,
+          portal_enabled: true,
+          portal_user_id: null,
+          portal_activated_at: null,
+        };
+        if (targetEmail) updatePayload.portal_email = targetEmail;
+
+        const { error: updErr } = await supabase
+          .from("clients")
+          .update(updatePayload)
+          .eq("id", target.id)
+          .eq("user_id", userId);
+
+        if (updErr && (updErr.message ?? "").toLowerCase().includes("portal_email")) {
+          delete updatePayload.portal_email;
+          await supabase
+            .from("clients")
+            .update(updatePayload)
+            .eq("id", target.id)
+            .eq("user_id", userId);
+        }
+
+        const relativeLink = `/login?tipo=cliente&codigo=${encodeURIComponent(code)}`;
+        return {
+          result: {
+            ok: true,
+            client_name: target.full_name,
+            portal_email: targetEmail || null,
+            invite_code: code,
+            invite_link: relativeLink,
+            note: "Lexora no envía el enlace automáticamente: cópialo y envíaselo al cliente por WhatsApp o email.",
+            href: `/app/clientes/${target.id}`,
+          },
+          trace: {
+            name,
+            label,
+            summary: `Acceso creado para ${target.full_name} (${code})`,
+            ok: true,
+          },
+        };
+      }
+
+      case "compartir_en_portal": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "Tu correo electrónico no está verificado. Verifícalo antes de cambiar la visibilidad en el portal.",
+            },
+            trace: { name, label, summary: "Correo no verificado", ok: false },
+          };
+        }
+
+        const targetType = String(args.target_type ?? "documento").toLowerCase();
+        const query = String(args.query ?? "").trim();
+        const contextHint = String(args.client_or_matter_query ?? "").trim();
+        const visible = args.visible !== false;
+
+        if (targetType === "actuacion") {
+          const resolvedMatter = await resolveMatterId(
+            supabase,
+            userId,
+            undefined,
+            undefined,
+            currentMatterId,
+            contextHint || query
+          );
+
+          const { data: actsData } = await supabase
+            .from("matter_activities")
+            .select("*")
+            .eq("user_id", userId)
+            .order("occurred_at", { ascending: false })
+            .limit(80);
+
+          let candidates = (actsData ?? []) as MatterActivity[];
+          if (resolvedMatter) {
+            candidates = candidates.filter(
+              (a) => a.matter_id === resolvedMatter.id
+            );
+          }
+          const qNorm = normalizeSearchText(query);
+          const matched = qNorm
+            ? candidates.find((a) =>
+                normalizeSearchText(`${a.title} ${a.body}`).includes(qNorm)
+              ) ?? candidates[0]
+            : candidates[0];
+
+          if (!matched) {
+            return {
+              result: {
+                error:
+                  "No encontré ninguna actuación que coincida para cambiar su visibilidad en el portal.",
+              },
+              trace: { name, label, summary: "Actuación no localizada", ok: false },
+            };
+          }
+
+          await supabase
+            .from("matter_activities")
+            .update({ visible_to_client: visible })
+            .eq("id", matched.id)
+            .eq("user_id", userId);
+
+          return {
+            result: {
+              ok: true,
+              activity_id: matched.id,
+              title: matched.title,
+              visible_to_client: visible,
+              href: `/app/expedientes/${matched.matter_id}?tab=actuaciones`,
+            },
+            trace: {
+              name,
+              label,
+              summary: visible
+                ? `Actuación visible al cliente: ${matched.title}`
+                : `Actuación pasada a interna: ${matched.title}`,
+              ok: true,
+            },
+          };
+        }
+
+        // target_type === "documento"
+        const [{ data: docsData }, { data: clientsData }, { data: mattersData }] =
+          await Promise.all([
+            supabase
+              .from("documents")
+              .select("*")
+              .eq("user_id", userId)
+              .order("created_at", { ascending: false })
+              .limit(120),
+            supabase
+              .from("clients")
+              .select("id, full_name")
+              .eq("user_id", userId),
+            supabase
+              .from("matters")
+              .select("id, client_id, reference_number, title")
+              .eq("user_id", userId),
+          ]);
+
+        const clientMap = new Map(
+          (clientsData ?? []).map((c) => [c.id, c.full_name])
+        );
+        const matterMap = new Map(
+          (mattersData ?? []).map((m) => [m.id, m])
+        );
+
+        const qNorm = normalizeSearchText(query);
+        const ctxNorm = normalizeSearchText(contextHint);
+
+        const candidates = ((docsData ?? []) as DocumentRecord[]).filter(
+          (d) => !d.deleted_at
+        );
+
+        const matchedDoc = candidates.find((d) => {
+          const m = d.matter_id ? matterMap.get(d.matter_id) : undefined;
+          const cName =
+            (d.client_id ? clientMap.get(d.client_id) : "") ||
+            (m ? clientMap.get(m.client_id) : "") ||
+            "";
+          const docOk = !qNorm || normalizeSearchText(d.name).includes(qNorm);
+          const ctxOk =
+            !ctxNorm ||
+            normalizeSearchText(
+              `${cName} ${m?.reference_number ?? ""} ${m?.title ?? ""}`
+            ).includes(ctxNorm);
+          return docOk && ctxOk;
+        });
+
+        if (!matchedDoc) {
+          return {
+            result: {
+              error: `No encontré ningún documento que coincida con "${query}"${
+                contextHint ? ` para "${contextHint}"` : ""
+              }.`,
+            },
+            trace: { name, label, summary: "Documento no localizado", ok: false },
+          };
+        }
+
+        await supabase
+          .from("documents")
+          .update({ shared_with_client: visible })
+          .eq("id", matchedDoc.id)
+          .eq("user_id", userId);
+
+        return {
+          result: {
+            ok: true,
+            document_id: matchedDoc.id,
+            document_name: matchedDoc.name,
+            shared_with_client: visible,
+            href: matchedDoc.matter_id
+              ? `/app/expedientes/${matchedDoc.matter_id}?tab=documentos`
+              : "/app/documentos",
+          },
+          trace: {
+            name,
+            label,
+            summary: visible
+              ? `Documento compartido: ${matchedDoc.name}`
+              : `Documento pasado a interno: ${matchedDoc.name}`,
             ok: true,
           },
         };

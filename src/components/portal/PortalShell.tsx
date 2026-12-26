@@ -5,12 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Briefcase,
+  FileSignature,
   FileText,
+  Link2,
   Loader2,
   LogOut,
   Menu,
   MessageSquare,
+  Receipt,
   Settings,
+  Sparkles,
   User,
   X,
 } from "lucide-react";
@@ -19,11 +23,49 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { signOutAction } from "@/app/actions/auth";
 
-const PORTAL_NAV_ITEMS = [
-  { label: "Mis expedientes", href: "/portal", icon: Briefcase },
-  { label: "Documentos", href: "/portal/documentos", icon: FileText },
-  { label: "Hablar con mi abogado", href: "/portal/mensajes", icon: MessageSquare },
-  { label: "Mi perfil", href: "/portal/perfil", icon: User },
+interface PortalNavItem {
+  label: string;
+  href: string;
+  icon: typeof Briefcase;
+  badgeKey?: "signatures" | "messages";
+}
+
+const PORTAL_NAV_GROUPS: Array<{ title: string; items: PortalNavItem[] }> = [
+  {
+    title: "Mi espacio",
+    items: [
+      { label: "Mis asuntos", href: "/portal", icon: Briefcase },
+      { label: "Documentos", href: "/portal/documentos", icon: FileText },
+      {
+        label: "Documentos para firmar",
+        href: "/portal/firmas",
+        icon: FileSignature,
+        badgeKey: "signatures",
+      },
+      { label: "Facturas", href: "/portal/facturas", icon: Receipt },
+    ],
+  },
+  {
+    title: "Comunicación e IA",
+    items: [
+      {
+        label: "Hablar con mi abogado",
+        href: "/portal/mensajes",
+        icon: MessageSquare,
+        badgeKey: "messages",
+      },
+      { label: "Asistente IA", href: "/portal/asistente", icon: Sparkles },
+      {
+        label: "Conector Claude/ChatGPT",
+        href: "/portal/conector",
+        icon: Link2,
+      },
+    ],
+  },
+  {
+    title: "Cuenta",
+    items: [{ label: "Mi cuenta", href: "/portal/perfil", icon: User }],
+  },
 ];
 
 interface PortalShellProps {
@@ -32,15 +74,21 @@ interface PortalShellProps {
   userEmail: string;
   avatarUrl?: string;
   emailVerified?: boolean;
+  unreadMessagesCount?: number;
+  pendingSignaturesCount?: number;
   children: ReactNode;
 }
 
 function getPortalSectionTitle(pathname: string): string {
-  if (pathname === "/portal") return "Portal del cliente";
+  if (pathname === "/portal") return "Mis asuntos";
   if (pathname.startsWith("/portal/expedientes")) return "Detalle del asunto";
-  if (pathname.startsWith("/portal/documentos")) return "Documentos compartidos";
+  if (pathname.startsWith("/portal/documentos")) return "Documentos";
+  if (pathname.startsWith("/portal/firmas")) return "Documentos para firmar";
+  if (pathname.startsWith("/portal/facturas")) return "Facturas y provisiones";
   if (pathname.startsWith("/portal/mensajes")) return "Hablar con mi abogado";
-  if (pathname.startsWith("/portal/perfil")) return "Mi perfil";
+  if (pathname.startsWith("/portal/asistente")) return "Asistente IA";
+  if (pathname.startsWith("/portal/conector")) return "Conector Claude/ChatGPT";
+  if (pathname.startsWith("/portal/perfil")) return "Mi cuenta";
   return "Portal del cliente";
 }
 
@@ -50,6 +98,8 @@ export function PortalShell({
   userEmail,
   avatarUrl = "",
   emailVerified = true,
+  unreadMessagesCount = 0,
+  pendingSignaturesCount = 0,
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
@@ -99,42 +149,61 @@ export function PortalShell({
   const renderNav = (onNavigate?: () => void) => (
     <nav
       aria-label="Navegación del portal"
-      className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
     >
-      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
-        Tu área de cliente
-      </p>
-      {PORTAL_NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const active =
-          item.href === "/portal"
-            ? pathname === "/portal" || pathname.startsWith("/portal/expedientes")
-            : pathname.startsWith(item.href);
+      {PORTAL_NAV_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-1">
+          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+            {group.title}
+          </p>
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === "/portal"
+                ? pathname === "/portal" ||
+                  pathname.startsWith("/portal/expedientes")
+                : pathname.startsWith(item.href);
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] px-3 py-2.5 text-sm font-medium transition-colors min-h-[42px] ${
-              active
-                ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
-                : "border border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
-            }`}
-          >
-            <Icon
-              className={`h-4 w-4 shrink-0 ${
-                active
-                  ? "text-[var(--dd-primary)]"
-                  : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
-              }`}
-              aria-hidden="true"
-            />
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+            const badgeCount =
+              item.badgeKey === "signatures"
+                ? pendingSignaturesCount
+                : item.badgeKey === "messages"
+                ? unreadMessagesCount
+                : 0;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={`group flex items-center justify-between gap-2 rounded-[var(--dd-radius-md)] px-3 py-2 text-sm font-medium transition-colors min-h-[40px] ${
+                  active
+                    ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
+                    : "border border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? "text-[var(--dd-primary)]"
+                        : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {badgeCount > 0 && (
+                  <span className="shrink-0 rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--dd-text-on-primary)] tabular-nums">
+                    {badgeCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 
@@ -147,7 +216,7 @@ export function PortalShell({
             <LexoraLogo />
           </Link>
           <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--dd-primary-text-on-soft)]">
-            Cliente
+            Portal
           </span>
         </div>
 
@@ -173,7 +242,7 @@ export function PortalShell({
                 {clientName}
               </p>
               <p className="truncate text-xs text-[var(--dd-text-muted)]">
-                Portal de cliente
+                Mi cuenta
               </p>
             </div>
             <Settings

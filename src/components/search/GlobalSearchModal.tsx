@@ -151,7 +151,15 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar cliente, teléfono, nº de expediente, autos o texto de un documento..."
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && query.trim().length > 0) {
+                    e.preventDefault();
+                    navigateTo(
+                      `/app/expedientes?q=${encodeURIComponent(query.trim())}`
+                    );
+                  }
+                }}
+                placeholder="Buscar expediente, autos, contrario, cliente o documento..."
                 className="flex-1 bg-transparent text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:outline-none"
               />
               <button
@@ -298,7 +306,9 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
             </div>
 
             <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-4 py-2 text-[11px] text-[var(--dd-text-muted)]">
-              <span>Pulsa sobre un documento para abrirlo al instante</span>
+              <span>
+                Pulsa Intro para abrir la lista de expedientes filtrada (en curso)
+              </span>
               <span>Esc para cerrar</span>
             </div>
           </div>

@@ -39,48 +39,48 @@ export default async function DashboardPage() {
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const [
-    clientsCountRes,
-    mattersCountRes,
-    documentsCountRes,
-    pendingDeadlinesRes,
-    recentMattersRes,
-    recentDocsRes,
     clientsListRes,
-    allMattersRefRes,
+    allMattersRes,
+    allDocsRes,
+    pendingDeadlinesRes,
   ] = await Promise.all([
-    supabase
-      .from("clients")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "active"),
+    supabase.from("clients").select("*"),
     supabase
       .from("matters")
-      .select("*", { count: "exact", head: true })
-      .in("status", ["abierto", "en_tramite", "suspendido"]),
-    supabase.from("documents").select("*", { count: "exact", head: true }),
+      .select("*")
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("documents")
+      .select("*")
+      .order("created_at", { ascending: false }),
     supabase
       .from("deadlines")
       .select("*")
       .eq("status", "pendiente")
       .order("due_date", { ascending: true }),
-    supabase
-      .from("matters")
-      .select("*")
-      .order("updated_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("documents")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase.from("clients").select("id, full_name"),
-    supabase.from("matters").select("id, reference_number"),
   ]);
 
-  const clientMap = new Map(
-    (clientsListRes.data ?? []).map((c) => [c.id, c.full_name])
+  const activeClients = ((clientsListRes.data ?? []) as Array<{
+    id: string;
+    full_name: string;
+    status: string;
+    deleted_at?: string | null;
+  }>).filter((c) => !c.deleted_at);
+
+  const nonTrashedMatters = ((allMattersRes.data ?? []) as Matter[]).filter(
+    (m) => !m.deleted_at
   );
+
+  const activeClientsCount = activeClients.filter(
+    (c) => c.status === "active"
+  ).length;
+  const activeMattersCount = nonTrashedMatters.filter((m) =>
+    ["abierto", "en_tramite", "suspendido"].includes(m.status)
+  ).length;
+
+  const clientMap = new Map(activeClients.map((c) => [c.id, c.full_name]));
   const matterRefMap = new Map(
-    (allMattersRefRes.data ?? []).map((m) => [m.id, m.reference_number])
+    nonTrashedMatters.map((m) => [m.id, m.reference_number])
   );
 
   const pendingDeadlines = (pendingDeadlinesRes.data ?? []) as Deadline[];
@@ -92,8 +92,11 @@ export default async function DashboardPage() {
     return delta >= 0 && delta <= 7;
   }).length;
 
-  const recentMatters = (recentMattersRes.data ?? []) as Matter[];
-  const recentDocs = (recentDocsRes.data ?? []) as DocumentRecord[];
+  const nonTrashedDocs = ((allDocsRes.data ?? []) as DocumentRecord[]).filter(
+    (d) => !d.deleted_at
+  );
+  const recentMatters = nonTrashedMatters.slice(0, 5);
+  const recentDocs = nonTrashedDocs.slice(0, 5);
 
   const firstName =
     profile?.first_name ||
@@ -103,14 +106,14 @@ export default async function DashboardPage() {
   const kpis = [
     {
       label: "Clientes activos",
-      value: clientsCountRes.count ?? 0,
+      value: activeClientsCount,
       href: "/app/clientes",
       icon: Users,
       accent: "text-[var(--dd-primary)]",
     },
     {
       label: "Expedientes en curso",
-      value: mattersCountRes.count ?? 0,
+      value: activeMattersCount,
       href: "/app/expedientes",
       icon: Briefcase,
       accent: "text-[var(--dd-info)]",
@@ -124,7 +127,7 @@ export default async function DashboardPage() {
     },
     {
       label: "Documentos archivados",
-      value: documentsCountRes.count ?? 0,
+      value: nonTrashedDocs.length,
       href: "/app/documentos",
       icon: FileText,
       accent: "text-[var(--dd-success)]",

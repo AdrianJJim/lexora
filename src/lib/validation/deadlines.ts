@@ -24,6 +24,7 @@ export const deadlineSchema = z.object({
   calculationBasis: z.string().trim().max(1500).optional().default(""),
   priority: z.enum(["baja", "media", "alta", "urgente"]).default("media"),
   notes: z.string().trim().max(2000).optional().default(""),
+  visibleToClient: z.boolean().optional().default(false),
 });
 
-export type DeadlineFormInput = z.infer<typeof deadlineSchema>;
+export type DeadlineFormInput = z.input<typeof deadlineSchema>;

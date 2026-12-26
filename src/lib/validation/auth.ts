@@ -92,6 +92,18 @@ export const profileUpdateSchema = z.object({
     .max(40, "El número de colegiado es demasiado largo.")
     .optional()
     .default(""),
+  barAssociation: z
+    .string()
+    .trim()
+    .max(120, "El nombre del colegio es demasiado largo.")
+    .optional()
+    .default(""),
+  firmCity: z
+    .string()
+    .trim()
+    .max(80, "El nombre de la ciudad es demasiado largo.")
+    .optional()
+    .default(""),
 });
 
 export const changePasswordSchema = z

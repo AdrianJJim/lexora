@@ -87,14 +87,14 @@ export function DocumentCategoryBadge({
 
 export function ActivityTypeBadge({ type }: { type: ActivityType }) {
   const tone: Tone =
-    type === "notificacion"
+    type === "notificacion" || type === "vista"
       ? "warning"
       : type === "ia"
       ? "primary"
-      : type === "escrito"
+      : type === "escrito" || type === "resolucion" || type === "email"
       ? "info"
-      : type === "llamada"
+      : type === "llamada" || type === "reunion"
       ? "success"
       : "neutral";
-  return <Badge tone={tone}>{ACTIVITY_TYPE_LABELS[type]}</Badge>;
+  return <Badge tone={tone}>{ACTIVITY_TYPE_LABELS[type] ?? type}</Badge>;
 }

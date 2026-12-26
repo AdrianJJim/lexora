@@ -26,6 +26,8 @@ import type { SimpleMatterOption } from "@/components/documents/DocumentUploadMo
 
 interface LecCalculatorCardProps {
   matters: SimpleMatterOption[];
+  defaultMatterId?: string;
+  defaultJurisdiction?: Jurisdiction;
   onSaved: () => void;
 }
 
@@ -35,9 +37,12 @@ function getTodayIso(): string {
 
 export function LecCalculatorCard({
   matters,
+  defaultMatterId = "",
+  defaultJurisdiction = "civil",
   onSaved,
 }: LecCalculatorCardProps) {
-  const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("civil");
+  const [jurisdiction, setJurisdiction] =
+    useState<Jurisdiction>(defaultJurisdiction);
   const [notificationDate, setNotificationDate] = useState(getTodayIso);
   const [amount, setAmount] = useState(20);
   const [unit, setUnit] = useState<DeadlineUnit>("habiles");
@@ -48,7 +53,7 @@ export function LecCalculatorCard({
 
   // Guardar en expediente
   const [saveTitle, setSaveTitle] = useState("Contestación a la demanda");
-  const [saveMatterId, setSaveMatterId] = useState("");
+  const [saveMatterId, setSaveMatterId] = useState(defaultMatterId);
   const [savePriority, setSavePriority] = useState<Priority>("alta");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);

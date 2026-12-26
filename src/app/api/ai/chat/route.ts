@@ -66,7 +66,7 @@ function parseDirectOpenIntent(rawMessage: string): DirectOpenIntent | null {
   }
 
   const sectionMatch =
-    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+)?(inicio|clientes|expedientes|documentos|plazos|perfil)$/i.exec(
+    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+|las\s+)?(inicio|clientes|expedientes|plantillas|documentos|plazos|perfil|membrete)$/i.exec(
       msg
     );
   if (sectionMatch) {
@@ -382,9 +382,13 @@ REGLAS ESTRICTAS:
    - Para dar de alta un cliente nuevo ("crear_cliente") son OBLIGATORIOS exactamente los mismos datos que en el formulario de Lexora: **Nombre o razón social** y **DNI / CIF / NIE** real. Si falta alguno, pídeselo al usuario antes de llamar a la herramienta y NUNCA inventes un DNI/CIF. La herramienta comprobará automáticamente la letra/dígito de control oficial y que no exista ya otro cliente con ese mismo documento; si falla, explica claramente el motivo al usuario.
    - Para crear un expediente nuevo ("crear_expediente") necesitas **Título del asunto** y **Cliente** (si el cliente no existe todavía, pide también su **DNI / CIF / NIE** válido).
    - Para crear un plazo/tarea ("crear_plazo_o_tarea") necesitas título y fecha válida (AAAA-MM-DD); para anotar una actuación ("anotar_actuacion"), el expediente y un título claro.
-4. Si el usuario pide abrir, ir a o ver en pantalla un expediente, cliente o sección existente (ej. "abre el expediente 2026/0011"), usa la herramienta "abrir_ficha". Si dice simplemente "abre un expediente" de forma ambigua, aclara si desea ver uno existente (muéstrale los más recientes) o crear uno nuevo (pide cliente y asunto).
-5. Responde siempre en español profesional, claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
-6. Recuerda brevemente al dar plazos o borradores que son orientativos y conviene revisarlos.`;
+4. Si el usuario pide abrir, ir a o ver en pantalla un expediente, cliente o sección existente (ej. "abre el expediente 2026/0011" o "abre plantillas"), usa la herramienta "abrir_ficha". Si dice simplemente "abre un expediente" de forma ambigua, aclara si desea ver uno existente (muéstrale los más recientes) o crear uno nuevo (pide cliente y asunto).
+5. PLANTILLAS Y ESCRITOS:
+   - Puedes listar ("listar_plantillas"), leer ("leer_plantilla"), crear plantillas de texto ("crear_plantilla") y generar escritos en Word (.docx) en un expediente ("generar_escrito_expediente") guardándolos en Documentos como «Interno» y anotándolos en la bitácora.
+   - Si el usuario pide un escrito y existe plantilla del despacho o común adecuada, úsala; si no hay plantilla, lee el expediente y su memoria y redacta el borrador con "generar_escrito_expediente" usando raw_content (se guardará en Word con el membrete del despacho).
+   - Recuerda que subir plantillas en Word (.docx) se hace desde la pantalla Plantillas (/app/plantillas); la IA no puede subir archivos .docx por el usuario.
+6. Responde siempre en español profesional, claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
+7. Recuerda brevemente al dar plazos o borradores que son orientativos y conviene revisarlos enteros antes de firmarlos y presentarlos.`;
 
     const contents: Content[] = [
       ...historyContents,
@@ -455,7 +459,11 @@ REGLAS ESTRICTAS:
           (callName === "anotar_actuacion" ||
             callName === "crear_plazo_o_tarea" ||
             callName === "crear_cliente" ||
-            callName === "crear_expediente")
+            callName === "crear_expediente" ||
+            callName === "crear_plantilla" ||
+            callName === "generar_escrito_expediente" ||
+            callName === "gestionar_portal_cliente" ||
+            callName === "compartir_en_portal")
         ) {
           mutatedData = true;
         }

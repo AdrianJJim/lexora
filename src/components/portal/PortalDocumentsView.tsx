@@ -52,8 +52,9 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
           Documentos compartidos
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Accede en línea a los escritos, resoluciones o contratos que tu
-          despacho ha compartido contigo.
+          Consulta los documentos que tu despacho ha compartido contigo. Para
+          enviar nueva documentación al despacho, hazla llegar a tu abogado por
+          correo electrónico o WhatsApp.
         </p>
       </div>
 
@@ -156,7 +157,7 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
                   className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
                 >
                   <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                  <span>Abrir archivo</span>
+                  <span>Ver</span>
                 </button>
               </li>
             ))}

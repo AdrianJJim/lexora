@@ -104,41 +104,63 @@ export async function POST(request: Request) {
       );
     }
 
-    const [matterRes, profileRes, activitiesRes, deadlinesRes, docsRes] =
-      await Promise.all([
-        supabase
-          .from("matters")
-          .select("*")
-          .eq("id", matterId)
-          .eq("user_id", user.id)
-          .maybeSingle(),
-        supabase
-          .from("profiles")
-          .select("full_name, firm_name, bar_number")
-          .eq("id", user.id)
-          .maybeSingle(),
-        supabase
-          .from("matter_activities")
-          .select("activity_type, title, body, occurred_at")
-          .eq("matter_id", matterId)
-          .eq("user_id", user.id)
-          .order("occurred_at", { ascending: false })
-          .limit(10),
-        supabase
-          .from("deadlines")
-          .select("title, item_type, due_date, grace_date, status")
-          .eq("matter_id", matterId)
-          .eq("user_id", user.id)
-          .order("due_date", { ascending: true })
-          .limit(10),
-        supabase
-          .from("documents")
-          .select("name, category, ai_analysis")
-          .eq("matter_id", matterId)
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(10),
-      ]);
+    const [
+      matterRes,
+      profileRes,
+      activitiesRes,
+      deadlinesRes,
+      docsRes,
+      partiesRes,
+      instancesRes,
+    ] = await Promise.all([
+      supabase
+        .from("matters")
+        .select("*")
+        .eq("id", matterId)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name, firm_name, bar_number")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("matter_activities")
+        .select("activity_type, title, body, occurred_at")
+        .eq("matter_id", matterId)
+        .eq("user_id", user.id)
+        .order("occurred_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("deadlines")
+        .select("title, item_type, due_date, grace_date, status")
+        .eq("matter_id", matterId)
+        .eq("user_id", user.id)
+        .order("due_date", { ascending: true })
+        .limit(10),
+      supabase
+        .from("documents")
+        .select("name, category, ai_analysis")
+        .eq("matter_id", matterId)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("matter_parties")
+        .select("role, full_name, external_reference, notes")
+        .eq("matter_id", matterId)
+        .eq("user_id", user.id)
+        .limit(20),
+      supabase
+        .from("matter_instances")
+        .select(
+          "stage_type, court, case_number, is_current, outcome, costs_ruling, is_final"
+        )
+        .eq("matter_id", matterId)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
 
     const matter = matterRes.data as Matter | null;
     if (!matter) {
@@ -177,6 +199,10 @@ export async function POST(request: Request) {
           titulo: matter.title,
           jurisdiccion:
             JURISDICTION_LABELS[matter.jurisdiction] ?? matter.jurisdiction,
+          materia: matter.subject_area ?? "",
+          tipo_procedimiento: matter.procedure_type ?? "",
+          posicion_cliente: matter.client_position ?? "",
+          cuantia_eur: matter.claim_amount ?? null,
           estado: MATTER_STATUS_LABELS[matter.status] ?? matter.status,
           organo_judicial: matter.court,
           autos: matter.case_number,
@@ -185,8 +211,14 @@ export async function POST(request: Request) {
           parte_contraria: matter.opposing_party,
           letrado_contrario: matter.opposing_counsel,
           procurador: matter.procurator,
+          responsable: matter.responsible_name ?? "",
           antecedentes: matter.description,
+          memoria_hechos_relevantes: matter.ai_facts ?? "",
+          memoria_estrategia: matter.ai_strategy ?? "",
+          instrucciones_ia_asunto: matter.ai_instructions ?? "",
         },
+        partes_intervinientes: partiesRes.error ? [] : partiesRes.data ?? [],
+        instancias: instancesRes.error ? [] : instancesRes.data ?? [],
         ultimas_actuaciones: activities,
         plazos_y_tareas: deadlines,
         documentos: docs.map((d) => ({

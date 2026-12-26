@@ -3,8 +3,25 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import type { Jurisdiction, Matter, MatterStatus } from "@/types/database";
+import {
+  Briefcase,
+  Download,
+  Lock,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import type {
+  Jurisdiction,
+  Matter,
+  MatterCustomFieldDefinition,
+  MatterStatus,
+} from "@/types/database";
 import {
   ACTIVE_MATTER_STATUSES,
   formatShortDate,
@@ -12,74 +29,144 @@ import {
   MATTER_STATUS_LABELS,
   normalizeSearchText,
 } from "@/lib/crm/constants";
+import { buildMattersExcelCsv, downloadCsvFile } from "@/lib/crm/csv";
 import { MatterStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
-import { deleteMatterAction } from "@/app/actions/matters";
+import { MatterCustomFieldsModal } from "@/components/matters/MatterCustomFieldsModal";
+import {
+  MatterCleanupModal,
+  type CleanupMatterSource,
+} from "@/components/matters/MatterCleanupModal";
+import {
+  deleteMatterAction,
+  restoreMatterAction,
+  trashMatterAction,
+} from "@/app/actions/matters";
 import type { SimpleClientOption } from "@/components/documents/DocumentUploadModal";
 
-export interface MatterListItem extends Matter {
-  client_name: string;
+export interface MatterListItem extends CleanupMatterSource {
+  archived_cases_search?: string;
 }
 
 interface MattersManagerProps {
   matters: MatterListItem[];
   clients: SimpleClientOption[];
+  customFieldDefs?: MatterCustomFieldDefinition[];
+  defaultResponsibleName?: string;
+  initialQuery?: string;
 }
 
-export function MattersManager({ matters, clients }: MattersManagerProps) {
+export function MattersManager({
+  matters,
+  clients,
+  customFieldDefs = [],
+  defaultResponsibleName = "",
+  initialQuery = "",
+}: MattersManagerProps) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [primaryTab, setPrimaryTab] = useState<"active" | "trash">("active");
+  const [query, setQuery] = useState(initialQuery);
   const [statusFilter, setStatusFilter] = useState<
     "in_progress" | "all" | MatterStatus
   >("in_progress");
   const [jurisdictionFilter, setJurisdictionFilter] = useState<
     "all" | Jurisdiction
   >("all");
+  const [customFieldKey, setCustomFieldKey] = useState("");
+  const [customFieldValue, setCustomFieldValue] = useState("");
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingMatter, setEditingMatter] = useState<Matter | null>(null);
-  const [deletingMatter, setDeletingMatter] = useState<MatterListItem | null>(
+  const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+
+  const [trashingMatter, setTrashingMatter] = useState<MatterListItem | null>(
     null
   );
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [permanentDeletingMatter, setPermanentDeletingMatter] =
+    useState<MatterListItem | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const { activeMatters, trashedMatters } = useMemo(() => {
+    const active: MatterListItem[] = [];
+    const trashed: MatterListItem[] = [];
+    for (const m of matters) {
+      if (m.deleted_at) trashed.push(m);
+      else active.push(m);
+    }
+    return { activeMatters: active, trashedMatters: trashed };
+  }, [matters]);
 
   const hasCustomFilters =
     query.trim() !== "" ||
     statusFilter !== "in_progress" ||
-    jurisdictionFilter !== "all";
+    jurisdictionFilter !== "all" ||
+    (customFieldKey !== "" && customFieldValue.trim() !== "");
 
   const filtered = useMemo(() => {
+    const source = primaryTab === "trash" ? trashedMatters : activeMatters;
     const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
 
-    return matters.filter((m) => {
-      if (
-        statusFilter === "in_progress" &&
-        !ACTIVE_MATTER_STATUSES.includes(m.status)
-      ) {
-        return false;
+    return source.filter((m) => {
+      if (primaryTab === "active") {
+        if (
+          statusFilter === "in_progress" &&
+          !ACTIVE_MATTER_STATUSES.includes(m.status)
+        ) {
+          return false;
+        }
+        if (
+          statusFilter !== "in_progress" &&
+          statusFilter !== "all" &&
+          m.status !== statusFilter
+        ) {
+          return false;
+        }
       }
-      if (
-        statusFilter !== "in_progress" &&
-        statusFilter !== "all" &&
-        m.status !== statusFilter
-      ) {
-        return false;
-      }
+
       if (
         jurisdictionFilter !== "all" &&
         m.jurisdiction !== jurisdictionFilter
       ) {
         return false;
       }
+
+      if (customFieldKey && customFieldValue.trim() !== "") {
+        const rawVal = m.custom_fields?.[customFieldKey];
+        const normExpected = normalizeSearchText(customFieldValue);
+        if (typeof rawVal === "boolean") {
+          const boolStr = rawVal ? "si" : "no";
+          if (boolStr !== normExpected) return false;
+        } else {
+          if (!normalizeSearchText(String(rawVal ?? "")).includes(normExpected)) {
+            return false;
+          }
+        }
+      }
+
       if (tokens.length === 0) return true;
 
       const hay = normalizeSearchText(
-        `${m.reference_number} ${m.title} ${m.client_name} ${m.court} ${m.case_number} ${m.opposing_party} ${m.procedural_phase}`
+        `${m.reference_number} ${m.title} ${m.client_name} ${m.court} ${
+          m.case_number
+        } ${m.nig} ${m.opposing_party} ${m.procedural_phase} ${
+          m.subject_area ?? ""
+        } ${m.responsible_name ?? ""} ${m.archived_cases_search ?? ""}`
       );
       return tokens.every((token) => hay.includes(token));
     });
-  }, [matters, query, statusFilter, jurisdictionFilter]);
+  }, [
+    primaryTab,
+    activeMatters,
+    trashedMatters,
+    query,
+    statusFilter,
+    jurisdictionFilter,
+    customFieldKey,
+    customFieldValue,
+  ]);
 
   function openNew() {
     setEditingMatter(null);
@@ -95,51 +182,165 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
     setQuery("");
     setStatusFilter("in_progress");
     setJurisdictionFilter("all");
+    setCustomFieldKey("");
+    setCustomFieldValue("");
   }
 
-  async function handleConfirmDelete() {
-    if (!deletingMatter) return;
-    setDeleting(true);
-    setDeleteError(null);
+  function handleExportExcel() {
+    const csv = buildMattersExcelCsv(activeMatters, customFieldDefs);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`lexora-expedientes-${stamp}.csv`, csv);
+  }
+
+  async function handleConfirmTrash() {
+    if (!trashingMatter) return;
+    setBusyId(trashingMatter.id);
+    setActionError(null);
     try {
-      const result = await deleteMatterAction(deletingMatter.id);
+      const result = await trashMatterAction(trashingMatter.id);
       if (!result.ok) {
-        setDeleteError(result.error ?? "No se pudo eliminar el expediente.");
+        setActionError(
+          result.error ?? "No se pudo enviar el expediente a la papelera."
+        );
         return;
       }
-      setDeletingMatter(null);
+      setTrashingMatter(null);
       router.refresh();
     } finally {
-      setDeleting(false);
+      setBusyId(null);
+    }
+  }
+
+  async function handleRestore(matterId: string) {
+    setBusyId(matterId);
+    setActionError(null);
+    try {
+      const result = await restoreMatterAction(matterId);
+      if (!result.ok) {
+        setActionError(result.error ?? "No se pudo restaurar el expediente.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmPermanentDelete() {
+    if (!permanentDeletingMatter) return;
+    setBusyId(permanentDeletingMatter.id);
+    setActionError(null);
+    try {
+      const result = await deleteMatterAction(permanentDeletingMatter.id);
+      if (!result.ok) {
+        setActionError(result.error ?? "No se pudo eliminar definitivamente.");
+        return;
+      }
+      setPermanentDeletingMatter(null);
+      router.refresh();
+    } finally {
+      setBusyId(null);
     }
   }
 
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Expedientes
           </h1>
           <p className="text-sm text-[var(--dd-text-secondary)]">
-            Cada asunto centraliza cliente, órgano judicial, bitácora de actuaciones, archivos y plazos.
+            Por defecto muestra asuntos en curso. Cada ficha reúne partes,
+            instancias, bitácora, plazos, documentos, economía y mensajes.
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <span>Exportar a Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCustomFieldsOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
+            <span>Campos propios</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCleanupOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <span>Limpiar expedientes</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Abrir expediente</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Pestañas Expedientes / Papelera (30 días) */}
+      <div
+        role="tablist"
+        aria-label="Vistas de expedientes"
+        className="flex flex-wrap items-center gap-1 border-b border-[var(--dd-border)]"
+      >
         <button
           type="button"
-          onClick={openNew}
-          className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+          role="tab"
+          aria-selected={primaryTab === "active"}
+          onClick={() => setPrimaryTab("active")}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            primaryTab === "active"
+              ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+              : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+          }`}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Abrir expediente</span>
+          <span>Expedientes</span>
+          <span className="rounded-[var(--dd-radius-full)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs text-[var(--dd-text-muted)] tabular-nums">
+            {activeMatters.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={primaryTab === "trash"}
+          onClick={() => setPrimaryTab("trash")}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            primaryTab === "trash"
+              ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+              : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+          }`}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Papelera (30 días)</span>
+          <span className="rounded-[var(--dd-radius-full)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs text-[var(--dd-text-muted)] tabular-nums">
+            {trashedMatters.length}
+          </span>
         </button>
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1 max-w-[460px]">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:flex-wrap">
+        <div className="relative flex-1 min-w-[260px] max-w-[460px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
             aria-hidden="true"
@@ -148,44 +349,52 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Título, referencia, autos, juzgado, contrario o cliente..."
+            placeholder="Título, número, autos, contrario o cliente..."
             aria-label="Buscar expedientes"
             className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] py-2.5 pl-10 pr-3.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-              Estado:
-            </span>
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as "in_progress" | "all" | MatterStatus
-                )
-              }
-              aria-label="Filtrar por estado"
-              className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
-            >
-              <option value="in_progress" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
-                En curso
-              </option>
-              <option value="all" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
-                Todos los estados
-              </option>
-              {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
+          {primaryTab === "active" && (
+            <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+                Estado:
+              </span>
+              <select
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(
+                    e.target.value as "in_progress" | "all" | MatterStatus
+                  )
+                }
+                aria-label="Filtrar por estado"
+                className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              >
                 <option
-                  key={key}
-                  value={key}
+                  value="in_progress"
                   className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
                 >
-                  {label}
+                  En curso
                 </option>
-              ))}
-            </select>
-          </label>
+                <option
+                  value="all"
+                  className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
+                >
+                  Todos los estados
+                </option>
+                {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
+                  <option
+                    key={key}
+                    value={key}
+                    className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
+                  >
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
             <span className="text-xs font-medium text-[var(--dd-text-muted)]">
@@ -199,7 +408,10 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
               aria-label="Filtrar por jurisdicción"
               className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
-              <option value="all" className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]">
+              <option
+                value="all"
+                className="bg-[var(--dd-surface)] text-[var(--dd-text-primary)]"
+              >
                 Todas
               </option>
               {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
@@ -214,6 +426,36 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
             </select>
           </label>
 
+          {customFieldDefs.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 min-h-[40px]">
+              <select
+                value={customFieldKey}
+                onChange={(e) => {
+                  setCustomFieldKey(e.target.value);
+                  setCustomFieldValue("");
+                }}
+                aria-label="Filtrar por campo propio"
+                className="bg-transparent py-2 text-xs font-medium text-[var(--dd-text-secondary)] focus:outline-none"
+              >
+                <option value="">Campo propio...</option>
+                {customFieldDefs.map((f) => (
+                  <option key={f.id} value={f.field_key}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              {customFieldKey && (
+                <input
+                  type="text"
+                  value={customFieldValue}
+                  onChange={(e) => setCustomFieldValue(e.target.value)}
+                  placeholder="Valor..."
+                  className="w-28 border-l border-[var(--dd-border-subtle)] bg-transparent pl-2 text-xs text-[var(--dd-text-primary)] focus:outline-none"
+                />
+              )}
+            </div>
+          )}
+
           {hasCustomFilters && (
             <button
               type="button"
@@ -227,16 +469,23 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
         </div>
       </div>
 
-      {/* Tabla / Vacío */}
-      {deleteError && (
+      {actionError && (
         <div
           role="alert"
           className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-4 py-3 text-sm text-[var(--dd-danger)]"
         >
-          {deleteError}
+          {actionError}
         </div>
       )}
 
+      {primaryTab === "trash" && trashedMatters.length > 0 && (
+        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)] px-4 py-2.5 text-xs text-[var(--dd-warning)]">
+          Los expedientes eliminados permanecen aquí durante 30 días con su
+          bitácora y documentos antes de su borrado definitivo.
+        </div>
+      )}
+
+      {/* Tabla / Vacío */}
       {filtered.length === 0 ? (
         <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-6 py-12 text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-primary)]">
@@ -244,17 +493,21 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
           </div>
           <div className="space-y-1">
             <p className="text-base font-semibold text-[var(--dd-text-primary)]">
-              {matters.length === 0
+              {primaryTab === "trash"
+                ? "La papelera de expedientes está vacía"
+                : activeMatters.length === 0
                 ? "Aún no tienes expedientes abiertos"
                 : "No hay expedientes que coincidan con estos filtros"}
             </p>
             <p className="text-sm text-[var(--dd-text-secondary)]">
-              {matters.length === 0
+              {primaryTab === "trash"
+                ? "Cuando envíes un expediente a la papelera podrás recuperarlo aquí durante 30 días."
+                : activeMatters.length === 0
                 ? "Abre tu primer expediente vinculado a un cliente existente o nuevo."
-                : "Cambia el estado a «Todos los estados» o ajusta la búsqueda."}
+                : "Si buscas un asunto cerrado o archivado, cambia el estado a «Todos los estados»."}
             </p>
           </div>
-          {matters.length === 0 && (
+          {primaryTab === "active" && activeMatters.length === 0 && (
             <button
               type="button"
               onClick={openNew}
@@ -273,10 +526,11 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
-                    <th className="px-4 py-3">Referencia</th>
+                    <th className="px-4 py-3">Número</th>
                     <th className="px-4 py-3">Asunto</th>
                     <th className="px-4 py-3">Cliente</th>
-                    <th className="px-4 py-3">Órgano / Autos</th>
+                    <th className="px-4 py-3">Órgano y autos</th>
+                    <th className="px-4 py-3">Responsable</th>
                     <th className="px-4 py-3">Estado</th>
                     <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
@@ -288,8 +542,16 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
                       className="transition-colors hover:bg-[var(--dd-surface-hover)]/60"
                     >
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums whitespace-nowrap">
-                        <Link href={`/app/expedientes/${matter.id}`}>
-                          {matter.reference_number}
+                        <Link
+                          href={`/app/expedientes/${matter.id}`}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span>{matter.reference_number}</span>
+                          {matter.access_level === "reservado" && (
+                            <span title="Expediente reservado">
+                              <Lock className="h-3 w-3 text-[var(--dd-warning)]" />
+                            </span>
+                          )}
                         </Link>
                       </td>
                       <td className="px-4 py-3.5">
@@ -302,6 +564,9 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
                           </p>
                           <p className="text-xs text-[var(--dd-text-muted)]">
                             {JURISDICTION_LABELS[matter.jurisdiction]}
+                            {matter.subject_area
+                              ? ` · ${matter.subject_area}`
+                              : ""}
                             {matter.procedural_phase
                               ? ` · ${matter.procedural_phase}`
                               : ""}
@@ -326,28 +591,53 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
                           </p>
                         )}
                       </td>
+                      <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)] whitespace-nowrap">
+                        {matter.responsible_name || defaultResponsibleName || "—"}
+                      </td>
                       <td className="px-4 py-3.5">
                         <MatterStatusBadge status={matter.status} />
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(matter)}
-                            aria-label={`Editar ${matter.reference_number}`}
-                            className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingMatter(matter)}
-                            aria-label={`Eliminar ${matter.reference_number}`}
-                            className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
+                        {primaryTab === "trash" ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyId === matter.id}
+                              onClick={() => handleRestore(matter.id)}
+                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-success)] hover:bg-[var(--dd-success)] hover:text-white"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>Restaurar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPermanentDeletingMatter(matter)}
+                              aria-label={`Eliminar definitivamente ${matter.reference_number}`}
+                              className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(matter)}
+                              aria-label={`Editar ${matter.reference_number}`}
+                              className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTrashingMatter(matter)}
+                              aria-label={`Enviar a papelera ${matter.reference_number}`}
+                              className="rounded-[var(--dd-radius-sm)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -380,18 +670,31 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
 
                 <p className="text-xs text-[var(--dd-text-secondary)]">
                   {matter.client_name} · {JURISDICTION_LABELS[matter.jurisdiction]}
+                  {matter.responsible_name
+                    ? ` · ${matter.responsible_name}`
+                    : ""}
                 </p>
 
                 <div className="flex items-center justify-between border-t border-[var(--dd-border-subtle)] pt-2.5 text-xs text-[var(--dd-text-muted)]">
                   <span className="tabular-nums">
                     Act. {formatShortDate(matter.updated_at)}
                   </span>
-                  <Link
-                    href={`/app/expedientes/${matter.id}`}
-                    className="font-semibold text-[var(--dd-primary)]"
-                  >
-                    Abrir ficha
-                  </Link>
+                  {primaryTab === "trash" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRestore(matter.id)}
+                      className="font-semibold text-[var(--dd-success)]"
+                    >
+                      Restaurar
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/app/expedientes/${matter.id}`}
+                      className="font-semibold text-[var(--dd-primary)]"
+                    >
+                      Abrir ficha
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}
@@ -403,6 +706,8 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
         open={drawerOpen}
         matter={editingMatter}
         clients={clients}
+        defaultResponsibleName={defaultResponsibleName}
+        customFieldDefs={customFieldDefs}
         onClose={() => setDrawerOpen(false)}
         onSaved={(newMatterId) => {
           if (!editingMatter && newMatterId) {
@@ -413,14 +718,36 @@ export function MattersManager({ matters, clients }: MattersManagerProps) {
         }}
       />
 
+      <MatterCustomFieldsModal
+        open={customFieldsOpen}
+        onClose={() => setCustomFieldsOpen(false)}
+        fields={customFieldDefs}
+      />
+
+      <MatterCleanupModal
+        open={cleanupOpen}
+        onClose={() => setCleanupOpen(false)}
+        matters={activeMatters}
+      />
+
       <ConfirmDialog
-        open={Boolean(deletingMatter)}
-        title={`¿Eliminar el expediente ${deletingMatter?.reference_number ?? ""}?`}
-        description="Se eliminará el expediente y su bitácora de actuaciones. Los documentos asociados quedarán desvinculados. Esta acción no se puede deshacer."
-        confirmLabel="Sí, eliminar"
-        loading={deleting}
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setDeletingMatter(null)}
+        open={Boolean(trashingMatter)}
+        title={`¿Enviar el expediente ${trashingMatter?.reference_number ?? ""} a la papelera?`}
+        description="El expediente y toda su documentación pasarán a la Papelera y podrás recuperarlos durante 30 días."
+        confirmLabel="Enviar a papelera"
+        loading={Boolean(busyId)}
+        onConfirm={handleConfirmTrash}
+        onCancel={() => setTrashingMatter(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(permanentDeletingMatter)}
+        title={`¿Eliminar definitivamente ${permanentDeletingMatter?.reference_number ?? ""}?`}
+        description="Se borrará permanentemente el expediente y su bitácora. Esta acción no se puede deshacer."
+        confirmLabel="Sí, borrar definitivamente"
+        loading={Boolean(busyId)}
+        onConfirm={handleConfirmPermanentDelete}
+        onCancel={() => setPermanentDeletingMatter(null)}
       />
     </div>
   );

@@ -176,6 +176,58 @@ export const matterSchema = z
     procurator: z.string().trim().max(150).optional().default(""),
     proceduralPhase: z.string().trim().max(120).optional().default(""),
     description: z.string().trim().max(4000).optional().default(""),
+    subjectArea: z.string().trim().max(140).optional().default(""),
+    procedureType: z.string().trim().max(140).optional().default(""),
+    clientPosition: z.string().trim().max(100).optional().default(""),
+    claimAmount: z
+      .union([z.number(), z.string(), z.null()])
+      .optional()
+      .transform((val) => {
+        if (val === undefined || val === null || val === "") return null;
+        const parsed = typeof val === "number" ? val : Number(String(val).replace(",", "."));
+        return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null;
+      }),
+    openedAt: z
+      .string()
+      .trim()
+      .optional()
+      .default("")
+      .refine(
+        (val) => val === "" || /^\d{4}-\d{2}-\d{2}$/.test(val),
+        "La fecha de apertura debe tener formato AAAA-MM-DD."
+      ),
+    feeType: z
+      .enum(["fijo", "horas", "cuota_litis", "mixto", "iguala"])
+      .optional()
+      .default("fijo"),
+    feeAmount: z
+      .union([z.number(), z.string(), z.null()])
+      .optional()
+      .transform((val) => {
+        if (val === undefined || val === null || val === "") return null;
+        const parsed = typeof val === "number" ? val : Number(String(val).replace(",", "."));
+        return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null;
+      }),
+    budgetedHours: z
+      .union([z.number(), z.string(), z.null()])
+      .optional()
+      .transform((val) => {
+        if (val === undefined || val === null || val === "") return null;
+        const parsed = typeof val === "number" ? val : Number(String(val).replace(",", "."));
+        return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null;
+      }),
+    engagementStatus: z
+      .enum(["pendiente", "enviada", "firmada", "no_aplica"])
+      .optional()
+      .default("pendiente"),
+    responsibleName: z.string().trim().max(140).optional().default(""),
+    customFields: z
+      .record(
+        z.string(),
+        z.union([z.string(), z.number(), z.boolean(), z.null()])
+      )
+      .optional()
+      .default({}),
   })
   .superRefine((data, ctx) => {
     if (!data.clientId) {
@@ -207,8 +259,20 @@ export const matterSchema = z
 export const matterActivitySchema = z.object({
   matterId: z.string().uuid("Expediente no válido."),
   activityType: z
-    .enum(["nota", "actuacion", "llamada", "escrito", "notificacion", "ia"])
-    .default("actuacion"),
+    .enum([
+      "nota",
+      "escrito",
+      "notificacion",
+      "resolucion",
+      "llamada",
+      "email",
+      "reunion",
+      "vista",
+      "otro",
+      "actuacion",
+      "ia",
+    ])
+    .default("nota"),
   title: z
     .string()
     .trim()
@@ -216,7 +280,137 @@ export const matterActivitySchema = z.object({
     .max(180, "El título es demasiado largo."),
   body: z.string().trim().max(4000).optional().default(""),
   occurredAt: z.string().optional(),
+  durationMinutes: z
+    .union([z.number(), z.string(), z.null()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined || val === null || val === "") return null;
+      const num = Math.floor(Number(val));
+      return Number.isFinite(num) && num > 0 ? Math.min(num, 14400) : null;
+    }),
   visibleToClient: z.boolean().optional().default(false),
+});
+
+export const matterPartySchema = z
+  .object({
+    matterId: z.string().uuid("Expediente no válido."),
+    role: z
+      .enum([
+        "cliente_adicional",
+        "parte_contraria",
+        "abogado_contrario",
+        "procurador",
+        "perito",
+        "notario",
+        "juzgado",
+        "otro",
+      ])
+      .default("parte_contraria"),
+    fullName: z.string().trim().max(150).optional().default(""),
+    contactId: z.string().uuid().optional().nullable(),
+    additionalClientId: z.string().uuid().optional().nullable(),
+    externalReference: z.string().trim().max(100).optional().default(""),
+    notes: z.string().trim().max(1000).optional().default(""),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "cliente_adicional") {
+      if (!data.additionalClientId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["additionalClientId"],
+          message: "Selecciona el cliente adicional que quieres vincular al asunto.",
+        });
+      }
+    } else if (!data.fullName || data.fullName.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fullName"],
+        message: "Escribe el nombre de la parte o elígela de Contactos.",
+      });
+    }
+  });
+
+export const matterAdvanceInstanceSchema = z.object({
+  matterId: z.string().uuid("Expediente no válido."),
+  previousOutcome: z.string().trim().max(160).optional().default(""),
+  previousCostsRuling: z.string().trim().max(160).optional().default(""),
+  previousIsFinal: z.boolean().optional().default(false),
+  newStageType: z
+    .enum([
+      "primera_instancia",
+      "apelacion",
+      "casacion",
+      "ejecucion",
+      "recurso_suplicacion",
+      "via_administrativa",
+      "otra",
+    ])
+    .default("apelacion"),
+  newCourt: z
+    .string()
+    .trim()
+    .min(2, "Indica el órgano judicial de la nueva instancia.")
+    .max(160),
+  newCaseNumber: z.string().trim().max(80).optional().default(""),
+  startedAt: z.string().trim().optional().default(""),
+  notes: z.string().trim().max(1000).optional().default(""),
+});
+
+export const matterFinanceEntrySchema = z.object({
+  matterId: z.string().uuid("Expediente no válido."),
+  entryType: z.enum(["tiempo", "gasto", "provision"]).default("tiempo"),
+  concept: z
+    .string()
+    .trim()
+    .min(2, "Indica el concepto de la partida.")
+    .max(220),
+  entryDate: z
+    .string()
+    .trim()
+    .optional()
+    .default("")
+    .refine(
+      (val) => val === "" || /^\d{4}-\d{2}-\d{2}$/.test(val),
+      "Fecha no válida."
+    ),
+  minutes: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) => {
+      const n = Math.floor(Number(v ?? 0));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    }),
+  hourlyRate: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) => {
+      const n = Number(String(v ?? 0).replace(",", "."));
+      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+    }),
+  amount: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) => {
+      const n = Number(String(v ?? 0).replace(",", "."));
+      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+    }),
+  billable: z.boolean().optional().default(true),
+});
+
+export const matterAiMemorySchema = z.object({
+  matterId: z.string().uuid("Expediente no válido."),
+  aiFacts: z.string().trim().max(6000).optional().default(""),
+  aiStrategy: z.string().trim().max(6000).optional().default(""),
+  aiInstructions: z.string().trim().max(4000).optional().default(""),
+});
+
+export const matterTeamNoteSchema = z.object({
+  matterId: z.string().uuid("Expediente no válido."),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Escribe el comentario para el equipo.")
+    .max(3000, "El comentario es demasiado largo."),
 });
 
 export const documentCategorySchema = z.enum([
@@ -233,5 +427,9 @@ export type ClientFormInput = z.input<typeof clientSchema>;
 export type ContactFormInput = z.input<typeof contactSchema>;
 export type ClientMessageFormInput = z.input<typeof clientMessageSchema>;
 export type CustomFieldDefinitionInput = z.input<typeof customFieldDefinitionSchema>;
-export type MatterFormInput = z.infer<typeof matterSchema>;
+export type MatterFormInput = z.input<typeof matterSchema>;
 export type MatterActivityFormInput = z.input<typeof matterActivitySchema>;
+export type MatterPartyFormInput = z.input<typeof matterPartySchema>;
+export type MatterAdvanceInstanceInput = z.input<typeof matterAdvanceInstanceSchema>;
+export type MatterFinanceEntryInput = z.input<typeof matterFinanceEntrySchema>;
+export type MatterAiMemoryInput = z.input<typeof matterAiMemorySchema>;

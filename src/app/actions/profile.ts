@@ -19,6 +19,8 @@ export async function updateProfileAction(input: {
   lastName: string;
   firmName: string;
   barNumber?: string;
+  barAssociation?: string;
+  firmCity?: string;
 }): Promise<ActionResult> {
   const parsed = profileUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -70,14 +72,33 @@ export async function updateProfileAction(input: {
     return { ok: true, message: "Tus datos se han actualizado correctamente." };
   }
 
-  const { error: profileError } = await supabase.from("profiles").upsert({
+  let { error: profileError } = await supabase.from("profiles").upsert({
     id: user.id,
     first_name: parsed.data.firstName,
     last_name: parsed.data.lastName,
     full_name: fullName,
     firm_name: parsed.data.firmName,
     bar_number: parsed.data.barNumber,
+    bar_association: parsed.data.barAssociation,
+    firm_city: parsed.data.firmCity,
   });
+
+  if (
+    profileError &&
+    (profileError.code === "42703" ||
+      profileError.code === "PGRST204" ||
+      (profileError.message ?? "").toLowerCase().includes("column"))
+  ) {
+    const retry = await supabase.from("profiles").upsert({
+      id: user.id,
+      first_name: parsed.data.firstName,
+      last_name: parsed.data.lastName,
+      full_name: fullName,
+      firm_name: parsed.data.firmName,
+      bar_number: parsed.data.barNumber,
+    });
+    profileError = retry.error;
+  }
 
   if (profileError) {
     return {

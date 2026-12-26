@@ -30,7 +30,7 @@ export default async function ClientesPage() {
       .from("clients")
       .select("*")
       .order("created_at", { ascending: false }),
-    supabase.from("matters").select("client_id"),
+    supabase.from("matters").select("*"),
     supabase
       .from("client_custom_fields")
       .select("*")
@@ -46,7 +46,11 @@ export default async function ClientesPage() {
   ]);
 
   const countsByClient = new Map<string, number>();
-  for (const row of mattersRes.data ?? []) {
+  for (const row of (mattersRes.data ?? []) as Array<{
+    client_id: string;
+    deleted_at?: string | null;
+  }>) {
+    if (row.deleted_at) continue;
     countsByClient.set(
       row.client_id,
       (countsByClient.get(row.client_id) ?? 0) + 1

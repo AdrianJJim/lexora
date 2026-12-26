@@ -6,11 +6,18 @@ import { ProfileSettings } from "@/components/profile/ProfileSettings";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mi perfil",
+  title: "Mi perfil y personalización",
 };
 
-export default async function PerfilPage() {
-  const user = await getCurrentUser();
+export default async function PerfilPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [resolvedSearch, user] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
+  ]);
 
   if (!user) {
     redirect("/login");
@@ -58,10 +65,11 @@ export default async function PerfilPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-          Mi perfil
+          Mi perfil y personalización
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Gestiona tu foto, tu información profesional y la seguridad de tu cuenta.
+          Gestiona tu foto, tus datos profesionales, el membrete del despacho
+          para escritos y la seguridad de tu cuenta.
         </p>
       </div>
 
@@ -73,7 +81,11 @@ export default async function PerfilPage() {
         initialLastName={lastName}
         initialFirmName={firmName}
         initialBarNumber={profile?.bar_number ?? ""}
+        initialBarAssociation={profile?.bar_association ?? ""}
+        initialFirmCity={profile?.firm_city ?? ""}
         initialAvatarUrl={avatarUrl}
+        initialLetterheadConfig={profile?.letterhead_config ?? null}
+        initialTab={resolvedSearch.tab === "membrete" ? "membrete" : "perfil"}
       />
     </div>
   );

@@ -7,12 +7,15 @@ import {
   Briefcase,
   Clock,
   Contact2,
+  FileCode2,
   FileText,
   Home,
   Loader2,
   LogOut,
   Menu,
+  MessageSquare,
   Scale,
+  ScanLine,
   Search,
   Settings,
   Sparkles,
@@ -53,12 +56,22 @@ const NAV_GROUPS: NavGroup[] = [
         indent: true,
       },
       { label: "Expedientes", href: "/app/expedientes", icon: Briefcase },
+      {
+        label: "Plantillas de escritos",
+        href: "/app/plantillas",
+        icon: FileCode2,
+        indent: true,
+      },
       { label: "Documentos", href: "/app/documentos", icon: FileText },
+      { label: "Escáner", href: "/app/escaner", icon: ScanLine, indent: true },
     ],
   },
   {
     title: "Seguimiento",
-    items: [{ label: "Plazos y tareas", href: "/app/plazos", icon: Clock }],
+    items: [
+      { label: "Plazos y tareas", href: "/app/plazos", icon: Clock },
+      { label: "Mensajes de clientes", href: "/app/mensajes", icon: MessageSquare },
+    ],
   },
   {
     title: "Inteligencia Artificial",
@@ -81,8 +94,11 @@ function getSectionTitle(pathname: string): string {
   if (pathname.startsWith("/app/contactos")) return "Contactos";
   if (pathname.startsWith("/app/conflictos")) return "Conflicto de intereses";
   if (pathname.startsWith("/app/expedientes")) return "Expedientes";
+  if (pathname.startsWith("/app/plantillas")) return "Plantillas de escritos";
   if (pathname.startsWith("/app/documentos")) return "Documentos";
+  if (pathname.startsWith("/app/escaner")) return "Escáner";
   if (pathname.startsWith("/app/plazos")) return "Plazos y tareas";
+  if (pathname.startsWith("/app/mensajes")) return "Mensajes de clientes";
   if (pathname.startsWith("/app/asistente")) return "Lexor";
   if (pathname.startsWith("/app/perfil")) return "Mi perfil";
   return "Despacho";

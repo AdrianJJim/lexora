@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { AlertCircle, FileUp, Loader2, Upload } from "lucide-react";
 import { SlideOver } from "@/components/ui/SlideOver";
-import { DOCUMENT_CATEGORY_LABELS, formatBytes } from "@/lib/crm/constants";
+import {
+  DEFAULT_DOCUMENT_FOLDERS,
+  DOCUMENT_CATEGORY_LABELS,
+  formatBytes,
+} from "@/lib/crm/constants";
 import type { DocumentCategory } from "@/types/database";
 
 export interface SimpleClientOption {
@@ -21,11 +25,14 @@ export interface SimpleMatterOption {
 interface DocumentUploadModalProps {
   open: boolean;
   onClose: () => void;
-  onUploaded: () => void;
+  onUploaded: (info?: { isDuplicate?: boolean }) => void;
   clients: SimpleClientOption[];
   matters: SimpleMatterOption[];
   defaultClientId?: string;
   defaultMatterId?: string;
+  defaultCategory?: DocumentCategory;
+  defaultFolder?: string;
+  defaultFolderId?: string | null;
 }
 
 export function DocumentUploadModal({
@@ -36,11 +43,15 @@ export function DocumentUploadModal({
   matters,
   defaultClientId = "",
   defaultMatterId = "",
+  defaultCategory = "escrito",
+  defaultFolder = "General",
+  defaultFolderId = null,
 }: DocumentUploadModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [customName, setCustomName] = useState("");
-  const [category, setCategory] = useState<DocumentCategory>("escrito");
+  const [category, setCategory] = useState<DocumentCategory>(defaultCategory);
+  const [folder, setFolder] = useState<string>(defaultFolder);
   const [clientId, setClientId] = useState(defaultClientId);
   const [matterId, setMatterId] = useState(defaultMatterId);
   const [sharedWithClient, setSharedWithClient] = useState(false);
@@ -52,12 +63,20 @@ export function DocumentUploadModal({
     if (!open) return;
     setFile(null);
     setCustomName("");
-    setCategory("escrito");
+    setCategory(defaultCategory);
+    setFolder(defaultFolder);
     setClientId(defaultClientId);
     setMatterId(defaultMatterId);
     setSharedWithClient(false);
     setError(null);
-  }, [open, defaultClientId, defaultMatterId]);
+  }, [
+    open,
+    defaultClientId,
+    defaultMatterId,
+    defaultCategory,
+    defaultFolder,
+    defaultFolderId,
+  ]);
 
   function handleSelectFile(selected: File | null) {
     if (!selected) return;
@@ -95,6 +114,18 @@ export function DocumentUploadModal({
       formData.append("file", file);
       if (customName.trim()) formData.append("name", customName.trim());
       formData.append("category", category);
+      if (matterId) {
+        formData.append("folder", folder.trim() || "General");
+        if (defaultFolderId && matterId === defaultMatterId) {
+          formData.append("folderId", defaultFolderId);
+        }
+      }
+      if (file.lastModified) {
+        formData.append(
+          "originalModifiedAt",
+          new Date(file.lastModified).toISOString()
+        );
+      }
       if (clientId) formData.append("clientId", clientId);
       if (matterId) formData.append("matterId", matterId);
       formData.append("sharedWithClient", sharedWithClient ? "true" : "false");
@@ -104,13 +135,17 @@ export function DocumentUploadModal({
         body: formData,
       });
 
-      const data = (await response.json()) as { ok?: boolean; error?: string };
+      const data = (await response.json()) as {
+        ok?: boolean;
+        isDuplicate?: boolean;
+        error?: string;
+      };
       if (!response.ok || !data.ok) {
         setError(data.error ?? "No se pudo subir el documento.");
         return;
       }
 
-      onUploaded();
+      onUploaded({ isDuplicate: data.isDuplicate });
       onClose();
     } catch {
       setError("Error de conexión al subir el archivo.");
@@ -124,7 +159,7 @@ export function DocumentUploadModal({
       open={open}
       onClose={onClose}
       title="Subir documento"
-      description="Admite PDF, DOCX, TXT e imágenes hasta 25 MB. El texto se extrae automáticamente para búsquedas."
+      description="Admite PDF, Word, TXT, fotos y correos .eml hasta 50 MB. Los escaneos y fotos se leen con IA para entrar en la búsqueda."
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {error && (
@@ -163,7 +198,7 @@ export function DocumentUploadModal({
           <input
             ref={inputRef}
             type="file"
-            accept=".pdf,.txt,.doc,.docx,.png,.jpg,.jpeg,.webp"
+            accept=".pdf,.txt,.doc,.docx,.png,.jpg,.jpeg,.webp,.eml"
             onChange={(e) => handleSelectFile(e.target.files?.[0] ?? null)}
             className="hidden"
           />
@@ -185,7 +220,8 @@ export function DocumentUploadModal({
                 Arrastra un archivo aquí o pulsa para seleccionarlo
               </p>
               <p className="text-xs text-[var(--dd-text-muted)]">
-                PDF, Word (.docx), TXT, PNG, JPG o WEBP (máx. 25 MB)
+                PDF, Word (.doc/.docx), TXT, correos (.eml), PNG, JPG o WEBP
+                (máx. 50 MB)
               </p>
             </div>
           )}
@@ -208,25 +244,56 @@ export function DocumentUploadModal({
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="doc-category"
-            className="block text-sm font-medium text-[var(--dd-text-primary)]"
-          >
-            Categoría
-          </label>
-          <select
-            id="doc-category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as DocumentCategory)}
-            className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-          >
-            {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="doc-category"
+              className="block text-sm font-medium text-[var(--dd-text-primary)]"
+            >
+              Categoría
+            </label>
+            <select
+              id="doc-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+            >
+              {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {matterId ? (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="doc-folder"
+                className="block text-sm font-medium text-[var(--dd-text-primary)]"
+              >
+                Carpeta del expediente
+              </label>
+              <input
+                id="doc-folder"
+                type="text"
+                list="doc-folder-suggestions"
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+                placeholder="General"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+              <datalist id="doc-folder-suggestions">
+                {DEFAULT_DOCUMENT_FOLDERS.map((f) => (
+                  <option key={f} value={f} />
+                ))}
+              </datalist>
+            </div>
+          ) : (
+            <div className="flex items-end pb-2 text-xs text-[var(--dd-text-muted)]">
+              Las carpetas solo existen dentro de un expediente.
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -311,7 +378,7 @@ export function DocumentUploadModal({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Subiendo e indexando...</span>
+                <span>Leyendo y subiendo…</span>
               </>
             ) : (
               <>

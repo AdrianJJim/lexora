@@ -11,6 +11,7 @@ import {
   Contact2,
   Copy,
   Eye,
+  FileSignature,
   FileText,
   KeyRound,
   Loader2,
@@ -68,6 +69,7 @@ import { ConflictResultsGrid } from "@/components/legal/ConflictResultsGrid";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
 import { DocumentUploadModal } from "@/components/documents/DocumentUploadModal";
 import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
+import { RequestSignatureModal } from "@/components/portal/RequestSignatureModal";
 import {
   restoreClientAction,
   trashClientAction,
@@ -112,8 +114,16 @@ export function ClientDetailView({
   // Portal
   const [portalBusy, setPortalBusy] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
+  const [portalEmailInput, setPortalEmailInput] = useState(
+    client.portal_email || client.email || ""
+  );
+  const [portalCreatedBanner, setPortalCreatedBanner] = useState<{
+    code: string;
+    url: string;
+  } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [togglingDocId, setTogglingDocId] = useState<string | null>(null);
+  const [sigModalOpen, setSigModalOpen] = useState(false);
 
   // Etiquetas inline
   const [editingTags, setEditingTags] = useState(false);
@@ -166,12 +176,20 @@ export function ClientDetailView({
   async function handleGenerateInvite() {
     setPortalBusy(true);
     setPortalError(null);
+    setPortalCreatedBanner(null);
     try {
-      const res = await generateClientInviteAction(client.id);
-      if (!res.ok) {
+      const res = await generateClientInviteAction(
+        client.id,
+        portalEmailInput.trim() || undefined
+      );
+      if (!res.ok || !res.data) {
         setPortalError(res.error ?? "No se pudo generar la invitación.");
         return;
       }
+      const portalUrl = `${window.location.origin}/login?tipo=cliente&codigo=${encodeURIComponent(
+        res.data.code
+      )}`;
+      setPortalCreatedBanner({ code: res.data.code, url: portalUrl });
       router.refresh();
     } finally {
       setPortalBusy(false);
@@ -348,6 +366,48 @@ export function ClientDetailView({
 
   return (
     <div className="space-y-6">
+      {portalCreatedBanner && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-[var(--dd-radius-lg)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-4 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-1">
+            <p className="font-semibold text-[var(--dd-success)]">
+              Enlace de acceso al portal creado. Envíaselo al cliente por
+              WhatsApp o email.
+            </p>
+            <p className="font-mono text-[11px] text-[var(--dd-text-secondary)] break-all">
+              {portalCreatedBanner.url}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(portalCreatedBanner.url);
+                setCopiedCode(true);
+                setTimeout(() => setCopiedCode(false), 2500);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+            >
+              {copiedCode ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              <span>{copiedCode ? "Enlace copiado" : "Copiar enlace"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPortalCreatedBanner(null)}
+              aria-label="Cerrar aviso"
+              className="rounded p-1 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       {isTrashed && (
         <div
           role="alert"
@@ -1011,8 +1071,32 @@ export function ClientDetailView({
 
             <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
               En su portal solo ve lo que marques como compartido y puede
-              escribirte directamente en la conversación de arriba.
+              escribirte directamente.{" "}
+              <Link
+                href={`/app/mensajes?cliente=${client.id}`}
+                className="font-semibold text-[var(--dd-primary)] hover:underline"
+              >
+                Conversación →
+              </Link>
             </p>
+
+            {/* Correo de acceso al portal (único por cliente del despacho) */}
+            <div className="space-y-1">
+              <label
+                htmlFor="client-portal-email"
+                className="block text-[11px] font-medium text-[var(--dd-text-muted)]"
+              >
+                Correo para el acceso al portal
+              </label>
+              <input
+                id="client-portal-email"
+                type="email"
+                value={portalEmailInput}
+                onChange={(e) => setPortalEmailInput(e.target.value)}
+                placeholder="correo@cliente.com"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+            </div>
 
             {portalError && (
               <p className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-2.5 py-2 text-xs text-[var(--dd-danger)]">
@@ -1052,9 +1136,16 @@ export function ClientDetailView({
               </div>
             )}
 
-            {portalActivated && client.portal_activated_at && (
-              <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                Acceso activado el {formatShortDate(client.portal_activated_at)}.
+            {portalActivated && (
+              <p className="rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs text-[var(--dd-success)]">
+                <strong>
+                  {client.portal_email || client.email || "Este cliente"}
+                </strong>{" "}
+                ya tiene acceso al portal
+                {client.portal_activated_at
+                  ? ` (desde el ${formatShortDate(client.portal_activated_at)})`
+                  : ""}
+                .
               </p>
             )}
 
@@ -1077,6 +1168,15 @@ export function ClientDetailView({
                     ? "Generar nuevo enlace"
                     : "Crear acceso"}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSigModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)]"
+              >
+                <FileSignature className="h-3.5 w-3.5" />
+                <span>Pedir firma</span>
               </button>
 
               {hasInviteCode &&
@@ -1198,6 +1298,16 @@ export function ClientDetailView({
       <DocumentViewerModal
         document={viewingDoc}
         onClose={() => setViewingDoc(null)}
+      />
+
+      <RequestSignatureModal
+        open={sigModalOpen}
+        clientId={client.id}
+        clientName={client.full_name}
+        clientPhone={client.phone}
+        defaultDocType="presupuesto"
+        defaultTitle={`Presupuesto / Hoja de encargo — ${client.full_name}`}
+        onClose={() => setSigModalOpen(false)}
       />
 
       <ConfirmDialog
