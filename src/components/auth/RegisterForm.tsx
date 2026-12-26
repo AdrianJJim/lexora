@@ -129,6 +129,18 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           return;
         }
 
+        if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          setError(
+            "Ya existe una cuenta con este correo electrónico. Entra en «Ya tengo cuenta», inicia sesión e introduce tu código de invitación dentro del portal."
+          );
+          setLoading(false);
+          return;
+        }
+
         const isVerified = Boolean(data.user?.email_confirmed_at);
         if (data.session && isVerified) {
           document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
@@ -172,6 +184,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         options: {
           emailRedirectTo,
           data: {
+            role: "lawyer",
             first_name: parsed.data.firstName,
             last_name: parsed.data.lastName,
             full_name: fullName,

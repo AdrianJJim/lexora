@@ -261,6 +261,31 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         actualRole = profileRole;
       }
 
+      // Si el usuario entra por la pestaña Cliente con una cuenta creada sin rol explícito
+      // (por ejemplo, creada desde Supabase Auth Dashboard) y no tiene datos de despacho,
+      // convertirla de forma segura a rol 'client' igual que hace el flujo de Google OAuth.
+      const explicitlyRegisteredAsLawyer =
+        authData.user.user_metadata?.role === "lawyer" ||
+        Boolean(authData.user.user_metadata?.firm_name);
+
+      if (
+        roleTab === "client" &&
+        actualRole === "lawyer" &&
+        !explicitlyRegisteredAsLawyer
+      ) {
+        const { data: ensureData, error: ensureErr } = await supabase.rpc(
+          "ensure_pending_client_role"
+        );
+        const ensureObj = (ensureData ?? {}) as {
+          ok?: boolean;
+          reason?: string;
+        };
+        if (!ensureErr && ensureObj.ok) {
+          await supabase.auth.updateUser({ data: { role: "client" } });
+          actualRole = "client";
+        }
+      }
+
       // Evitar confusión si un abogado intenta entrar por la pestaña de cliente o viceversa
       if (actualRole !== roleTab) {
         await supabase.auth.signOut();
