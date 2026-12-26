@@ -182,8 +182,42 @@ export function mapAuthError(message: string): string {
   if (lower.includes("email not confirmed")) {
     return "Debes confirmar tu correo electrónico antes de iniciar sesión.";
   }
-  if (lower.includes("user already registered")) {
+  if (
+    lower.includes("user already registered") ||
+    lower.includes("already been registered")
+  ) {
     return "Ya existe una cuenta registrada con este correo electrónico.";
+  }
+  if (
+    lower.includes("email_address_invalid") ||
+    (lower.includes("email address") && lower.includes("invalid")) ||
+    lower.includes("unable to validate email address")
+  ) {
+    if (
+      lower.includes("@example.") ||
+      lower.includes("@test.") ||
+      lower.includes("@localhost")
+    ) {
+      return "Supabase bloquea el registro público con dominios de ejemplo (como @example.com). Usa un correo con un dominio real o crea el usuario desde Supabase → Authentication.";
+    }
+    return "Supabase no acepta ese correo electrónico. Comprueba que tenga un dominio válido.";
+  }
+  if (
+    lower.includes("error sending confirmation") ||
+    lower.includes("sending confirmation") ||
+    lower.includes("error sending recovery") ||
+    lower.includes("smtp")
+  ) {
+    return "No se pudo enviar el correo desde Supabase (límite temporal de envío o configuración SMTP). Espera unos minutos o revisa el correo en Supabase.";
+  }
+  if (lower.includes("database error saving new user")) {
+    return "Error en la base de datos al crear el perfil del usuario. Revisa que las migraciones de Supabase estén aplicadas correctamente.";
+  }
+  if (
+    lower.includes("signups not allowed") ||
+    lower.includes("signup is disabled")
+  ) {
+    return "El registro de nuevas cuentas está desactivado en la configuración de Supabase.";
   }
   if (lower.includes("provider is not enabled")) {
     return "El acceso con Google aún no está activado en el proyecto de Supabase.";
@@ -201,6 +235,12 @@ export function mapAuthError(message: string): string {
   }
   if (lower.includes("for security purposes") || lower.includes("rate limit")) {
     return "Demasiados intentos en poco tiempo. Espera unos segundos y vuelve a intentarlo.";
+  }
+  if (
+    lower.includes("weak password") ||
+    lower.includes("password should be at least")
+  ) {
+    return "La contraseña no cumple los requisitos mínimos de seguridad.";
   }
   return "No se pudo completar la autenticación. Inténtalo de nuevo.";
 }

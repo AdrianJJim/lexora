@@ -146,5 +146,12 @@ describe("auth and profile schemas", () => {
     expect(
       mapAuthError("For security purposes, you can only request this after 45 seconds.")
     ).toContain("Espera");
+    expect(
+      mapAuthError('Email address "sofia.mendoza@example.com" is invalid')
+    ).toContain("@example.com");
+    expect(mapAuthError("Error sending confirmation mail")).toContain("SMTP");
+    expect(mapAuthError("Database error saving new user")).toContain(
+      "base de datos"
+    );
   });
 });
