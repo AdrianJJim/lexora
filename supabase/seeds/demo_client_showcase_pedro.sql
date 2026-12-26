@@ -28,6 +28,9 @@ declare
   v_year text := to_char(now(), 'YYYY');
   v_has_portal_email boolean := false;
   v_has_matter_ext boolean := false;
+  v_has_finance_portal boolean := false;
+  v_has_signatures boolean := false;
+  v_portal_uid uuid;
 begin
   select id into v_user_id
   from auth.users
@@ -38,7 +41,7 @@ begin
     raise exception 'No se encontró pedro@example.com en auth.users. Crea primero el usuario en Supabase Auth.';
   end if;
 
-  -- Comprobar columnas opcionales (006 y 008) para máxima compatibilidad
+  -- Comprobar columnas/tablas opcionales (006 y 008) para máxima compatibilidad
   select exists (
     select 1 from information_schema.columns
     where table_schema = 'public' and table_name = 'clients' and column_name = 'portal_email'
@@ -48,6 +51,16 @@ begin
     select 1 from information_schema.columns
     where table_schema = 'public' and table_name = 'matters' and column_name = 'procedure_type'
   ) into v_has_matter_ext;
+
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'matter_finance_entries' and column_name = 'portal_status'
+  ) into v_has_finance_portal;
+
+  select exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'signature_requests'
+  ) into v_has_signatures;
 
   -- ===========================================================================
   -- 1. CAMPOS PROPIOS DEL DESPACHO (Client Custom Fields)
@@ -452,6 +465,166 @@ begin
       );
   end if;
 
-  raise notice '[OK] Cliente de ejemplo "Sofía Mendoza Salgado" (DNI 47832195S) y potencial "Construcciones Guadalete Sur S.L." (CIF B91845230) creados para pedro@example.com.';
+  -- ===========================================================================
+  -- 9. FACTURAS Y PROVISIONES VISIBLES EN /portal/facturas (requiere migración 006+008)
+  -- ===========================================================================
+  if v_matter_id is not null and v_has_finance_portal then
+    if not exists (
+      select 1 from public.matter_finance_entries where matter_id = v_matter_id
+    ) then
+      insert into public.matter_finance_entries (
+        user_id, matter_id, entry_type, concept, entry_date, minutes, hourly_rate, amount, billable, billed, invoice_ref, portal_status
+      )
+      values
+        (
+          v_user_id,
+          v_matter_id,
+          'provision',
+          'Provisión de fondos inicial para interposición de demanda ordinaria',
+          current_date - 14,
+          0,
+          0,
+          800.00,
+          true,
+          true,
+          'PROV-2026-014',
+          'cobrada'
+        ),
+        (
+          v_user_id,
+          v_matter_id,
+          'tiempo',
+          'Estudio de viabilidad, burofax previo y redacción de demanda de juicio ordinario (art. 17 LOE)',
+          current_date - 5,
+          480,
+          125.00,
+          1000.00,
+          true,
+          true,
+          'FAC-2026-042',
+          'emitida'
+        ),
+        (
+          v_user_id,
+          v_matter_id,
+          'gasto',
+          'Suplido de copia compulsada y diligencias de requerimiento fehaciente',
+          current_date - 5,
+          0,
+          0,
+          200.00,
+          true,
+          true,
+          'FAC-2026-042',
+          'emitida'
+        ),
+        (
+          v_user_id,
+          v_matter_id,
+          'tiempo',
+          'Borrador interno: preparación audiencia previa (NO debe verse en el portal)',
+          current_date - 1,
+          90,
+          125.00,
+          187.50,
+          true,
+          false,
+          '',
+          'borrador'
+        );
+    end if;
+  end if;
+
+  -- ===========================================================================
+  -- 10. DOCUMENTOS PARA FIRMAR EN /portal/firmas Y /firmar/[token] (migración 008)
+  -- ===========================================================================
+  if v_has_signatures then
+    insert into public.signature_requests (
+      user_id,
+      client_id,
+      matter_id,
+      title,
+      doc_type,
+      content_text,
+      amount_eur,
+      status,
+      public_token
+    )
+    values (
+      v_user_id,
+      v_sofia_id,
+      v_matter_id,
+      'Hoja de encargo profesional — Reclamación vicios constructivos',
+      'hoja_encargo',
+      E'HOJA DE ENCARGO PROFESIONAL\n\nCliente: Sofía Mendoza Salgado (DNI 47832195S)\nDomicilio: Avda. de la Buhaira 24, 4.º B, Sevilla\n\n1. OBJETO DEL ENCARGO\nDirección jurídica en procedimiento ordinario frente a Promotora Bahía Sur S.A. por defectos constructivos y filtraciones al amparo del artículo 17 de la Ley de Ordenación de la Edificación (cuantía: 19.850 €).\n\n2. HONORARIOS PACTADOS\nHonorarios fijos de 2.400,00 € (IVA no incluido), a descontar la provisión inicial de 800,00 € ya ingresada.\n\n3. PROTECCIÓN DE DATOS Y SECRETO PROFESIONAL\nTratamiento conforme al RGPD y al Estatuto General de la Abogacía Española.',
+      2400.00,
+      'pendiente',
+      'demo-firma-sofia-2026'
+    )
+    on conflict (public_token) do nothing;
+
+    insert into public.signature_requests (
+      user_id,
+      client_id,
+      matter_id,
+      title,
+      doc_type,
+      content_text,
+      amount_eur,
+      status,
+      public_token,
+      signer_name,
+      signer_tax_id,
+      signer_email,
+      document_sha256,
+      signed_at
+    )
+    values (
+      v_user_id,
+      v_sofia_id,
+      v_matter_id,
+      'Autorización de representación y consentimiento RGPD',
+      'autorizacion',
+      E'AUTORIZACIÓN Y CONSENTIMIENTO INFORMADO (RGPD)\n\nD.ª Sofía Mendoza Salgado (DNI 47832195S) autoriza al despacho para el tratamiento de sus datos personales y la gestión telemática de su expediente en el Portal del Cliente de Lexora.',
+      null,
+      'firmado',
+      'demo-rgpd-sofia-2026',
+      'Sofía Mendoza Salgado',
+      '47832195S',
+      'sofia.mendoza@example.com',
+      'a8f5f167f44f4964e6c998dee827110c4b2f8d3c9a120b7e6d543210abcdef12',
+      now() - interval '14 days'
+    )
+    on conflict (public_token) do nothing;
+  end if;
+
+  -- ===========================================================================
+  -- 11. VINCULACIÓN AUTOMÁTICA SI YA EXISTE sofia.mendoza@example.com EN AUTH
+  -- ===========================================================================
+  select id into v_portal_uid
+  from auth.users
+  where lower(email) = 'sofia.mendoza@example.com'
+  limit 1;
+
+  if v_portal_uid is not null then
+    update public.profiles
+    set
+      role = 'client',
+      first_name = 'Sofía',
+      last_name = 'Mendoza Salgado',
+      full_name = 'Sofía Mendoza Salgado'
+    where id = v_portal_uid;
+
+    update public.clients
+    set
+      portal_user_id = v_portal_uid,
+      portal_enabled = true,
+      portal_activated_at = coalesce(portal_activated_at, now())
+    where id = v_sofia_id;
+
+    raise notice '[OK] Cuenta auth sofia.mendoza@example.com vinculada automáticamente al Portal del Cliente de pedro@example.com.';
+  else
+    raise notice '[OK] Ficha de "Sofía Mendoza Salgado" lista. Para entrar a /portal, actívala en /login (pestaña Cliente) con el código SOFIA-2026, o crea sofia.mendoza@example.com en Supabase Auth y vuelve a ejecutar este SQL.';
+  end if;
 end;
 $$;
