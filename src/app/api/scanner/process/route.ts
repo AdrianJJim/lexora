@@ -15,6 +15,7 @@ import {
   isAiConfigured,
   mapAiError,
 } from "@/lib/ai/gemini";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 import { calculateProceduralDeadline } from "@/lib/legal/deadlines";
 
 export const runtime = "nodejs";
@@ -181,6 +182,9 @@ export async function POST(request: Request) {
       }>;
     } | null = null;
 
+    const locale = getRequestLocale(request, formData.get("locale"));
+    const langInstruction = getAiLanguageDirective(locale);
+
     if (isAiConfigured()) {
       const ai = getGeminiClient();
       const canInline =
@@ -193,7 +197,7 @@ export async function POST(request: Request) {
             { text: string } | { inlineData: { mimeType: string; data: string } }
           > = [
             {
-              text: "Lee esta factura o justificante de gasto recibido en España y extrae proveedor, NIF/CIF, fecha (AAAA-MM-DD), base imponible, IVA, retención IRPF (si hay, si no 0), importe total y concepto breve. No inventes importes.",
+              text: `Lee esta factura o justificante de gasto y extrae proveedor, NIF/CIF, fecha (AAAA-MM-DD), base imponible, IVA, retención IRPF (si hay, si no 0), importe total y concepto breve. No inventes importes. ${langInstruction}`,
             },
           ];
           if (extractedText.length > 15) {
@@ -256,7 +260,7 @@ export async function POST(request: Request) {
             { text: string } | { inlineData: { mimeType: string; data: string } }
           > = [
             {
-              text: "Lee esta notificación o resolución judicial española. Extrae tipo de resolución, un resumen breve en 2-3 frases, un título corto para anotar en la bitácora del expediente y los plazos procesales que fija (con número de días y unidad habiles/naturales/meses o fecha exacta AAAA-MM-DD).",
+              text: `Lee esta notificación o resolución judicial. Extrae tipo de resolución, un resumen breve en 2-3 frases, un título corto para anotar en la bitácora del expediente y los plazos procesales que fija (con número de días y unidad habiles/naturales/meses o fecha exacta AAAA-MM-DD). ${langInstruction}`,
             },
           ];
           if (extractedText.length > 15) {

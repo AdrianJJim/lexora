@@ -217,7 +217,10 @@ export function SignatureReviewAndSign({
       </div>
 
       {/* Cuerpo legible del documento */}
-      <div className="max-h-[320px] overflow-y-auto rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5">
+      <div
+        data-no-translate="true"
+        className="max-h-[320px] overflow-y-auto rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5"
+      >
         <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--dd-text-primary)]">
           {doc.contentText}
         </pre>

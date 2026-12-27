@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageToggle } from "@/components/i18n/LanguageToggle";
 import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { FloatingAiAssistant } from "@/components/ai/FloatingAiAssistant";
@@ -405,6 +406,7 @@ export function AppShell({
                 Ctrl K
               </kbd>
             </button>
+            <LanguageToggle compact />
             <ThemeToggle />
           </div>
         </header>

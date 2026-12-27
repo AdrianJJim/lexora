@@ -55,6 +55,7 @@ import {
   MESSAGE_CHANNEL_LABELS,
 } from "@/lib/crm/constants";
 import { buildClientVCard, downloadVCardFile } from "@/lib/crm/csv";
+import { toWhatsAppDigits } from "@/lib/phone/prefixes";
 import type { ConflictCheckResult } from "@/lib/legal/conflicts";
 import {
   Badge,
@@ -531,11 +532,7 @@ export function ClientDetailView({
           <div className="flex flex-wrap items-center gap-2">
             {client.phone && (
               <a
-                href={`https://wa.me/${
-                  client.phone.replace(/[^\d]/g, "").length === 9
-                    ? `34${client.phone.replace(/[^\d]/g, "")}`
-                    : client.phone.replace(/[^\d]/g, "")
-                }`}
+                href={`https://wa.me/${toWhatsAppDigits(client.phone)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[38px]"
@@ -1197,11 +1194,9 @@ export function ClientDetailView({
                 client.phone &&
                 client.portal_invite_code && (
                   <a
-                    href={`https://wa.me/${
-                      client.phone.replace(/[^\d]/g, "").length === 9
-                        ? `34${client.phone.replace(/[^\d]/g, "")}`
-                        : client.phone.replace(/[^\d]/g, "")
-                    }?text=${encodeURIComponent(
+                    href={`https://wa.me/${toWhatsAppDigits(
+                      client.phone
+                    )}?text=${encodeURIComponent(
                       `Hola ${client.full_name}, este es tu código de invitación para entrar a tu portal de cliente en Lexora: ${client.portal_invite_code}`
                     )}`}
                     target="_blank"

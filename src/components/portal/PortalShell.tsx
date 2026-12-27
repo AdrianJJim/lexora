@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageToggle } from "@/components/i18n/LanguageToggle";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import { FloatingPortalAssistant } from "@/components/portal/FloatingPortalAssistant";
@@ -391,7 +392,10 @@ export function PortalShell({
             </div>
           </div>
 
-          <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle compact />
+            <ThemeToggle />
+          </div>
         </header>
 
         {!emailVerified && userEmail && (

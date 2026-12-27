@@ -9,6 +9,7 @@ import {
   mapAiError,
 } from "@/lib/ai/gemini";
 import { createPiiSession, type KnownEntity } from "@/lib/ai/anonymizer";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 import type { DocumentAiAnalysis } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -140,8 +141,11 @@ export async function POST(request: Request) {
     const safeDocName =
       isTextMode && useAnonymizer ? pii.anonymize(doc.name) : doc.name;
 
-    const prompt = `Eres un asistente jurídico especializado en derecho procesal y práctica legal española.
-Analiza el documento adjunto (nombre: "${safeDocName}", categoría: "${doc.category}") y extrae la información clave de forma rigurosa, concisa y en español.
+    const locale = getRequestLocale(request, (body as { locale?: string }).locale);
+    const targetLang = locale === "en-GB" ? "inglés británico (en-GB)" : "español";
+    const prompt = `Eres un asistente jurídico especializado en derecho procesal y práctica legal.
+Analiza el documento adjunto (nombre: "${safeDocName}", categoría: "${doc.category}") y extrae la información clave de forma rigurosa, concisa y en ${targetLang}.
+${getAiLanguageDirective(locale)}
 Reglas:
 - NO inventes fechas, nombres ni plazos que no aparezcan en el documento.
 - Si aparecen marcadores de privacidad entre corchetes como [CLIENTE_1], [CONTRARIO_1], [NIF_1], [EMAIL_1], [TELEFONO_1] o [IBAN_1], consérvalos exactamente con sus corchetes en tu respuesta (por ejemplo en parties o summary) sin intentar alterarlos.

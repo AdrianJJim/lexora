@@ -158,7 +158,7 @@ export const callRequestSchema = z.object({
     .string()
     .trim()
     .min(7, "Introduce un teléfono de contacto válido.")
-    .max(25),
+    .max(30),
   firmName: z.string().trim().max(120).optional().default(""),
   preferredDate: z
     .string()

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageToggle } from "@/components/i18n/LanguageToggle";
 import {
   SignatureReviewAndSign,
   type SignableDocumentData,
@@ -53,9 +55,13 @@ export default async function PublicSignaturePage({
       <div className="mx-auto max-w-[780px] space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] pb-4">
           <LexoraLogo />
-          <span className="whitespace-nowrap rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
-            Firma electrónica segura
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline whitespace-nowrap rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+              Firma electrónica segura
+            </span>
+            <LanguageToggle compact />
+            <ThemeToggle compact />
+          </div>
         </header>
 
         {!payload.found || !payload.id ? (

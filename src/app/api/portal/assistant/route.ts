@@ -17,6 +17,7 @@ import {
   buildPortalInvoicesAndProvisions,
   SIGNATURE_DOC_TYPE_LABELS,
 } from "@/lib/portal/portal-tools";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 import type {
   Client,
   Deadline,
@@ -249,7 +250,11 @@ export async function POST(request: Request) {
       message?: string;
       conversationId?: string | null;
       currentMatterId?: string | null;
+      locale?: string;
     };
+
+    const locale = getRequestLocale(request, body.locale);
+    const isEn = locale === "en-GB";
 
     const userMessage = String(body.message ?? "").trim();
     if (!userMessage || userMessage.length > 3000) {
@@ -628,7 +633,7 @@ REGLAS ESTRICTAS DE PRIVACIDAD Y COMPORTAMIENTO:
 2. Nunca inventes fechas, importes, números de autos ni actuaciones. Si no consta algo en las herramientas, dilo con claridad y sugiere escribir a ${lawyerName}.
 3. Si el cliente dice simplemente "Quiero dejarle un mensaje a mi abogado" sin indicar todavía el texto del mensaje, pregúntale amablemente qué desea transmitirle (y de qué asunto, si tiene varios) antes de llamar a "dejar_mensaje_abogado". Cuando te dé el contenido concreto o te pida enviarlo, usa "dejar_mensaje_abogado".
 4. Recuerda que desde el portal el cliente puede leer, firmar y escribir mensajes, pero no subir documentos (si quiere enviar documentación, indícale que puede hacérsela llegar al despacho por correo o WhatsApp).
-5. Responde en español claro, cercano, empático y comprensible para alguien que no es jurista, evitando tecnicismos innecesarios.`;
+5. ${getAiLanguageDirective(locale)} Mantén un tono cercano, empático y comprensible para alguien que no es jurista, evitando tecnicismos innecesarios.`;
 
     const contents: Content[] = [
       ...historyContents,
@@ -653,7 +658,9 @@ REGLAS ESTRICTAS DE PRIVACIDAD Y COMPORTAMIENTO:
       if (!functionCalls || functionCalls.length === 0) {
         finalReply =
           response.text?.trim() ||
-          "He consultado tu portal pero no pude redactar una respuesta. Intenta preguntarlo de otro modo.";
+          (isEn
+            ? "I checked your portal but could not draft a reply. Please try asking in another way."
+            : "He consultado tu portal pero no pude redactar una respuesta. Intenta preguntarlo de otro modo.");
         break;
       }
 
@@ -688,8 +695,9 @@ REGLAS ESTRICTAS DE PRIVACIDAD Y COMPORTAMIENTO:
     }
 
     if (!finalReply) {
-      finalReply =
-        "He revisado los datos visibles de tu portal. Si quieres que le deje un mensaje a tu abogado, indícame el texto que deseas enviarle.";
+      finalReply = isEn
+        ? "I have reviewed the information visible in your portal. If you would like me to leave a message for your solicitor, let me know what you would like to send."
+        : "He revisado los datos visibles de tu portal. Si quieres que le deje un mensaje a tu abogado, indícame el texto que deseas enviarle.";
     }
 
     if (historyAvailable && conversationId) {

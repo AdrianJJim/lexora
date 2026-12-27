@@ -14,6 +14,7 @@ import {
 import type { SignatureDocType } from "@/types/database";
 import { SIGNATURE_DOC_TYPE_LABELS } from "@/lib/portal/portal-tools";
 import { createSignatureRequestAction } from "@/app/actions/portal";
+import { toWhatsAppDigits } from "@/lib/phone/prefixes";
 
 interface RequestSignatureModalProps {
   open: boolean;
@@ -111,8 +112,7 @@ export function RequestSignatureModal({
     setTimeout(() => setCopied(false), 2500);
   }
 
-  const cleanPhone = clientPhone.replace(/[^\d]/g, "");
-  const waPhone = cleanPhone.length === 9 ? `34${cleanPhone}` : cleanPhone;
+  const waPhone = toWhatsAppDigits(clientPhone);
 
   return (
     <div

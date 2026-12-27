@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import {
   PORTAL_ASSISTANT_DISCLAIMER,
   PORTAL_ASSISTANT_STARTERS,
@@ -55,6 +56,7 @@ export function FloatingPortalAssistant({
 }: FloatingPortalAssistantProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { locale, isEn } = useLocale();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<MiniMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -86,11 +88,25 @@ export function FloatingPortalAssistant({
   }
 
   const contextSuggestions: readonly string[] = currentMatterId
+    ? isEn
+      ? [
+          "How is this matter progressing?",
+          "Do I have any upcoming appointments on this matter?",
+          "What documents are shared in this matter?",
+          "I would like to leave a message for my solicitor about this matter",
+        ]
+      : [
+          "¿Cómo va este asunto?",
+          "¿Tengo alguna cita próxima en este asunto?",
+          "¿Qué documentos hay compartidos en este asunto?",
+          "Quiero dejarle un mensaje a mi abogado sobre este asunto",
+        ]
+    : isEn
     ? [
-        "¿Cómo va este asunto?",
-        "¿Tengo alguna cita próxima en este asunto?",
-        "¿Qué documentos hay compartidos en este asunto?",
-        "Quiero dejarle un mensaje a mi abogado sobre este asunto",
+        "How are my matters progressing?",
+        "Do I have any upcoming appointments or hearings?",
+        "What documents are awaiting my signature?",
+        "I would like to leave a message for my solicitor",
       ]
     : PORTAL_ASSISTANT_STARTERS;
 
@@ -114,6 +130,7 @@ export function FloatingPortalAssistant({
           message: trimmed,
           conversationId,
           currentMatterId,
+          locale,
         }),
       });
       const rawText = await res.text();
@@ -236,7 +253,11 @@ export function FloatingPortalAssistant({
                   <LexorAvatar size="sm" className="mt-0.5" />
                   <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
                     {currentMatterId
-                      ? `Hola, soy Lexor y estoy viendo este asunto contigo. Pregúntame por su estado, citas o documentos, o pídeme dejar un mensaje a ${lawyerName}:`
+                      ? isEn
+                        ? `Hello, I'm Lexor and I'm viewing this matter with you. Ask me about its status, appointments or documents, or tell me to leave a message for ${lawyerName}:`
+                        : `Hola, soy Lexor y estoy viendo este asunto contigo. Pregúntame por su estado, citas o documentos, o pídeme dejar un mensaje a ${lawyerName}:`
+                      : isEn
+                      ? `Hello, I'm Lexor. Ask me about your matters, appointments, documents or invoices, or tell me to leave a message for ${lawyerName}:`
                       : `Hola, soy Lexor. Pregúntame por tus asuntos, citas, documentos o facturas, o pídeme dejar un mensaje a ${lawyerName}:`}
                   </p>
                 </div>

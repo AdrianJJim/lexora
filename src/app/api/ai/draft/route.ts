@@ -8,6 +8,7 @@ import {
   mapAiError,
 } from "@/lib/ai/gemini";
 import { createPiiSession, type KnownEntity } from "@/lib/ai/anonymizer";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 import { JURISDICTION_LABELS, MATTER_STATUS_LABELS } from "@/lib/crm/constants";
 import type {
   Client,
@@ -263,7 +264,10 @@ export async function POST(request: Request) {
     const safeInstructions =
       useAnonymizer && instructions ? pii.anonymize(instructions) : instructions;
 
-    const prompt = `Redacta en español el siguiente documento jurídico: **${spec.label}**.
+    const locale = getRequestLocale(request, (body as { locale?: string }).locale);
+    const draftLangLabel = locale === "en-GB" ? "inglés británico (en-GB)" : "español";
+    const prompt = `Redacta en ${draftLangLabel} el siguiente documento jurídico: **${spec.label}**.
+${getAiLanguageDirective(locale)}
 Instrucciones de estilo: ${spec.guidance}
 ${safeInstructions ? `Indicaciones adicionales del abogado: ${safeInstructions}` : ""}
 

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageToggle } from "@/components/i18n/LanguageToggle";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -36,6 +37,7 @@ export default function ResetPasswordPage() {
               <span className="hidden sm:inline">Ir al acceso</span>
               <span className="sm:hidden">Acceso</span>
             </Link>
+            <LanguageToggle compact />
             <ThemeToggle compact />
           </div>
         </div>

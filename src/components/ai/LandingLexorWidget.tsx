@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Loader2, Send, X } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 interface PublicMessage {
   id: string;
@@ -11,14 +12,23 @@ interface PublicMessage {
   content: string;
 }
 
-const PUBLIC_SUGGESTIONS = [
+const PUBLIC_SUGGESTIONS_ES = [
   "¿Qué podré hacer en Lexora si me registro?",
   "¿Cómo funciona el cálculo de plazos LEC?",
   "¿Qué hace Lexor cuando inicio sesión?",
   "¿Cómo protege Lexora los datos del despacho?",
 ];
 
+const PUBLIC_SUGGESTIONS_EN = [
+  "What can I do in Lexora once I register?",
+  "How does the statutory deadline calculator work?",
+  "What can Lexor do after I sign in?",
+  "How does Lexora protect my law firm's data?",
+];
+
 export function LandingLexorWidget() {
+  const { locale, isEn } = useLocale();
+  const publicSuggestions = isEn ? PUBLIC_SUGGESTIONS_EN : PUBLIC_SUGGESTIONS_ES;
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<PublicMessage[]>([]);
   const [input, setInput] = useState("");
@@ -54,6 +64,7 @@ export function LandingLexorWidget() {
         body: JSON.stringify({
           message: trimmed,
           history: historySnapshot,
+          locale,
         }),
       });
 
@@ -137,13 +148,23 @@ export function LandingLexorWidget() {
                 <div className="flex items-start gap-2.5">
                   <LexorAvatar size="sm" className="mt-0.5" />
                   <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
-                    ¡Hola! Soy <strong>Lexor</strong>. Pregúntame cualquier duda
-                    sobre cómo funciona Lexora o qué podrás hacer en tu despacho
-                    cuando te registres:
+                    {isEn ? (
+                      <>
+                        Hello! I&apos;m <strong>Lexor</strong>. Ask me anything
+                        about how Lexora works or what you can do in your
+                        practice once you sign up:
+                      </>
+                    ) : (
+                      <>
+                        ¡Hola! Soy <strong>Lexor</strong>. Pregúntame cualquier
+                        duda sobre cómo funciona Lexora o qué podrás hacer en tu
+                        despacho cuando te registres:
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  {PUBLIC_SUGGESTIONS.map((s) => (
+                  {publicSuggestions.map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -167,6 +188,7 @@ export function LandingLexorWidget() {
                     <LexorAvatar size="xs" className="mt-1" />
                   )}
                   <div
+                    data-no-translate="true"
                     className={`max-w-[86%] rounded-[var(--dd-radius-lg)] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                       m.role === "user"
                         ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"

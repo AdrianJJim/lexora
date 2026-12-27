@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, Save, Trash2 } from "lucide-react";
 import { SlideOver } from "@/components/ui/SlideOver";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { CONTACT_TYPE_LABELS } from "@/lib/crm/constants";
 import { contactSchema } from "@/lib/validation/crm";
 import {
@@ -240,13 +241,10 @@ export function ContactFormDrawer({
             >
               Teléfono
             </label>
-            <input
+            <PhoneInput
               id="ct-phone"
-              type="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Teléfono"
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              onChange={setPhone}
             />
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import type {
   AssistantNavigationTarget,
   ToolTraceItem,
@@ -35,6 +36,7 @@ function extractMatterIdFromPath(pathname: string): string | null {
 export function FloatingAiAssistant() {
   const pathname = usePathname();
   const router = useRouter();
+  const { locale, isEn } = useLocale();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<MiniMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -55,10 +57,22 @@ export function FloatingAiAssistant() {
   }
 
   const contextSuggestions = currentMatterId
+    ? isEn
+      ? [
+          "Summarise this matter so I can return a client call",
+          "Which deadlines are pending on this matter?",
+          "Log an internal follow-up note on this matter",
+        ]
+      : [
+          "Resúmeme este expediente para devolver una llamada",
+          "¿Qué plazos tengo pendientes en este asunto?",
+          "Anota una nota interna de seguimiento en este expediente",
+        ]
+    : isEn
     ? [
-        "Resúmeme este expediente para devolver una llamada",
-        "¿Qué plazos tengo pendientes en este asunto?",
-        "Anota una nota interna de seguimiento en este expediente",
+        "Which deadlines are overdue or due this week?",
+        "Summarise my active matters",
+        "Which clients have GDPR consent pending?",
       ]
     : [
         "¿Qué plazos vencen esta semana o están vencidos?",
@@ -87,6 +101,7 @@ export function FloatingAiAssistant() {
           conversationId,
           currentMatterId,
           pathname,
+          locale,
         }),
       });
       const rawText = await res.text();
@@ -212,7 +227,11 @@ export function FloatingAiAssistant() {
                   <LexorAvatar size="sm" className="mt-0.5" />
                   <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed">
                     {currentMatterId
-                      ? "Hola, soy Lexor y estoy viendo este expediente contigo. Pregúntame o pídeme anotar una actuación o plazo:"
+                      ? isEn
+                        ? "Hello, I'm Lexor and I'm viewing this matter with you. Ask me anything or tell me to log a note or deadline:"
+                        : "Hola, soy Lexor y estoy viendo este expediente contigo. Pregúntame o pídeme anotar una actuación o plazo:"
+                      : isEn
+                      ? "Hello, I'm Lexor. Ask me about your matters, clients or deadlines, or tell me to create a new record:"
                       : "Hola, soy Lexor. Pregúntame sobre tus expedientes, clientes o plazos, o pídeme dar de alta un registro:"}
                   </p>
                 </div>

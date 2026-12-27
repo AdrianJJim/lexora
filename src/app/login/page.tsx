@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArrowLeft, Scale, FolderSearch, Clock, Sparkles } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LanguageToggle } from "@/components/i18n/LanguageToggle";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -54,6 +55,7 @@ export default function LoginPage() {
               <span className="hidden sm:inline">Volver al inicio</span>
               <span className="sm:hidden">Inicio</span>
             </Link>
+            <LanguageToggle compact />
             <ThemeToggle compact />
           </div>
         </div>

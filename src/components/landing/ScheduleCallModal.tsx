@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { callRequestSchema } from "@/lib/validation/auth";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 
 interface ScheduleCallModalProps {
   open: boolean;
@@ -255,14 +256,11 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                 >
                   Teléfono *
                 </label>
-                <input
+                <PhoneInput
                   id="call-phone"
-                  type="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Teléfono"
-                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  onChange={setPhone}
                 />
               </div>
             </div>

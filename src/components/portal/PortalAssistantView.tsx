@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import {
   PORTAL_ASSISTANT_DISCLAIMER,
   PORTAL_ASSISTANT_STARTERS,
@@ -56,6 +57,13 @@ interface PortalAssistantViewProps {
   aiConfigured?: boolean;
 }
 
+const PORTAL_STARTERS_EN = [
+  "How is my matter progressing?",
+  "Do I have any upcoming appointments or hearings?",
+  "What documents have been shared or are awaiting my signature?",
+  "I would like to leave a message for my solicitor",
+];
+
 export function PortalAssistantView({
   clientName,
   firmName,
@@ -63,6 +71,8 @@ export function PortalAssistantView({
   aiConfigured = true,
 }: PortalAssistantViewProps) {
   const router = useRouter();
+  const { locale, isEn } = useLocale();
+  const starters = isEn ? PORTAL_STARTERS_EN : PORTAL_ASSISTANT_STARTERS;
   const [conversations, setConversations] = useState<PortalConvSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<PortalChatMessage[]>([]);
@@ -156,6 +166,7 @@ export function PortalAssistantView({
         body: JSON.stringify({
           message: clean,
           conversationId: activeConvId,
+          locale,
         }),
       });
       const rawText = await res.text();
@@ -339,19 +350,32 @@ export function PortalAssistantView({
                     />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--dd-text-primary)]">
-                    Hola, {clientName}. Soy Lexor, ¿en qué te ayudo hoy?
+                    {isEn
+                      ? `Hello, ${clientName}. I'm Lexor — how can I help you today?`
+                      : `Hola, ${clientName}. Soy Lexor, ¿en qué te ayudo hoy?`}
                   </h2>
                   <p className="text-sm text-[var(--dd-text-secondary)]">
-                    Puedo consultar tus asuntos, próximas citas, documentos
-                    compartidos, firmas y facturas, o dejarle un mensaje a{" "}
-                    <strong>{lawyerName}</strong>. Solo accedo a lo que tú
-                    puedes ver en tu portal.
+                    {isEn ? (
+                      <>
+                        I can check your matters, upcoming appointments, shared
+                        documents, signatures and invoices, or leave a message
+                        for <strong>{lawyerName}</strong>. I can only access
+                        what is visible in your portal.
+                      </>
+                    ) : (
+                      <>
+                        Puedo consultar tus asuntos, próximas citas, documentos
+                        compartidos, firmas y facturas, o dejarle un mensaje a{" "}
+                        <strong>{lawyerName}</strong>. Solo accedo a lo que tú
+                        puedes ver en tu portal.
+                      </>
+                    )}
                   </p>
                 </div>
 
                 {/* Las 4 preguntas preparadas del portal */}
                 <div className="grid w-full gap-2.5 sm:grid-cols-2">
-                  {PORTAL_ASSISTANT_STARTERS.map((starter) => (
+                  {starters.map((starter) => (
                     <button
                       key={starter}
                       type="button"

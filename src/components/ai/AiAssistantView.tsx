@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import type {
   AssistantNavigationTarget,
   ToolTraceItem,
@@ -43,11 +44,18 @@ interface AiAssistantViewProps {
   aiConfigured: boolean;
 }
 
-const STARTER_PROMPTS = [
+const STARTER_PROMPTS_ES = [
   "¿Qué plazos tengo vencidos o que venzan en los próximos 7 días?",
   "Resúmeme el estado actual de mis expedientes en curso.",
   "Calcula un plazo de 20 días hábiles desde hoy con día de gracia (LEC).",
   "¿Qué clientes tienen el RGPD pendiente de firmar?",
+];
+
+const STARTER_PROMPTS_EN = [
+  "Which deadlines are overdue or due within the next 7 days?",
+  "Summarise the current status of my active matters.",
+  "Calculate a 20 working-day deadline from today with grace day (LEC).",
+  "Which clients still have GDPR consent pending?",
 ];
 
 export function AiAssistantView({
@@ -55,6 +63,8 @@ export function AiAssistantView({
   aiConfigured,
 }: AiAssistantViewProps) {
   const router = useRouter();
+  const { locale, isEn } = useLocale();
+  const starterPrompts = isEn ? STARTER_PROMPTS_EN : STARTER_PROMPTS_ES;
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [conversations, setConversations] = useState(initialConversations);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -144,6 +154,7 @@ export function AiAssistantView({
           message: trimmed,
           conversationId: activeConvId,
           pathname: "/app/asistente",
+          locale,
         }),
       });
       const rawText = await res.text();
@@ -337,17 +348,19 @@ export function AiAssistantView({
                     <LexorAvatar size="lg" className="shadow-[var(--dd-shadow-popover)]" />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--dd-text-primary)]">
-                    Hola, soy Lexor. ¿En qué te ayudo hoy?
+                    {isEn
+                      ? "Hello, I'm Lexor. How can I help you today?"
+                      : "Hola, soy Lexor. ¿En qué te ayudo hoy?"}
                   </h2>
                   <p className="text-sm text-[var(--dd-text-secondary)]">
-                    Puedo consultar y abrir tus clientes, expedientes, documentos y
-                    plazos, calcular vencimientos LEC o dar de alta registros con
-                    las mismas validaciones del despacho.
+                    {isEn
+                      ? "I can search and open your clients, matters, documents and deadlines, calculate statutory dates or create validated records for your practice."
+                      : "Puedo consultar y abrir tus clientes, expedientes, documentos y plazos, calcular vencimientos LEC o dar de alta registros con las mismas validaciones del despacho."}
                   </p>
                 </div>
 
                 <div className="grid w-full gap-2.5 sm:grid-cols-2">
-                  {STARTER_PROMPTS.map((prompt) => (
+                  {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"

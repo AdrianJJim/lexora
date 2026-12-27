@@ -14,6 +14,7 @@ import {
   type AssistantNavigationTarget,
   type ToolTraceItem,
 } from "@/lib/ai/tools";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,38 +42,51 @@ function parseDirectOpenIntent(rawMessage: string): DirectOpenIntent | null {
   }
 
   const matterMatch =
-    /^(?:por favor\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame)\s+(?:el\s+)?(?:expediente|asunto)\s+(.+)$/i.exec(
+    /^(?:(?:por favor|please)\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame|open|show|go to|view)\s+(?:el\s+|the\s+)?(?:expediente|asunto|matter|case)\s+(.+)$/i.exec(
       msg
     );
   if (matterMatch) {
     const target = matterMatch[1].trim();
     if (
       target &&
-      !/^(?:nuevo|nueva|uno|un)\b/i.test(target)
+      !/^(?:nuevo|nueva|uno|un|new|a)\b/i.test(target)
     ) {
       return { target_type: "expediente", query: target };
     }
   }
 
   const clientMatch =
-    /^(?:por favor\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame)\s+(?:el\s+|la\s+)?(?:cliente|ficha de(?:l cliente)?)\s+(.+)$/i.exec(
+    /^(?:(?:por favor|please)\s+)?(?:abre|abreme|ábreme|abrir|ver|ir a|llevame a|llévame a|muestrame|muéstrame|open|show|go to|view)\s+(?:el\s+|la\s+|the\s+)?(?:cliente|ficha de(?:l cliente)?|client)\s+(.+)$/i.exec(
       msg
     );
   if (clientMatch) {
     const target = clientMatch[1].trim();
-    if (target && !/^(?:nuevo|nueva|uno|un)\b/i.test(target)) {
+    if (target && !/^(?:nuevo|nueva|uno|un|new|a)\b/i.test(target)) {
       return { target_type: "cliente", query: target };
     }
   }
 
   const sectionMatch =
-    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+|las\s+)?(inicio|clientes|expedientes|plantillas|documentos|plazos|perfil|membrete|festivos|recordatorios)$/i.exec(
+    /^(?:(?:por favor|please)\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a|open|go to|show)\s+(?:el\s+|la\s+|los\s+|las\s+|the\s+)?(inicio|home|clientes|clients|expedientes|matters|plantillas|templates|documentos|documents|plazos|deadlines|perfil|profile|membrete|letterhead|festivos|holidays|recordatorios|reminders)$/i.exec(
       msg
     );
   if (sectionMatch) {
+    const mapEnSection: Record<string, string> = {
+      home: "inicio",
+      clients: "clientes",
+      matters: "expedientes",
+      templates: "plantillas",
+      documents: "documentos",
+      deadlines: "plazos",
+      profile: "perfil",
+      letterhead: "membrete",
+      holidays: "festivos",
+      reminders: "recordatorios",
+    };
+    const rawSec = sectionMatch[1].toLowerCase();
     return {
       target_type: "seccion",
-      section: sectionMatch[1].toLowerCase(),
+      section: mapEnSection[rawSec] ?? rawSec,
     };
   }
 
@@ -211,7 +225,11 @@ export async function POST(request: Request) {
       currentMatterId?: string | null;
       pathname?: string;
       persist?: boolean;
+      locale?: string;
     };
+
+    const locale = getRequestLocale(request, body.locale);
+    const isEn = locale === "en-GB";
 
     const userMessage = String(body.message ?? "").trim();
     if (!userMessage || userMessage.length > 4000) {
@@ -294,7 +312,9 @@ export async function POST(request: Request) {
       );
 
       if (trace.ok && navigateTo) {
-        const quickReply = `Abriendo **${navigateTo.label}** en pantalla.`;
+        const quickReply = isEn
+          ? `Opening **${navigateTo.label}** on screen.`
+          : `Abriendo **${navigateTo.label}** en pantalla.`;
         if (persist && conversationId) {
           await supabase.from("ai_messages").insert({
             user_id: user.id,
@@ -391,7 +411,7 @@ REGLAS ESTRICTAS:
    - Puedes listar ("listar_plantillas"), leer ("leer_plantilla"), crear plantillas de texto ("crear_plantilla") y generar escritos en Word (.docx) en un expediente ("generar_escrito_expediente") guardándolos en Documentos como «Interno» y anotándolos en la bitácora.
    - Si el usuario pide un escrito y existe plantilla del despacho o común adecuada, úsala; si no hay plantilla, lee el expediente y su memoria y redacta el borrador con "generar_escrito_expediente" usando raw_content (se guardará en Word con el membrete del despacho).
    - Recuerda que subir plantillas en Word (.docx) se hace desde la pantalla Plantillas (/app/plantillas); la IA no puede subir archivos .docx por el usuario.
-6. Responde siempre en español profesional, claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
+6. ${getAiLanguageDirective(locale)} Usa formato claro, estructurado y directo (listas cortas y negritas útiles, sin relleno).
 7. Recuerda brevemente al dar plazos o borradores que son orientativos y conviene revisarlos enteros antes de firmarlos y presentarlos.`;
 
     const contents: Content[] = [
@@ -421,7 +441,9 @@ REGLAS ESTRICTAS:
       if (!functionCalls || functionCalls.length === 0) {
         finalReply =
           response.text?.trim() ||
-          "He consultado tu despacho pero no pude redactar una respuesta. Inténtalo formulando la pregunta de otro modo.";
+          (isEn
+            ? "I checked your practice data but could not draft a reply. Please try rephrasing your question."
+            : "He consultado tu despacho pero no pude redactar una respuesta. Inténtalo formulando la pregunta de otro modo.");
         break;
       }
 

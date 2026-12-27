@@ -6,6 +6,7 @@ import {
   isAiConfigured,
   mapAiError,
 } from "@/lib/ai/gemini";
+import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,7 +86,11 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       message?: string;
       history?: PublicHistoryItem[];
+      locale?: string;
     };
+
+    const locale = getRequestLocale(request, body.locale);
+    const isEn = locale === "en-GB";
 
     const userMessage = String(body.message ?? "").trim();
     if (!userMessage || userMessage.length > 600) {
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
       {
         contents,
         config: {
-          systemInstruction: PUBLIC_LEXOR_INSTRUCTION,
+          systemInstruction: `${PUBLIC_LEXOR_INSTRUCTION}\n\n${getAiLanguageDirective(locale)}`,
         },
       },
       { fastMode: true }
@@ -132,7 +137,9 @@ export async function POST(request: Request) {
 
     const reply =
       response.text?.trim() ||
-      "Soy Lexor, el asistente IA de Lexora. Puedo explicarte cómo gestionar clientes, expedientes, documentos y plazos LEC una vez te registres.";
+      (isEn
+        ? "I am Lexor, Lexora's AI assistant. I can explain how to manage clients, matters, documents and deadlines once you create an account."
+        : "Soy Lexor, el asistente IA de Lexora. Puedo explicarte cómo gestionar clientes, expedientes, documentos y plazos LEC una vez te registres.");
 
     return NextResponse.json({ ok: true, reply });
   } catch (err) {
