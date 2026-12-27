@@ -31,6 +31,7 @@ import {
 } from "@/lib/crm/csv";
 import { Badge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { ContactFormDrawer } from "@/components/contacts/ContactFormDrawer";
 import {
   deleteContactPermanentlyAction,
@@ -244,10 +245,9 @@ export function ContactsManager({
       )}
 
       {/* Pestañas Contactos / Papelera */}
-      <div
-        role="tablist"
-        aria-label="Secciones de contactos"
-        className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)] pb-2.5"
+      <HorizontalTabStrip
+        ariaLabel="Secciones de contactos"
+        listClassName="gap-2 border-b border-[var(--dd-border)] pb-2.5"
       >
         <button
           type="button"
@@ -285,7 +285,7 @@ export function ContactsManager({
             </span>
           )}
         </button>
-      </div>
+      </HorizontalTabStrip>
 
       {/* Buscador y filtro por tipo */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">

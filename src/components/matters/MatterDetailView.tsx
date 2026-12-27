@@ -60,6 +60,7 @@ import {
   MatterStatusBadge,
 } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
 import { MatterSummaryTab } from "@/components/matters/MatterSummaryTab";
 import { MatterMemoryAndDraftsTab } from "@/components/matters/MatterMemoryAndDraftsTab";
@@ -600,10 +601,9 @@ export function MatterDetailView({
       )}
 
       {/* Pestañas */}
-      <div
-        role="tablist"
-        aria-label="Secciones del expediente"
-        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
+      <HorizontalTabStrip
+        ariaLabel="Secciones del expediente"
+        listClassName="gap-1 border-b border-[var(--dd-border)]"
       >
         {tabs.map((item) => {
           const active = tab === item.id;
@@ -614,7 +614,7 @@ export function MatterDetailView({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                 active
                   ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                   : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -629,7 +629,7 @@ export function MatterDetailView({
             </button>
           );
         })}
-      </div>
+      </HorizontalTabStrip>
 
       {/* 1. RESUMEN */}
       {tab === "resumen" && (

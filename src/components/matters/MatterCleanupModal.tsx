@@ -19,6 +19,7 @@ import {
 } from "@/lib/legal/matter-tools";
 import { formatShortDate } from "@/lib/crm/constants";
 import { MatterStatusBadge } from "@/components/ui/StatusBadge";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import {
   dismissDuplicateMattersAction,
   mergeDuplicateMattersAction,
@@ -228,9 +229,14 @@ export function MatterCleanupModal({
         </div>
 
         {/* Sub-pestañas */}
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border-subtle)] pb-3">
+        <HorizontalTabStrip
+          ariaLabel="Opciones de limpieza de expedientes"
+          listClassName="gap-2 border-b border-[var(--dd-border-subtle)] pb-3"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={subTab === "cleanup"}
             onClick={() => {
               setSubTab("cleanup");
               setComparingPair(null);
@@ -248,6 +254,8 @@ export function MatterCleanupModal({
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={subTab === "duplicates"}
             onClick={() => {
               setSubTab("duplicates");
               setComparingPair(null);
@@ -258,13 +266,13 @@ export function MatterCleanupModal({
                 : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
             }`}
           >
-            <GitMerge className="h-3.5 w-3.5" />
+            <GitMerge className="h-3.5 w-3.5 shrink-0" />
             <span>Duplicados</span>
             <span className="rounded-[var(--dd-radius-full)] bg-[var(--dd-surface)] px-1.5 py-0.5 text-[11px] tabular-nums">
               {duplicatePairs.length}
             </span>
           </button>
-        </div>
+        </HorizontalTabStrip>
 
         {feedback && (
           <div

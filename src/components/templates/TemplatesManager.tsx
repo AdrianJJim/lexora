@@ -40,6 +40,7 @@ import {
   UploadDocxTemplateModal,
 } from "@/components/templates/TemplateCreateModal";
 import { Badge } from "@/components/ui/StatusBadge";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 
 interface TemplatesManagerProps {
   firmTemplates: DocumentTemplate[];
@@ -265,10 +266,9 @@ export function TemplatesManager({
       )}
 
       {/* Pestañas: De tu despacho · Comunes de Lexora · Archivadas */}
-      <div
-        role="tablist"
-        aria-label="Categorías de plantillas"
-        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
+      <HorizontalTabStrip
+        ariaLabel="Categorías de plantillas"
+        listClassName="gap-1 border-b border-[var(--dd-border)]"
       >
         {(
           [
@@ -289,7 +289,7 @@ export function TemplatesManager({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
                 active
                   ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                   : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -302,7 +302,7 @@ export function TemplatesManager({
             </button>
           );
         })}
-      </div>
+      </HorizontalTabStrip>
 
       {/* Buscador y filtros */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">

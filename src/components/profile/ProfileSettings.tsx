@@ -31,6 +31,7 @@ import type {
 } from "@/types/database";
 import { AUTONOMOUS_COMMUNITIES } from "@/lib/legal/holidays";
 import { createClient } from "@/lib/supabase/client";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import {
   changePasswordAction,
   updateAvatarUrlAction,
@@ -319,10 +320,9 @@ export function ProfileSettings({
   return (
     <div className="space-y-6">
       {!portalMode && (
-        <div
-          role="tablist"
-          aria-label="Secciones de configuración del perfil"
-          className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
+        <HorizontalTabStrip
+          ariaLabel="Secciones de configuración del perfil"
+          listClassName="gap-1 border-b border-[var(--dd-border)]"
         >
           <button
             type="button"
@@ -383,7 +383,7 @@ export function ProfileSettings({
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Festivos y recordatorios</span>
           </button>
-        </div>
+        </HorizontalTabStrip>
       )}
 
       {!portalMode && activeTab === "membrete" ? (

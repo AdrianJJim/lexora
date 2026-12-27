@@ -6,6 +6,7 @@ import { CheckCircle2, Clock, Download, Receipt, Wallet } from "lucide-react";
 import { formatCurrencyEur, formatShortDate } from "@/lib/crm/constants";
 import type { PortalInvoiceGroup } from "@/lib/portal/portal-tools";
 import { Badge } from "@/components/ui/StatusBadge";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 
 interface PortalInvoicesViewProps {
   items: PortalInvoiceGroup[];
@@ -77,10 +78,10 @@ export function PortalInvoicesView({ items, firmName }: PortalInvoicesViewProps)
       </div>
 
       {/* Filtros */}
-      <div
-        role="tablist"
-        aria-label="Filtrar facturas y provisiones"
-        className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold sm:inline-flex"
+      <HorizontalTabStrip
+        ariaLabel="Filtrar facturas y provisiones"
+        className="w-full sm:w-fit"
+        listClassName="gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold"
       >
         {(
           [
@@ -110,7 +111,7 @@ export function PortalInvoicesView({ items, firmName }: PortalInvoicesViewProps)
             {tab.label}
           </button>
         ))}
-      </div>
+      </HorizontalTabStrip>
 
       {/* Listado */}
       {filtered.length === 0 ? (

@@ -33,6 +33,7 @@ import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
 import { formatShortDate } from "@/lib/crm/constants";
 import { Badge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { LecCalculatorCard } from "@/components/deadlines/LecCalculatorCard";
 import { DeadlineFormDrawer } from "@/components/deadlines/DeadlineFormDrawer";
 import { DeadlinesCalendarView } from "@/components/deadlines/DeadlinesCalendarView";
@@ -522,10 +523,10 @@ export function DeadlinesManager({
           <div className="min-w-0 lg:col-span-7 space-y-4">
             {/* Pestañas */}
             <div className="flex flex-col gap-2 border-b border-[var(--dd-border)] pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <div
-                role="tablist"
-                aria-label="Filtros de plazos y tareas"
-                className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar"
+              <HorizontalTabStrip
+                ariaLabel="Filtros de plazos y tareas"
+                className="flex-1"
+                listClassName="gap-1.5"
               >
                 {tabs.map((item) => {
                   const active = tab === item.id;
@@ -555,7 +556,7 @@ export function DeadlinesManager({
                     </button>
                   );
                 })}
-              </div>
+              </HorizontalTabStrip>
 
               {tab === "trash" && trashedDeadlines.length > 0 && (
                 <button

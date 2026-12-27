@@ -32,6 +32,7 @@ import {
 import { buildMattersExcelCsv, downloadCsvFile } from "@/lib/crm/csv";
 import { MatterStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
 import { MatterCustomFieldsModal } from "@/components/matters/MatterCustomFieldsModal";
 import {
@@ -301,10 +302,9 @@ export function MattersManager({
       </div>
 
       {/* Pestañas Expedientes / Papelera (30 días) */}
-      <div
-        role="tablist"
-        aria-label="Vistas de expedientes"
-        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
+      <HorizontalTabStrip
+        ariaLabel="Vistas de expedientes"
+        listClassName="gap-1 border-b border-[var(--dd-border)]"
       >
         <button
           type="button"
@@ -340,7 +340,7 @@ export function MattersManager({
             {trashedMatters.length}
           </span>
         </button>
-      </div>
+      </HorizontalTabStrip>
 
       {/* Filtros */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:flex-wrap">

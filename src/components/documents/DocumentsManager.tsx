@@ -39,6 +39,7 @@ import {
 } from "@/lib/documents/search";
 import { Badge, DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { DocumentViewerModal } from "@/components/documents/DocumentViewerModal";
 import {
   DocumentUploadModal,
@@ -364,10 +365,11 @@ export function DocumentsManager({
 
       {/* Pestañas: Archivo / Papelera (30 días) */}
       <div className="flex flex-col gap-2 border-b border-[var(--dd-border)] sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label="Secciones de documentos"
-          className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar"
+        <HorizontalTabStrip
+          ariaLabel="Secciones de documentos"
+          className="flex-1"
+          listClassName="gap-1"
+          indicatorClassName="mb-1.5 mt-1"
         >
           <button
             type="button"
@@ -409,7 +411,7 @@ export function DocumentsManager({
               {trashedDocs.length}
             </span>
           </button>
-        </div>
+        </HorizontalTabStrip>
 
         {primaryTab === "trash" && trashedDocs.length > 0 && (
           <button

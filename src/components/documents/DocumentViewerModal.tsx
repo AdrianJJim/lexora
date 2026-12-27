@@ -32,6 +32,7 @@ import { printHtmlDocument } from "@/lib/templates/print-html";
 import { downloadDocumentById } from "@/lib/documents/download";
 import { DocumentCategoryBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 
 interface DocumentViewerModalProps {
   document: DocumentRecord | null;
@@ -434,9 +435,15 @@ export function DocumentViewerModal({
 
         {/* Pestañas */}
         {allowAiAnalysis && (
-          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-4 sm:px-5 py-2">
+          <HorizontalTabStrip
+            ariaLabel="Vistas del documento"
+            className="border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-4 sm:px-5 py-2"
+            listClassName="gap-2"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === "preview"}
               onClick={() => setTab("preview")}
               className={`shrink-0 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "preview"
@@ -448,6 +455,8 @@ export function DocumentViewerModal({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === "text"}
               onClick={() => setTab("text")}
               className={`shrink-0 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "text"
@@ -459,6 +468,8 @@ export function DocumentViewerModal({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === "ai"}
               onClick={() => setTab("ai")}
               className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "ai"
@@ -466,10 +477,10 @@ export function DocumentViewerModal({
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
               }`}
             >
-              <Sparkles className="h-3 w-3" />
+              <Sparkles className="h-3 w-3 shrink-0" />
               <span>Análisis IA {analysis ? "(listo)" : ""}</span>
             </button>
-          </div>
+          </HorizontalTabStrip>
         )}
 
         {/* Contenido */}

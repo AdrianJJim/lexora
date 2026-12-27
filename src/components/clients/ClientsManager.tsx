@@ -48,6 +48,7 @@ import {
 import { buildClientsExcelCsv, downloadCsvFile } from "@/lib/crm/csv";
 import { ClientStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { ClientFormDrawer } from "@/components/clients/ClientFormDrawer";
 import { ClientCustomFieldsModal } from "@/components/clients/ClientCustomFieldsModal";
 import { ClientImportModal } from "@/components/clients/ClientImportModal";
@@ -505,10 +506,9 @@ export function ClientsManager({
       </div>
 
       {/* Pestañas principales: Clientes / Clientes potenciales / Papelera */}
-      <div
-        role="tablist"
-        aria-label="Secciones de clientes"
-        className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)] pb-2.5"
+      <HorizontalTabStrip
+        ariaLabel="Secciones de clientes"
+        listClassName="gap-2 border-b border-[var(--dd-border)] pb-2.5"
       >
         <button
           type="button"
@@ -572,7 +572,7 @@ export function ClientsManager({
             </span>
           )}
         </button>
-      </div>
+      </HorizontalTabStrip>
 
       {/* Filtros guardados a 1 clic */}
       {savedFilters.length > 0 && primaryTab !== "trash" && (
