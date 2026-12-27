@@ -211,13 +211,13 @@ export function HolidaysAndRemindersSettings({
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Columna izquierda: Calendario procesal: festivos */}
-      <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 lg:col-span-7 space-y-6">
+      <section className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 lg:col-span-7 space-y-5 sm:space-y-6">
         <div className="flex items-start gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
           <CalendarDays
             className="mt-0.5 h-5 w-5 text-[var(--dd-primary)] shrink-0"
             aria-hidden="true"
           />
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
               Calendario procesal: festivos
             </h2>
@@ -228,9 +228,9 @@ export function HolidaysAndRemindersSettings({
         </div>
 
         {/* Selector de Comunidad Autónoma */}
-        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-4 space-y-3">
+        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-3.5 sm:p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-[var(--dd-primary)]" />
+            <MapPin className="h-4 w-4 shrink-0 text-[var(--dd-primary)]" />
             <h3 className="text-sm font-semibold text-[var(--dd-text-primary)]">
               Comunidad Autónoma del despacho
             </h3>
@@ -241,7 +241,7 @@ export function HolidaysAndRemindersSettings({
               value={community}
               onChange={(e) => setCommunity(e.target.value)}
               aria-label="Comunidad Autónoma del despacho"
-              className="flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
             >
               <option value="">Sin especificar (solo festivos nacionales)</option>
               {AUTONOMOUS_COMMUNITIES.map((cc) => (
@@ -255,7 +255,7 @@ export function HolidaysAndRemindersSettings({
               type="button"
               disabled={communitySaving}
               onClick={handleSaveCommunity}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+              className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {communitySaving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -277,7 +277,7 @@ export function HolidaysAndRemindersSettings({
         {/* Añadir festivo local o autonómico */}
         <form
           onSubmit={handleAddHoliday}
-          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-4 space-y-3"
+          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-3.5 sm:p-4 space-y-3"
           noValidate
         >
           <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
@@ -305,7 +305,7 @@ export function HolidaysAndRemindersSettings({
           )}
 
           <div className="grid gap-3 sm:grid-cols-12">
-            <div className="sm:col-span-4 space-y-1">
+            <div className="min-w-0 sm:col-span-4 space-y-1">
               <label
                 htmlFor="fh-date"
                 className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -318,11 +318,11 @@ export function HolidaysAndRemindersSettings({
                 required
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+                className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
               />
             </div>
 
-            <div className="sm:col-span-5 space-y-1">
+            <div className="min-w-0 sm:col-span-5 space-y-1">
               <label
                 htmlFor="fh-name"
                 className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -336,11 +336,11 @@ export function HolidaysAndRemindersSettings({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Ej.: San Isidro (Madrid)"
-                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
               />
             </div>
 
-            <div className="sm:col-span-3 space-y-1">
+            <div className="min-w-0 sm:col-span-3 space-y-1">
               <label
                 htmlFor="fh-scope"
                 className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -351,7 +351,7 @@ export function HolidaysAndRemindersSettings({
                 id="fh-scope"
                 value={newScope}
                 onChange={(e) => setNewScope(e.target.value as HolidayScope)}
-                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
               >
                 <option value="local">Local</option>
                 <option value="autonomico">Autonómico</option>
@@ -359,28 +359,28 @@ export function HolidaysAndRemindersSettings({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[11px] text-[var(--dd-text-muted)]">
               Los festivos añadidos se aplican automáticamente en los cálculos de todo el despacho y de Lexor IA.
             </p>
             <button
               type="submit"
               disabled={addingHoliday}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+              className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {addingHoliday ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              <span>Añadir</span>
+              <span>Añadir festivo</span>
             </button>
           </div>
         </form>
 
         {/* Listado anual de festivos */}
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="text-sm font-semibold text-[var(--dd-text-primary)]">
               Festivos activos en {selectedYear}{" "}
               <span className="font-normal text-[var(--dd-text-muted)] tabular-nums">
@@ -388,13 +388,13 @@ export function HolidaysAndRemindersSettings({
               </span>
             </h3>
 
-            <div className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-0.5">
+            <div className="grid w-full grid-cols-5 gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-1 sm:inline-flex sm:w-auto sm:p-0.5">
               {SELECTABLE_YEARS.map((y) => (
                 <button
                   key={y}
                   type="button"
                   onClick={() => setSelectedYear(y)}
-                  className={`rounded-[var(--dd-radius-sm)] px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                  className={`rounded-[var(--dd-radius-sm)] px-2 sm:px-2.5 py-1.5 sm:py-1 text-center text-xs font-semibold tabular-nums transition-colors ${
                     selectedYear === y
                       ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)]"
                       : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -419,13 +419,13 @@ export function HolidaysAndRemindersSettings({
             {yearHolidays.map((h) => (
               <li
                 key={`${h.date}-${h.scope}-${h.source}`}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                className="flex flex-col gap-2 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="font-mono font-semibold text-[var(--dd-text-primary)] tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                  <span className="font-mono font-semibold text-[var(--dd-text-primary)] tabular-nums shrink-0">
                     {formatShortDate(h.date)}
                   </span>
-                  <span className="font-medium text-[var(--dd-text-primary)]">
+                  <span className="font-medium text-[var(--dd-text-primary)] break-words">
                     {h.name}
                   </span>
                   <Badge
@@ -453,7 +453,7 @@ export function HolidaysAndRemindersSettings({
                     type="button"
                     disabled={removingId === h.firmHolidayId}
                     onClick={() => handleRemoveHoliday(h.firmHolidayId!)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-text-secondary)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] transition-colors"
+                    className="inline-flex self-end sm:self-auto shrink-0 items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dd-text-secondary)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] transition-colors"
                   >
                     {removingId === h.firmHolidayId ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -472,14 +472,14 @@ export function HolidaysAndRemindersSettings({
       {/* Columna derecha: Recordatorios y avisos */}
       <section
         id="recordatorios"
-        className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 lg:col-span-5 space-y-5 h-fit"
+        className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 lg:col-span-5 space-y-5 h-fit"
       >
         <div className="flex items-start gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
           <Bell
             className="mt-0.5 h-5 w-5 text-[var(--dd-primary)] shrink-0"
             aria-hidden="true"
           />
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
               Recordatorios de plazos
             </h2>

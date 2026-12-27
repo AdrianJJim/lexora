@@ -234,13 +234,13 @@ export function LecCalculatorCard({
     activeCalc.result?.skippedDays.filter((d) => d.category !== "weekend") ?? [];
 
   return (
-    <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-5 h-fit">
+    <section className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-5 h-fit">
       <div className="flex items-start justify-between gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-start gap-2.5 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
             <Calculator className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
               {embeddedMatterMode
                 ? "Nuevo plazo calculado"
@@ -299,7 +299,7 @@ export function LecCalculatorCard({
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label
               htmlFor="calc-jurisdiction"
               className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -313,7 +313,7 @@ export function LecCalculatorCard({
                 setJurisdiction(e.target.value as Jurisdiction);
                 setCalculatedResult(null);
               }}
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
             >
               {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -323,7 +323,7 @@ export function LecCalculatorCard({
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label
               htmlFor="calc-notif"
               className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -343,7 +343,7 @@ export function LecCalculatorCard({
                 setNotificationDate(e.target.value);
                 setCalculatedResult(null);
               }}
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none disabled:opacity-60"
+              className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none disabled:opacity-60 min-h-[40px]"
             />
           </div>
         </div>
@@ -819,9 +819,9 @@ export function LecCalculatorCard({
                 value={saveMatterId}
                 onChange={(e) => setSaveMatterId(e.target.value)}
                 aria-label="Elige expediente"
-                className="sm:col-span-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                className="w-full min-w-0 sm:col-span-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
               >
-                <option value="">Elige expediente (abiertos, en trámite o suspendidos)</option>
+                <option value="">Elige expediente (en curso)</option>
                 {matters.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.reference_number} · {m.title}
@@ -833,7 +833,7 @@ export function LecCalculatorCard({
                 value={savePriority}
                 onChange={(e) => setSavePriority(e.target.value as Priority)}
                 aria-label="Prioridad"
-                className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                className="w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
               >
                 <option value="baja">Baja</option>
                 <option value="media">Media</option>

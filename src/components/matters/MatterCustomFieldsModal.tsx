@@ -107,13 +107,13 @@ export function MatterCustomFieldsModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 max-h-[90dvh] w-full max-w-[580px] overflow-y-auto rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 shadow-[var(--dd-shadow-modal)] space-y-5">
+      <div className="relative z-10 max-h-[90dvh] w-full max-w-[580px] overflow-y-auto rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 shadow-[var(--dd-shadow-modal)] space-y-5">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--dd-border-subtle)] pb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
               <SlidersHorizontal className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="matter-custom-fields-title"
                 className="text-base font-semibold text-[var(--dd-text-primary)]"
@@ -130,7 +130,7 @@ export function MatterCustomFieldsModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="rounded-[var(--dd-radius-md)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+            className="shrink-0 rounded-[var(--dd-radius-md)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>

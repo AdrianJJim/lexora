@@ -508,7 +508,7 @@ export function ClientsManager({
       <div
         role="tablist"
         aria-label="Secciones de clientes"
-        className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border)] pb-2.5"
+        className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)] pb-2.5"
       >
         <button
           type="button"
@@ -518,7 +518,7 @@ export function ClientsManager({
             setPrimaryTab("clients");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
             primaryTab === "clients"
               ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
               : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
@@ -538,7 +538,7 @@ export function ClientsManager({
             setPrimaryTab("potential");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
             primaryTab === "potential"
               ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
               : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
@@ -558,13 +558,13 @@ export function ClientsManager({
             setPrimaryTab("trash");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold transition-colors min-h-[38px] ${
             primaryTab === "trash"
               ? "border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] text-[var(--dd-danger)]"
               : "border-transparent text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
           }`}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5 shrink-0" />
           <span>Papelera (30 días)</span>
           {trashedClients.length > 0 && (
             <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--dd-danger)]">
@@ -628,10 +628,10 @@ export function ClientsManager({
           </div>
 
           {primaryTab === "clients" && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               {(
                 [
-                  ["both", "Activos e inactivos"],
+                  ["both", "Todos"],
                   ["active", "Activos"],
                   ["inactive", "Inactivos"],
                 ] as const
@@ -645,13 +645,20 @@ export function ClientsManager({
                       setSubStatusFilter(value);
                       setPage(1);
                     }}
-                    className={`rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] ${
+                    className={`rounded-[var(--dd-radius-md)] border px-2.5 sm:px-3 py-1.5 text-center text-xs font-medium transition-colors min-h-[38px] ${
                       selected
                         ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
                         : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
                     }`}
                   >
-                    {label}
+                    {value === "both" ? (
+                      <>
+                        <span className="sm:hidden">Todos</span>
+                        <span className="hidden sm:inline">Activos e inactivos</span>
+                      </>
+                    ) : (
+                      label
+                    )}
                   </button>
                 );
               })}
@@ -660,7 +667,7 @@ export function ClientsManager({
         </div>
 
         {/* Fila de filtros de tipo, RGPD, etiquetas, campos propios y ordenación */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <select
             value={typeFilter}
             onChange={(e) => {
@@ -668,7 +675,7 @@ export function ClientsManager({
               setPage(1);
             }}
             aria-label="Filtrar por tipo de cliente"
-            className="max-w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+            className="w-full min-w-0 sm:w-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
           >
             <option value="all">Tipo: Todos</option>
             <option value="individual">Solo particulares</option>
@@ -682,7 +689,7 @@ export function ClientsManager({
               setPage(1);
             }}
             aria-label="Filtrar por estado de RGPD"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+            className="w-full min-w-0 sm:w-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
           >
             <option value="all">RGPD: Todos</option>
             <option value="signed">RGPD firmado</option>
@@ -696,7 +703,7 @@ export function ClientsManager({
               setPage(1);
             }}
             aria-label="Filtrar por etiqueta"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+            className="col-span-2 sm:col-span-1 w-full min-w-0 sm:w-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
           >
             <option value="all">Todas las etiquetas</option>
             {allTags.map((t) => (
@@ -707,7 +714,7 @@ export function ClientsManager({
           </select>
 
           {customFieldDefs.length > 0 && (
-            <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 min-h-[38px]">
+            <div className="col-span-2 sm:col-span-1 flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
               <select
                 value={customFieldKey}
                 onChange={(e) => {
@@ -716,7 +723,7 @@ export function ClientsManager({
                   setPage(1);
                 }}
                 aria-label="Filtrar por campo propio"
-                className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                className="w-full min-w-0 flex-1 sm:w-auto bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
               >
                 <option value="">Campo propio: Todos</option>
                 {customFieldDefs.map((f) => (
@@ -775,7 +782,7 @@ export function ClientsManager({
             </div>
           )}
 
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+          <div className="col-span-2 sm:col-span-1 flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
             <ArrowUpDown
               className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
               aria-hidden="true"
@@ -784,7 +791,7 @@ export function ClientsManager({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Ordenar clientes"
-              className="min-w-0 max-w-full bg-transparent py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 sm:w-auto bg-transparent py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="date_desc">Fecha de alta (más recientes)</option>
               <option value="date_asc">Fecha de alta (más antiguos)</option>
@@ -799,9 +806,9 @@ export function ClientsManager({
             <button
               type="button"
               onClick={() => setSaveFilterOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors min-h-[38px]"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors min-h-[40px]"
             >
-              <BookmarkPlus className="h-3.5 w-3.5" />
+              <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
               <span>Guardar filtro</span>
             </button>
           )}
@@ -810,9 +817,9 @@ export function ClientsManager({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Quitar filtros</span>
             </button>
           )}

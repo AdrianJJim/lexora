@@ -268,7 +268,7 @@ export function TemplatesManager({
       <div
         role="tablist"
         aria-label="Categorías de plantillas"
-        className="flex items-center gap-1 overflow-x-auto border-b border-[var(--dd-border)]"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
       >
         {(
           [
@@ -305,7 +305,7 @@ export function TemplatesManager({
       </div>
 
       {/* Buscador y filtros */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
@@ -321,35 +321,37 @@ export function TemplatesManager({
           />
         </div>
 
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as TemplateType | "")}
-          aria-label="Filtrar por tipo de escrito"
-          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
-        >
-          <option value="">Todos los tipos</option>
-          {TEMPLATE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TEMPLATE_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </select>
+        <div className="grid grid-cols-2 gap-2 sm:contents">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as TemplateType | "")}
+            aria-label="Filtrar por tipo de escrito"
+            className="w-full min-w-0 sm:w-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs sm:text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
+          >
+            <option value="">Todos los tipos</option>
+            {TEMPLATE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {TEMPLATE_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
 
-        <select
-          value={jurisdictionFilter}
-          onChange={(e) =>
-            setJurisdictionFilter(e.target.value as Jurisdiction | "")
-          }
-          aria-label="Filtrar por jurisdicción"
-          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
-        >
-          <option value="">Todas las jurisdicciones</option>
-          {Object.entries(JURISDICTION_LABELS).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
+          <select
+            value={jurisdictionFilter}
+            onChange={(e) =>
+              setJurisdictionFilter(e.target.value as Jurisdiction | "")
+            }
+            aria-label="Filtrar por jurisdicción"
+            className="w-full min-w-0 sm:w-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs sm:text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
+          >
+            <option value="">Jurisdicción: Todas</option>
+            {Object.entries(JURISDICTION_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Contenido de cada pestaña */}

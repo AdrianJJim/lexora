@@ -77,7 +77,11 @@ export function PortalInvoicesView({ items, firmName }: PortalInvoicesViewProps)
       </div>
 
       {/* Filtros */}
-      <div className="inline-flex max-w-full flex-wrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold">
+      <div
+        role="tablist"
+        aria-label="Filtrar facturas y provisiones"
+        className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold sm:inline-flex"
+      >
         {(
           [
             { id: "all", label: `Todo (${items.length})` },
@@ -94,8 +98,10 @@ export function PortalInvoicesView({ items, firmName }: PortalInvoicesViewProps)
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={filter === tab.id}
             onClick={() => setFilter(tab.id)}
-            className={`rounded-[var(--dd-radius-sm)] px-3 py-1.5 transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1.5 transition-colors ${
               filter === tab.id
                 ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
                 : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"

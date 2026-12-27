@@ -425,7 +425,7 @@ export function DocumentViewerModal({
               type="button"
               onClick={onClose}
               aria-label="Cerrar visor"
-              className="flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -434,11 +434,11 @@ export function DocumentViewerModal({
 
         {/* Pestañas */}
         {allowAiAnalysis && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-5 py-2">
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-4 sm:px-5 py-2">
             <button
               type="button"
               onClick={() => setTab("preview")}
-              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "preview"
                   ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -449,7 +449,7 @@ export function DocumentViewerModal({
             <button
               type="button"
               onClick={() => setTab("text")}
-              className={`rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "text"
                   ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -460,7 +460,7 @@ export function DocumentViewerModal({
             <button
               type="button"
               onClick={() => setTab("ai")}
-              className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === "ai"
                   ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"

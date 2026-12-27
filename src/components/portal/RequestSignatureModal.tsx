@@ -127,9 +127,9 @@ export function RequestSignatureModal({
         aria-hidden="true"
       />
       <div className="relative z-10 max-h-[90dvh] w-full max-w-[660px] overflow-y-auto rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 sm:p-6 shadow-[var(--dd-shadow-modal)] space-y-4">
-        <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] pb-3">
-          <div className="flex items-center gap-2">
-            <FileSignature className="h-4 w-4 text-[var(--dd-primary)]" />
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--dd-border-subtle)] pb-3">
+          <div className="flex items-start gap-2 min-w-0">
+            <FileSignature className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dd-primary)]" />
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
               Pedir firma electrónica a {clientName}
             </h2>
@@ -138,7 +138,7 @@ export function RequestSignatureModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex h-8 w-8 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)]"
           >
             <X className="h-4 w-4" />
           </button>

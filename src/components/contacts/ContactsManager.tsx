@@ -244,11 +244,17 @@ export function ContactsManager({
       )}
 
       {/* Pestañas Contactos / Papelera */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--dd-border)] pb-2.5">
+      <div
+        role="tablist"
+        aria-label="Secciones de contactos"
+        className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)] pb-2.5"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === "active"}
           onClick={() => setTab("active")}
-          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold min-h-[38px] ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold min-h-[38px] ${
             tab === "active"
               ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
               : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
@@ -262,14 +268,16 @@ export function ContactsManager({
 
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === "trash"}
           onClick={() => setTab("trash")}
-          className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold min-h-[38px] ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-sm font-semibold min-h-[38px] ${
             tab === "trash"
               ? "border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] text-[var(--dd-danger)]"
               : "border-transparent text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)]"
           }`}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5 shrink-0" />
           <span>Papelera (30 días)</span>
           {trashedContacts.length > 0 && (
             <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-xs tabular-nums text-[var(--dd-danger)]">
@@ -280,8 +288,8 @@ export function ContactsManager({
       </div>
 
       {/* Buscador y filtro por tipo */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1 max-w-[440px]">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+        <div className="relative w-full flex-1 lg:max-w-[440px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]" />
           <input
             type="search"
@@ -299,7 +307,7 @@ export function ContactsManager({
               setTypeFilter(e.target.value as ContactType | "all")
             }
             aria-label="Filtrar por tipo de contacto"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+            className="w-full flex-1 sm:w-auto sm:flex-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
           >
             <option value="all">Todos los tipos</option>
             {CONTACT_TYPES.map((t) => (
@@ -316,9 +324,9 @@ export function ContactsManager({
                 setQuery("");
                 setTypeFilter("all");
               }}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5 shrink-0" />
               <span>Quitar filtros</span>
             </button>
           )}

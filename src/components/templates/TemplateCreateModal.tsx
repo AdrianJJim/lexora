@@ -111,9 +111,9 @@ export function CreateTextTemplateModal({
         aria-hidden="true"
       />
       <div className="relative z-10 flex max-h-[92dvh] w-full max-w-[1060px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <FileText className="h-4 w-4 text-[var(--dd-primary)]" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-4">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dd-primary)]" aria-hidden="true" />
             <div>
               <h2
                 id="new-tpl-title"
@@ -131,7 +131,7 @@ export function CreateTextTemplateModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -413,9 +413,9 @@ export function UploadDocxTemplateModal({
         aria-hidden="true"
       />
       <div className="relative z-10 flex max-h-[92dvh] w-full max-w-[920px] flex-col overflow-hidden rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] shadow-[var(--dd-shadow-modal)]">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <FileUp className="h-4 w-4 text-[var(--dd-primary)]" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-4">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <FileUp className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dd-primary)]" aria-hidden="true" />
             <div>
               <h2
                 id="upload-docx-title"
@@ -433,7 +433,7 @@ export function UploadDocxTemplateModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

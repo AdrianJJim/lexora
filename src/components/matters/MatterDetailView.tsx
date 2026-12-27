@@ -603,7 +603,7 @@ export function MatterDetailView({
       <div
         role="tablist"
         aria-label="Secciones del expediente"
-        className="flex items-center gap-1 overflow-x-auto border-b border-[var(--dd-border)]"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
       >
         {tabs.map((item) => {
           const active = tab === item.id;

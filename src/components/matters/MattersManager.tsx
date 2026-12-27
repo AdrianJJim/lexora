@@ -304,14 +304,14 @@ export function MattersManager({
       <div
         role="tablist"
         aria-label="Vistas de expedientes"
-        className="flex flex-wrap items-center gap-1 border-b border-[var(--dd-border)]"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--dd-border)]"
       >
         <button
           type="button"
           role="tab"
           aria-selected={primaryTab === "active"}
           onClick={() => setPrimaryTab("active")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
             primaryTab === "active"
               ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
               : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -328,13 +328,13 @@ export function MattersManager({
           role="tab"
           aria-selected={primaryTab === "trash"}
           onClick={() => setPrimaryTab("trash")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
             primaryTab === "trash"
               ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
               : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
           }`}
         >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Papelera (30 días)</span>
           <span className="rounded-[var(--dd-radius-full)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs text-[var(--dd-text-muted)] tabular-nums">
             {trashedMatters.length}
@@ -359,10 +359,10 @@ export function MattersManager({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center lg:w-auto">
           {primaryTab === "active" && (
-            <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
-              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+            <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+              <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
                 Estado:
               </span>
               <select
@@ -373,7 +373,7 @@ export function MattersManager({
                   )
                 }
                 aria-label="Filtrar por estado"
-                className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                className="w-full min-w-0 flex-1 bg-transparent py-2 text-xs sm:text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
               >
                 <option
                   value="in_progress"
@@ -400,9 +400,9 @@ export function MattersManager({
             </label>
           )}
 
-          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-              Jurisdicción:
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
+              Jurisd.:
             </span>
             <select
               value={jurisdictionFilter}
@@ -410,7 +410,7 @@ export function MattersManager({
                 setJurisdictionFilter(e.target.value as "all" | Jurisdiction)
               }
               aria-label="Filtrar por jurisdicción"
-              className="bg-transparent py-2 text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-2 text-xs sm:text-sm font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option
                 value="all"
@@ -431,7 +431,7 @@ export function MattersManager({
           </label>
 
           {customFieldDefs.length > 0 && (
-            <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 min-h-[40px]">
+            <div className="col-span-2 flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
               <select
                 value={customFieldKey}
                 onChange={(e) => {
@@ -439,7 +439,7 @@ export function MattersManager({
                   setCustomFieldValue("");
                 }}
                 aria-label="Filtrar por campo propio"
-                className="bg-transparent py-2 text-xs font-medium text-[var(--dd-text-secondary)] focus:outline-none"
+                className="w-full min-w-0 flex-1 sm:w-auto bg-transparent py-2 text-xs font-medium text-[var(--dd-text-secondary)] focus:outline-none"
               >
                 <option value="">Campo propio...</option>
                 {customFieldDefs.map((f) => (
@@ -464,9 +464,9 @@ export function MattersManager({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
+              className="col-span-2 sm:col-span-1 inline-flex w-full sm:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Quitar filtros</span>
             </button>
           )}

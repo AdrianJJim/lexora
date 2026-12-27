@@ -202,7 +202,7 @@ export function DocumentUploadModal({
             onChange={(e) => handleSelectFile(e.target.files?.[0] ?? null)}
             className="hidden"
           />
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-primary)]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-primary)]">
             <FileUp className="h-5 w-5" aria-hidden="true" />
           </div>
           {file ? (

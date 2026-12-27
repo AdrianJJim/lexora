@@ -636,9 +636,9 @@ export function DeadlinesCalendarView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Tipo:
             </span>
             <select
@@ -649,7 +649,7 @@ export function DeadlinesCalendarView({
                 )
               }
               aria-label="Filtrar calendario por tipo"
-              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               <option value="plazo">Solo plazos LEC</option>
@@ -658,8 +658,8 @@ export function DeadlinesCalendarView({
             </select>
           </label>
 
-          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Estado:
             </span>
             <select
@@ -670,7 +670,7 @@ export function DeadlinesCalendarView({
                 )
               }
               aria-label="Filtrar calendario por estado"
-              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               <option value="pending">Pendientes</option>
@@ -679,8 +679,8 @@ export function DeadlinesCalendarView({
             </select>
           </label>
 
-          <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Prioridad:
             </span>
             <select
@@ -689,7 +689,7 @@ export function DeadlinesCalendarView({
                 setPriorityFilter(e.target.value as "all" | Priority)
               }
               aria-label="Filtrar calendario por prioridad"
-              className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todas</option>
               <option value="urgente">Urgente</option>
@@ -700,9 +700,9 @@ export function DeadlinesCalendarView({
           </label>
 
           {jurisdictionOptions.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 min-h-[36px]">
-              <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-                Jurisdicción:
+            <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+              <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
+                Jurisd.:
               </span>
               <select
                 value={jurisdictionFilter}
@@ -710,7 +710,7 @@ export function DeadlinesCalendarView({
                   setJurisdictionFilter(e.target.value as "all" | Jurisdiction)
                 }
                 aria-label="Filtrar calendario por jurisdicción"
-                className="bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                className="w-full min-w-0 flex-1 bg-transparent py-1 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
               >
                 <option value="all">Todas</option>
                 {jurisdictionOptions.map((j) => (
@@ -726,18 +726,18 @@ export function DeadlinesCalendarView({
 
       <div className="grid gap-6 lg:grid-cols-12">
       {/* Rejilla mensual */}
-      <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden lg:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] px-5 py-3.5">
+      <div className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden lg:col-span-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] px-4 sm:px-5 py-3.5">
           <h2 className="text-base font-semibold capitalize text-[var(--dd-text-primary)]">
             {monthTitle}
           </h2>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={prevMonth}
               aria-label="Mes anterior"
-              className="flex h-8 w-8 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -752,7 +752,7 @@ export function DeadlinesCalendarView({
               type="button"
               onClick={nextMonth}
               aria-label="Mes siguiente"
-              className="flex h-8 w-8 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -901,7 +901,7 @@ export function DeadlinesCalendarView({
       </div>
 
       {/* Panel lateral del día seleccionado */}
-      <aside className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 lg:col-span-4 space-y-4 h-fit">
+      <aside className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 lg:col-span-4 space-y-4 h-fit">
         <div className="flex items-start justify-between gap-2 border-b border-[var(--dd-border-subtle)] pb-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-primary)]">

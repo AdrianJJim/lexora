@@ -58,7 +58,7 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative w-full flex-1 sm:min-w-[240px] sm:max-w-[440px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
@@ -73,39 +73,41 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
           />
         </div>
 
-        <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
-          <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
-            Categoría:
-          </span>
-          <select
-            value={categoryFilter}
-            onChange={(e) =>
-              setCategoryFilter(e.target.value as DocumentCategory | "all")
-            }
-            className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
-          >
-            <option value="all">Todas</option>
-            {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex items-center gap-2">
+          <label className="flex w-full min-w-0 flex-1 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto sm:flex-none min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
+              Categoría:
+            </span>
+            <select
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as DocumentCategory | "all")
+              }
+              className="w-full min-w-0 flex-1 bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+            >
+              <option value="all">Todas</option>
+              {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setCategoryFilter("all");
-            }}
-            className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)]"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>Limpiar</span>
-          </button>
-        )}
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setCategoryFilter("all");
+              }}
+              className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-2 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            >
+              <X className="h-3.5 w-3.5 shrink-0" />
+              <span>Limpiar</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {filtered.length === 0 ? (

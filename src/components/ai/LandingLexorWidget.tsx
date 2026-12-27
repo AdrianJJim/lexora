@@ -254,10 +254,13 @@ export function LandingLexorWidget() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Hablar con Lexor"
-          className="inline-flex items-center gap-2.5 rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] py-2 pl-2 pr-4 text-sm font-semibold text-[var(--dd-text-on-primary)] shadow-[var(--dd-shadow-popover)] transition-transform hover:scale-[1.02] hover:bg-[var(--dd-primary-hover)]"
+          className="inline-flex h-12 w-12 items-center justify-center rounded-[var(--dd-radius-full)] bg-[var(--dd-primary)] p-0.5 text-sm font-semibold text-[var(--dd-text-on-primary)] shadow-[var(--dd-shadow-popover)] transition-transform hover:scale-[1.03] hover:bg-[var(--dd-primary-hover)] sm:h-auto sm:w-auto sm:gap-2.5 sm:py-2 sm:pl-2 sm:pr-4"
         >
-          <LexorAvatar size="sm" className="border-white/30" />
-          <span>Preguntar a Lexor</span>
+          <LexorAvatar
+            size="sm"
+            className="h-11 w-11 border-white/30 sm:h-7 sm:w-7"
+          />
+          <span className="hidden sm:inline">Preguntar a Lexor</span>
         </button>
       )}
     </div>

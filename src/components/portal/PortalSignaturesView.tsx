@@ -242,7 +242,7 @@ export function PortalSignaturesView({
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Cerrar"
-                className="flex h-8 w-8 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>

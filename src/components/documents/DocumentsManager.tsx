@@ -363,8 +363,12 @@ export function DocumentsManager({
       </div>
 
       {/* Pestañas: Archivo / Papelera (30 días) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border)]">
-        <div role="tablist" className="flex items-center gap-1">
+      <div className="flex flex-col gap-2 border-b border-[var(--dd-border)] sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="tablist"
+          aria-label="Secciones de documentos"
+          className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar"
+        >
           <button
             type="button"
             role="tab"
@@ -373,7 +377,7 @@ export function DocumentsManager({
               setPrimaryTab("active");
               setSelectedIds([]);
             }}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
               primaryTab === "active"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -393,13 +397,13 @@ export function DocumentsManager({
               setPrimaryTab("trash");
               setSelectedIds([]);
             }}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
               primaryTab === "trash"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
             }`}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
             <span>Papelera (30 días)</span>
             <span className="rounded-[var(--dd-radius-full)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-xs text-[var(--dd-text-muted)] tabular-nums">
               {trashedDocs.length}
@@ -411,7 +415,7 @@ export function DocumentsManager({
           <button
             type="button"
             onClick={() => setEmptyTrashOpen(true)}
-            className="mb-1.5 inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-danger)] hover:bg-[var(--dd-danger)] hover:text-white"
+            className="mb-1.5 inline-flex shrink-0 self-start sm:self-auto items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-danger)] hover:bg-[var(--dd-danger)] hover:text-white"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Vaciar papelera</span>
@@ -458,8 +462,8 @@ export function DocumentsManager({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
             <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Cliente:
             </span>
@@ -467,7 +471,7 @@ export function DocumentsManager({
               value={clientFilter}
               onChange={(e) => setClientFilter(e.target.value)}
               aria-label="Filtrar por cliente"
-              className="min-w-0 max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 sm:max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {clients.map((c) => (
@@ -478,15 +482,15 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
             <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
-              Expediente:
+              Exp.:
             </span>
             <select
               value={matterFilter}
               onChange={(e) => setMatterFilter(e.target.value)}
               aria-label="Filtrar por expediente"
-              className="min-w-0 max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 sm:max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {matters.map((m) => (
@@ -497,9 +501,9 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-              Categoría:
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
+              Tipo:
             </span>
             <select
               value={categoryFilter}
@@ -507,7 +511,7 @@ export function DocumentsManager({
                 setCategoryFilter(e.target.value as DocumentCategory | "all")
               }
               aria-label="Filtrar por categoría"
-              className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todas</option>
               {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([key, label]) => (
@@ -518,7 +522,7 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+          <div className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
             <ArrowUpDown
               className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
               aria-hidden="true"
@@ -527,7 +531,7 @@ export function DocumentsManager({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as DocumentSortOption)}
               aria-label="Ordenar documentos"
-              className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="date_desc">Más recientes</option>
               <option value="date_asc">Más antiguos</option>
@@ -539,9 +543,9 @@ export function DocumentsManager({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+              className="col-span-2 sm:col-span-1 inline-flex w-full sm:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Quitar filtros</span>
             </button>
           )}

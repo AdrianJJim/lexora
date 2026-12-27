@@ -288,9 +288,9 @@ export function ConflictCheckerModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 max-h-[90dvh] w-full max-w-[780px] overflow-y-auto rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 shadow-[var(--dd-shadow-modal)] space-y-5">
+      <div className="relative z-10 max-h-[90dvh] w-full max-w-[780px] overflow-y-auto rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 shadow-[var(--dd-shadow-modal)] space-y-5">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--dd-border-subtle)] pb-4">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <h2
               id="conflict-modal-heading"
               className="text-base font-semibold text-[var(--dd-text-primary)]"
@@ -307,7 +307,7 @@ export function ConflictCheckerModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana"
-            className="rounded-[var(--dd-radius-md)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+            className="shrink-0 rounded-[var(--dd-radius-md)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>

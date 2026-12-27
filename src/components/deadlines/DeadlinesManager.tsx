@@ -379,28 +379,28 @@ export function DeadlinesManager({
               role="tab"
               aria-selected={viewMode === "list"}
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors min-h-[34px] ${
+              className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors min-h-[36px] ${
                 viewMode === "list"
                   ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
               }`}
             >
               <ListChecks className="h-3.5 w-3.5 shrink-0" />
-              <span>Lista y Calculadora</span>
+              <span className="truncate">Lista y Calculadora</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={viewMode === "calendar"}
               onClick={() => setViewMode("calendar")}
-              className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors min-h-[34px] ${
+              className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-sm)] px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors min-h-[36px] ${
                 viewMode === "calendar"
                   ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)] border border-[var(--dd-primary-border)]"
                   : "text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
               }`}
             >
               <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span>Calendario</span>
+              <span className="truncate">Calendario</span>
             </button>
           </div>
 
@@ -510,7 +510,7 @@ export function DeadlinesManager({
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <LecCalculatorCard
               matters={calculatorMatters}
               autonomousCommunity={autonomousCommunity}
@@ -519,18 +519,24 @@ export function DeadlinesManager({
             />
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             {/* Pestañas */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border)] pb-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-col gap-2 border-b border-[var(--dd-border)] pb-2 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                role="tablist"
+                aria-label="Filtros de plazos y tareas"
+                className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar"
+              >
                 {tabs.map((item) => {
                   const active = tab === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
                       onClick={() => setTab(item.id)}
-                      className={`inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-semibold transition-colors min-h-[36px] ${
+                      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] border px-3 py-1.5 text-xs font-semibold transition-colors min-h-[36px] ${
                         active
                           ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
                           : "border-transparent text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
@@ -555,7 +561,7 @@ export function DeadlinesManager({
                 <button
                   type="button"
                   onClick={() => setEmptyTrashOpen(true)}
-                  className="text-xs font-semibold text-[var(--dd-danger)] hover:underline"
+                  className="shrink-0 self-start sm:self-auto text-xs font-semibold text-[var(--dd-danger)] hover:underline"
                 >
                   Vaciar papelera
                 </button>
@@ -569,9 +575,9 @@ export function DeadlinesManager({
             )}
 
             {/* Filtros secundarios */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
-                <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+                <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
                   Tipo:
                 </span>
                 <select
@@ -580,7 +586,7 @@ export function DeadlinesManager({
                     setTypeFilter(e.target.value as "all" | DeadlineType)
                   }
                   aria-label="Filtrar por tipo"
-                  className="bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                  className="w-full min-w-0 flex-1 bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
                 >
                   <option value="all">Todos</option>
                   <option value="plazo">Solo plazos</option>
@@ -588,15 +594,15 @@ export function DeadlinesManager({
                 </select>
               </label>
 
-              <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
-                <span className="text-xs font-medium text-[var(--dd-text-muted)]">
-                  Expediente:
+              <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+                <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
+                  Exp.:
                 </span>
                 <select
                   value={matterFilter}
                   onChange={(e) => setMatterFilter(e.target.value)}
                   aria-label="Filtrar por expediente"
-                  className="max-w-[220px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                  className="w-full min-w-0 flex-1 sm:max-w-[220px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
                 >
                   <option value="all">Todos</option>
                   {matters.map((m) => (
@@ -629,8 +635,9 @@ export function DeadlinesManager({
                   return (
                     <div
                       key={item.id}
-                      className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/40"
+                      className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/40 sm:flex-row sm:items-start sm:justify-between"
                     >
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                       {!isTrashed && (
                         <button
                           type="button"
@@ -654,7 +661,7 @@ export function DeadlinesManager({
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <p
-                            className={`text-sm font-semibold ${
+                            className={`text-sm font-semibold break-words ${
                               isDone || isTrashed
                                 ? "line-through text-[var(--dd-text-muted)]"
                                 : "text-[var(--dd-text-primary)]"
@@ -672,7 +679,7 @@ export function DeadlinesManager({
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--dd-text-muted)]">
                           <span className="inline-flex items-center gap-1 tabular-nums text-[var(--dd-text-secondary)]">
-                            <Clock className="h-3 w-3" />
+                            <Clock className="h-3 w-3 shrink-0" />
                             Vence: {formatShortDate(item.due_date)}
                           </span>
                           {item.grace_date && (
@@ -682,7 +689,7 @@ export function DeadlinesManager({
                           )}
                           {item.responsible_name && (
                             <span className="inline-flex items-center gap-1">
-                              · <User className="h-3 w-3" />
+                              · <User className="h-3 w-3 shrink-0" />
                               {item.responsible_name}
                             </span>
                           )}
@@ -690,7 +697,7 @@ export function DeadlinesManager({
                           {item.matter_id && item.matter_ref && (
                             <Link
                               href={`/app/expedientes/${item.matter_id}?tab=plazos`}
-                              className="font-medium text-[var(--dd-primary)] hover:underline"
+                              className="font-medium text-[var(--dd-primary)] hover:underline break-words"
                             >
                               Exp. {item.matter_ref}
                               {item.matter_title ? ` · ${item.matter_title}` : ""}
@@ -699,20 +706,21 @@ export function DeadlinesManager({
                         </div>
 
                         {item.calculation_basis && (
-                          <p className="text-[11px] text-[var(--dd-text-muted)] leading-relaxed">
+                          <p className="text-[11px] text-[var(--dd-text-muted)] leading-relaxed break-words">
                             {item.calculation_basis}
                           </p>
                         )}
                       </div>
+                      </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--dd-border-subtle)] pt-2.5 sm:border-t-0 sm:pt-0 shrink-0">
                         {isTrashed ? (
                           <>
                             <button
                               type="button"
                               disabled={restoringId === item.id}
                               onClick={() => handleRestore(item)}
-                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
+                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               <span>Restaurar</span>
@@ -721,7 +729,7 @@ export function DeadlinesManager({
                               type="button"
                               onClick={() => setPermanentDeleting(item)}
                               aria-label={`Eliminar definitivamente ${item.title}`}
-                              className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -733,9 +741,9 @@ export function DeadlinesManager({
                                 type="button"
                                 disabled={togglingId === item.id}
                                 onClick={() => handleToggle(item)}
-                                className="hidden sm:inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--dd-success)] hover:opacity-90 transition-opacity"
+                                className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dd-success)] hover:opacity-90 transition-opacity mr-auto sm:mr-0"
                               >
-                                <CheckCircle2 className="h-3 w-3" />
+                                <CheckCircle2 className="h-3.5 w-3.5" />
                                 <span>Cumplido</span>
                               </button>
                             )}
@@ -751,7 +759,7 @@ export function DeadlinesManager({
                               }
                               title="Descargar evento para Google Calendar / Outlook (.ics con avisos 3 días y 1 día antes)"
                               aria-label={`Exportar ${item.title} a calendario (.ics)`}
-                              className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-primary)]"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-primary)]"
                             >
                               <CalendarPlus className="h-4 w-4" />
                             </button>
@@ -762,7 +770,7 @@ export function DeadlinesManager({
                                 setDrawerOpen(true);
                               }}
                               aria-label={`Editar ${item.title}`}
-                              className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -770,7 +778,7 @@ export function DeadlinesManager({
                               type="button"
                               onClick={() => setDeleting(item)}
                               aria-label={`Enviar a papelera ${item.title}`}
-                              className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
