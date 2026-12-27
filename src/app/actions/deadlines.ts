@@ -203,6 +203,109 @@ export async function deleteDeadlineAction(
     };
   }
 
+  // Soft-delete: enviar a la papelera (recuperable durante 30 días)
+  const { error: softErr } = await supabase
+    .from("deadlines")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", deadlineId)
+    .eq("user_id", user.id);
+
+  if (softErr) {
+    const missingColumn =
+      softErr.code === "42703" ||
+      softErr.code === "PGRST204" ||
+      (softErr.message ?? "").toLowerCase().includes("deleted_at");
+
+    if (missingColumn) {
+      const { error: hardErr } = await supabase
+        .from("deadlines")
+        .delete()
+        .eq("id", deadlineId)
+        .eq("user_id", user.id);
+      if (hardErr) {
+        return {
+          ok: false,
+          error: formatDbError("No se pudo eliminar el plazo o tarea.", hardErr),
+        };
+      }
+    } else {
+      return {
+        ok: false,
+        error: formatDbError(
+          "No se pudo enviar el plazo o tarea a la papelera.",
+          softErr
+        ),
+      };
+    }
+  }
+
+  revalidatePath("/app");
+  revalidatePath("/app/plazos");
+  if (matterId) {
+    revalidatePath(`/app/expedientes/${matterId}`);
+  }
+  return { ok: true };
+}
+
+export async function restoreDeadlineAction(
+  deadlineId: string,
+  matterId?: string | null
+): Promise<CrmActionResult> {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error: "Verifica tu correo electrónico antes de restaurar elementos.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("deadlines")
+    .update({ deleted_at: null })
+    .eq("id", deadlineId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return {
+      ok: false,
+      error: formatDbError("No se pudo restaurar el plazo desde la papelera.", error),
+    };
+  }
+
+  revalidatePath("/app");
+  revalidatePath("/app/plazos");
+  if (matterId) {
+    revalidatePath(`/app/expedientes/${matterId}`);
+  }
+  return { ok: true };
+}
+
+export async function permanentlyDeleteDeadlineAction(
+  deadlineId: string,
+  matterId?: string | null
+): Promise<CrmActionResult> {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error: "Verifica tu correo electrónico antes de eliminar elementos.",
+    };
+  }
+
   const { error } = await supabase
     .from("deadlines")
     .delete()
@@ -212,7 +315,7 @@ export async function deleteDeadlineAction(
   if (error) {
     return {
       ok: false,
-      error: formatDbError("No se pudo eliminar el plazo o tarea.", error),
+      error: formatDbError("No se pudo eliminar definitivamente el plazo.", error),
     };
   }
 
@@ -221,5 +324,39 @@ export async function deleteDeadlineAction(
   if (matterId) {
     revalidatePath(`/app/expedientes/${matterId}`);
   }
+  return { ok: true };
+}
+
+export async function emptyDeadlinesTrashAction(): Promise<CrmActionResult> {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if (!user.email_confirmed_at) {
+    return {
+      ok: false,
+      error: "Verifica tu correo electrónico antes de vaciar la papelera.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("deadlines")
+    .delete()
+    .eq("user_id", user.id)
+    .not("deleted_at", "is", null);
+
+  if (error) {
+    return {
+      ok: false,
+      error: formatDbError("No se pudo vaciar la papelera de plazos.", error),
+    };
+  }
+
+  revalidatePath("/app");
+  revalidatePath("/app/plazos");
   return { ok: true };
 }

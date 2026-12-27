@@ -11,6 +11,7 @@ import type {
   DocumentFolder,
   DocumentRecord,
   DocumentTemplate,
+  FirmHoliday,
   Matter,
   MatterAccessLogEntry,
   MatterActivity,
@@ -96,6 +97,7 @@ export default async function ExpedienteDetailPage({
     customFieldsRes,
     foldersRes,
     templatesRes,
+    holidaysRes,
   ] = await Promise.all([
     supabase
       .from("clients")
@@ -158,6 +160,10 @@ export default async function ExpedienteDetailPage({
       .select("*")
       .is("archived_at", null)
       .order("updated_at", { ascending: false }),
+    supabase
+      .from("firm_holidays")
+      .select("*")
+      .order("holiday_date", { ascending: true }),
   ]);
 
   const selectableClients = (
@@ -207,7 +213,13 @@ export default async function ExpedienteDetailPage({
       initialTab={resolvedSearch.tab}
       initialFolderId={resolvedSearch.folder ?? null}
       defaultDocSort={profile?.default_doc_sort ?? "date_desc"}
-      deadlines={(deadlinesRes.data ?? []) as Deadline[]}
+      autonomousCommunity={profile?.autonomous_community ?? ""}
+      firmHolidays={
+        holidaysRes.error ? [] : ((holidaysRes.data ?? []) as FirmHoliday[])
+      }
+      deadlines={((deadlinesRes.data ?? []) as Deadline[]).filter(
+        (d) => !d.deleted_at
+      )}
       parties={partiesRes.error ? [] : ((partiesRes.data ?? []) as MatterParty[])}
       instances={
         instancesRes.error ? [] : ((instancesRes.data ?? []) as MatterInstance[])

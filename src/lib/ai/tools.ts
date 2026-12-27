@@ -6,6 +6,14 @@ import {
   type DeadlineUnit,
 } from "@/lib/legal/deadlines";
 import {
+  AUTONOMOUS_COMMUNITY_LABELS,
+  getHolidaysForYear,
+} from "@/lib/legal/holidays";
+import {
+  PROCEDURAL_DEADLINES_CATALOG,
+  searchProceduralCatalog,
+} from "@/lib/legal/procedural-catalog";
+import {
   buildTextSnippet,
   JURISDICTION_LABELS,
   MATTER_INSTANCE_STAGE_LABELS,
@@ -41,7 +49,7 @@ import {
   parseAdvancedDocumentQuery,
 } from "@/lib/documents/search";
 import { generateInviteCode } from "@/lib/validation/portal";
-import { deadlineSchema } from "@/lib/validation/deadlines";
+import { deadlineSchema, firmHolidaySchema } from "@/lib/validation/deadlines";
 import {
   checkConflictOfInterest,
   type ConflictSourceClient,
@@ -56,6 +64,8 @@ import type {
   DocumentFolder,
   DocumentRecord,
   DocumentTemplate,
+  FirmHoliday,
+  HolidayScope,
   Jurisdiction,
   Matter,
   MatterActivity,
@@ -86,7 +96,10 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   abrir_ficha: "Abrir ficha en pantalla",
   buscar_en_documentos: "Buscar en documentos",
   listar_plazos: "Consultar plazos y tareas",
-  calcular_plazo_lec: "Calcular plazo procesal (LEC)",
+  calcular_plazo_lec: "Calcular plazo procesal",
+  consultar_catalogo_plazos: "Consultar catálogo de 94 plazos (BOE)",
+  marcar_plazo_cumplido: "Marcar plazo como cumplido",
+  gestionar_festivos: "Consultar o añadir festivos del despacho",
   anotar_actuacion: "Anotar actuación en bitácora",
   crear_plazo_o_tarea: "Crear plazo o tarea",
   crear_cliente: "Dar de alta cliente",
@@ -255,13 +268,14 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "calcular_plazo_lec",
     description:
-      "Calcula de forma exacta y determinista un plazo procesal según la regla general civil española (arts. 130.2, 131.2-131.3, 133 y 135.5 LEC), incluyendo día de gracia hasta las 15:00 h. Úsala SIEMPRE que te pidan calcular un plazo.",
+      "Calcula de forma exacta y determinista un plazo procesal o administrativo aplicando la jurisdicción indicada, los festivos nacionales, los de la comunidad autónoma del despacho y los festivos locales configurados. Admite también cálculo previo de fecha de notificación por LexNET (arts. 151.2 y 162.2 LEC). Úsala SIEMPRE que te pidan calcular un plazo.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         notification_date: {
           type: Type.STRING,
-          description: "Fecha de notificación en formato AAAA-MM-DD.",
+          description:
+            "Fecha de notificación en formato AAAA-MM-DD (o fecha de puesta a disposición si viene de LexNET).",
         },
         amount: {
           type: Type.NUMBER,
@@ -271,12 +285,116 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           type: Type.STRING,
           description: "habiles, naturales, meses o anios.",
         },
+        jurisdiction: {
+          type: Type.STRING,
+          description:
+            "Jurisdicción opcional: civil, mercantil, familia, penal, social, contencioso, administrativa o extrajudicial. Por defecto civil.",
+        },
         urgent_august_enabled: {
           type: Type.BOOLEAN,
-          description: "true si es actuación urgente con agosto hábil (art. 131.3 LEC).",
+          description:
+            "true si es actuación urgente con agosto hábil (despidos, tutela DF, instrucción penal, art. 131.2 LEC).",
+        },
+        lexnet_put_at_disposal: {
+          type: Type.STRING,
+          description:
+            "Opcional (AAAA-MM-DD): fecha de puesta a disposición en LexNET si hay que calcular primero la fecha de notificación.",
+        },
+        lexnet_sent_after_15h: {
+          type: Type.BOOLEAN,
+          description: "true si la remisión en LexNET fue después de las 15:00 h.",
+        },
+        lexnet_via_procurator: {
+          type: Type.BOOLEAN,
+          description:
+            "true si llegó a través de procurador (art. 151.2 LEC); false si fue recepción directa (art. 162.2 LEC).",
+        },
+        lexnet_accessed_at: {
+          type: Type.STRING,
+          description:
+            "Opcional (AAAA-MM-DD): fecha en que se accedió al contenido en LexNET (recepción directa).",
         },
       },
       required: ["notification_date", "amount", "unit"],
+    },
+  },
+  {
+    name: "consultar_catalogo_plazos",
+    description:
+      "Consulta el catálogo oficial de 94 plazos procesales y administrativos típicos de España con el artículo y su cita del BOE (ej. '¿Cuántos días hay para recurrir en apelación?', 'plazo para contestar demanda verbal', 'demanda por despido').",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: {
+          type: Type.STRING,
+          description:
+            "Términos de búsqueda del trámite o recurso (ej. 'apelación', 'despido', 'reposición', 'monitorio', 'alzada').",
+        },
+        jurisdiction: {
+          type: Type.STRING,
+          description:
+            "Filtro opcional por jurisdicción: civil, mercantil, familia, penal, social, contencioso, administrativa o extrajudicial.",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "marcar_plazo_cumplido",
+    description:
+      "Marca como cumplido (o reabre) un plazo procesal o tarea existente del despacho a partir de su ID o buscando por título / expediente (ej. 'Marca como cumplido el plazo de contestar a la reconvención').",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        deadline_id: {
+          type: Type.STRING,
+          description: "UUID del plazo si se conoce.",
+        },
+        query: {
+          type: Type.STRING,
+          description:
+            "Palabras clave del título del plazo o cliente/expediente para localizarlo (ej. 'contestar a la reconvención').",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID opcional del expediente para acotar la búsqueda.",
+        },
+        status: {
+          type: Type.STRING,
+          description: "completado (por defecto) o pendiente para reabrirlo.",
+        },
+      },
+    },
+  },
+  {
+    name: "gestionar_festivos",
+    description:
+      "Consulta los festivos del calendario procesal del despacho o añade/quita un festivo local o autonómico (ej. 'Añade el 15 de mayo como festivo local').",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        action: {
+          type: Type.STRING,
+          description: "listar, anadir o quitar.",
+        },
+        holiday_date: {
+          type: Type.STRING,
+          description: "Fecha del festivo en formato AAAA-MM-DD (obligatoria en anadir o quitar).",
+        },
+        name: {
+          type: Type.STRING,
+          description: "Nombre del festivo (ej. 'San Isidro'). Obligatorio en anadir.",
+        },
+        scope: {
+          type: Type.STRING,
+          description: "local (por defecto) o autonomico.",
+        },
+        year: {
+          type: Type.NUMBER,
+          description: "Año opcional para listar festivos (por defecto el año actual).",
+        },
+      },
+      required: ["action"],
     },
   },
   {
@@ -359,6 +477,20 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         reference_number: {
           type: Type.STRING,
           description: "Referencia opcional del expediente (ej. 2026/0011).",
+        },
+        client_name: {
+          type: Type.STRING,
+          description:
+            "Nombre del cliente o palabras del asunto para localizar el expediente (ej. 'Construcciones Albar').",
+        },
+        jurisdiction: {
+          type: Type.STRING,
+          description:
+            "Jurisdicción opcional del plazo (civil, social, administrativa, etc.).",
+        },
+        calculation_basis: {
+          type: Type.STRING,
+          description: "Explicación del cómputo devuelta por calcular_plazo_lec.",
         },
         notes: {
           type: Type.STRING,
@@ -1300,6 +1432,14 @@ export async function executeLexoraTool(
               href: "/app/perfil?tab=campos-propios",
               label: "Campos propios de clientes",
             },
+            festivos: {
+              href: "/app/perfil?tab=festivos",
+              label: "Festivos y recordatorios",
+            },
+            recordatorios: {
+              href: "/app/perfil?tab=festivos#recordatorios",
+              label: "Recordatorios de plazos",
+            },
           };
           const target = sectionMap[sectionKey];
           if (!target) {
@@ -1583,6 +1723,7 @@ export async function executeLexoraTool(
 
         const filtered = ((dlData ?? []) as Deadline[])
           .filter((d) => {
+            if (d.deleted_at) return false;
             const delta = daysUntilDate(d.due_date, todayIso);
             if (scope === "vencidos") {
               return d.status === "pendiente" && delta < 0;
@@ -1624,29 +1765,427 @@ export async function executeLexoraTool(
         const amount = Math.floor(Number(args.amount ?? 0));
         const unit = String(args.unit ?? "habiles") as DeadlineUnit;
         const urgent = Boolean(args.urgent_august_enabled);
+        const allowedJurisdictions: Jurisdiction[] = [
+          "civil",
+          "mercantil",
+          "familia",
+          "penal",
+          "social",
+          "contencioso",
+          "administrativa",
+          "extrajudicial",
+        ];
+        const rawJur = String(args.jurisdiction ?? "civil")
+          .trim()
+          .toLowerCase() as Jurisdiction;
+        const jurisdiction: Jurisdiction = allowedJurisdictions.includes(rawJur)
+          ? rawJur
+          : "civil";
+
+        let autonomousCommunity = "";
+        let firmHolidays: Array<
+          Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">
+        > = [];
+
+        if (typeof supabase?.from === "function") {
+          try {
+            const [profileRes, holidaysRes] = await Promise.all([
+              supabase
+                .from("profiles")
+                .select("autonomous_community")
+                .eq("id", userId)
+                .maybeSingle(),
+              supabase
+                .from("firm_holidays")
+                .select("id, holiday_date, name, scope")
+                .eq("user_id", userId),
+            ]);
+
+            autonomousCommunity = String(
+              (profileRes.data as { autonomous_community?: string } | null)
+                ?.autonomous_community ?? ""
+            );
+            firmHolidays = holidaysRes.error
+              ? []
+              : ((holidaysRes.data ?? []) as Array<
+                  Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">
+                >);
+          } catch {
+            // Mantener cálculo determinista aunque la BD no responda
+          }
+        }
+
+        const lexnetPut =
+          typeof args.lexnet_put_at_disposal === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(args.lexnet_put_at_disposal.trim())
+            ? args.lexnet_put_at_disposal.trim()
+            : "";
 
         const calc = calculateProceduralDeadline({
-          notificationDate,
+          notificationDate: lexnetPut || notificationDate,
           amount,
           unit,
+          jurisdiction,
           urgentAugustEnabled: urgent,
+          autonomousCommunity,
+          firmHolidays,
+          lexnet: lexnetPut
+            ? {
+                putAtDisposalDate: lexnetPut,
+                sentAfter15h: Boolean(args.lexnet_sent_after_15h),
+                viaProcurator: args.lexnet_via_procurator !== false,
+                accessedDate:
+                  typeof args.lexnet_accessed_at === "string"
+                    ? args.lexnet_accessed_at.trim()
+                    : undefined,
+              }
+            : null,
         });
 
         return {
           result: {
+            jurisdiction: calc.jurisdiction,
+            notification_date: calc.notificationDate,
+            lexnet: calc.lexnetResult ?? null,
             due_date: calc.dueDate,
             grace_date: calc.graceDate,
+            has_grace_period: calc.hasGracePeriod,
             start_date: calc.startDate,
-            skipped_days_count: calc.skippedDays.length,
+            skipped_holidays_count: calc.skippedHolidaysCount,
+            skipped_weekends_count: calc.skippedWeekendsCount,
+            skipped_holidays: calc.skippedDays
+              .filter((d) => d.category !== "weekend")
+              .slice(0, 20),
+            autonomous_community: autonomousCommunity
+              ? AUTONOMOUS_COMMUNITY_LABELS[autonomousCommunity] ??
+                autonomousCommunity
+              : "No configurada (solo nacionales)",
+            firm_holidays_applied: firmHolidays.length,
+            uses_provisional_year: calc.usesProvisionalYear,
             explanation: calc.explanation,
             legal_disclaimer: calc.legalDisclaimer,
           },
           trace: {
             name,
             label,
-            summary: `Vence ${calc.dueDate} (gracia ${calc.graceDate})`,
+            summary: calc.graceDate
+              ? `Vence ${calc.dueDate} (gracia ${calc.graceDate})`
+              : `Vence ${calc.dueDate} (sin día de gracia)`,
             ok: true,
           },
+        };
+      }
+
+      case "consultar_catalogo_plazos": {
+        const query = String(args.query ?? "").trim();
+        const jurisdiction =
+          typeof args.jurisdiction === "string"
+            ? args.jurisdiction.trim()
+            : undefined;
+        const matches = searchProceduralCatalog(query, jurisdiction);
+
+        return {
+          result: {
+            total_catalog_size: PROCEDURAL_DEADLINES_CATALOG.length,
+            matches_count: matches.length,
+            matches: matches.map((m) => ({
+              title: m.title,
+              jurisdiction: JURISDICTION_LABELS[m.jurisdiction],
+              duration: `${m.amount} ${
+                m.unit === "habiles"
+                  ? "días hábiles"
+                  : m.unit === "naturales"
+                  ? "días naturales"
+                  : m.unit === "meses"
+                  ? "meses"
+                  : "años"
+              }`,
+              urgent_august: m.urgentAugust,
+              article: m.article,
+              boe_citation: m.boeCitation,
+              notes: m.notes,
+            })),
+            note: "Catálogo orientativo de 94 plazos procesales españoles. Revisa siempre la resolución judicial.",
+          },
+          trace: {
+            name,
+            label,
+            summary: `${matches.length} coincidencia(s) en catálogo (${PROCEDURAL_DEADLINES_CATALOG.length} plazos)`,
+            ok: true,
+          },
+        };
+      }
+
+      case "marcar_plazo_cumplido": {
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "No se puede actualizar el plazo porque el correo del usuario no está verificado.",
+            },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        const nextStatus =
+          String(args.status ?? "completado").trim().toLowerCase() ===
+          "pendiente"
+            ? "pendiente"
+            : "completado";
+        const explicitId =
+          typeof args.deadline_id === "string" ? args.deadline_id.trim() : "";
+        const query = String(args.query ?? "").trim();
+        const filterMatterId =
+          typeof args.matter_id === "string" && args.matter_id.trim()
+            ? args.matter_id.trim()
+            : currentMatterId ?? undefined;
+
+        let req = supabase
+          .from("deadlines")
+          .select("*")
+          .eq("user_id", userId)
+          .order("due_date", { ascending: true })
+          .limit(100);
+
+        if (filterMatterId && !explicitId) {
+          req = req.eq("matter_id", filterMatterId);
+        }
+
+        const { data: rows } = await req;
+        const activeRows = ((rows ?? []) as Deadline[]).filter(
+          (d) => !d.deleted_at
+        );
+
+        let target: Deadline | undefined;
+        if (explicitId) {
+          target = activeRows.find((d) => d.id === explicitId);
+        } else if (query) {
+          const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+          target = activeRows.find((d) => {
+            if (nextStatus === "completado" && d.status === "completado") {
+              return false;
+            }
+            const hay = normalizeSearchText(`${d.title} ${d.notes}`);
+            return tokens.every((t) => hay.includes(t));
+          });
+          if (!target) {
+            target = activeRows.find((d) => {
+              const hay = normalizeSearchText(`${d.title} ${d.notes}`);
+              return tokens.some((t) => hay.includes(t));
+            });
+          }
+        }
+
+        if (!target) {
+          return {
+            result: {
+              error:
+                "No encontré ningún plazo pendiente que coincida con esa descripción.",
+              pending_deadlines: activeRows
+                .filter((d) => d.status === "pendiente")
+                .slice(0, 8)
+                .map((d) => ({
+                  id: d.id,
+                  title: d.title,
+                  due_date: d.due_date,
+                })),
+            },
+            trace: { name, label, summary: "Plazo no localizado", ok: false },
+          };
+        }
+
+        const { error } = await supabase
+          .from("deadlines")
+          .update({
+            status: nextStatus,
+            completed_at:
+              nextStatus === "completado" ? new Date().toISOString() : null,
+          })
+          .eq("id", target.id)
+          .eq("user_id", userId);
+
+        if (error) {
+          return {
+            result: { error: "No se pudo actualizar el estado del plazo." },
+            trace: { name, label, summary: "Error al actualizar", ok: false },
+          };
+        }
+
+        return {
+          result: {
+            ok: true,
+            id: target.id,
+            title: target.title,
+            due_date: target.due_date,
+            status: nextStatus,
+          },
+          trace: {
+            name,
+            label,
+            summary:
+              nextStatus === "completado"
+                ? `Cumplido: ${target.title}`
+                : `Reabierto: ${target.title}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "gestionar_festivos": {
+        const action = String(args.action ?? "listar").trim().toLowerCase();
+
+        if (action === "listar") {
+          const year = Number(args.year) || new Date().getFullYear();
+          const [profileRes, holidaysRes] = await Promise.all([
+            supabase
+              .from("profiles")
+              .select("autonomous_community")
+              .eq("id", userId)
+              .maybeSingle(),
+            supabase
+              .from("firm_holidays")
+              .select("*")
+              .eq("user_id", userId)
+              .order("holiday_date", { ascending: true }),
+          ]);
+          const cc = String(
+            (profileRes.data as { autonomous_community?: string } | null)
+              ?.autonomous_community ?? ""
+          );
+          const firmList = holidaysRes.error
+            ? []
+            : ((holidaysRes.data ?? []) as FirmHoliday[]);
+          const merged = getHolidaysForYear(year, cc, firmList);
+
+          return {
+            result: {
+              year,
+              autonomous_community: cc
+                ? AUTONOMOUS_COMMUNITY_LABELS[cc] ?? cc
+                : "Sin especificar (solo nacionales)",
+              holidays: merged.map((h) => ({
+                date: h.date,
+                name: h.name,
+                scope: h.scope,
+                source: h.source,
+                provisional: h.provisional,
+              })),
+            },
+            trace: {
+              name,
+              label,
+              summary: `${merged.length} festivo(s) en ${year}`,
+              ok: true,
+            },
+          };
+        }
+
+        if (!emailVerified) {
+          return {
+            result: {
+              error:
+                "Verifica tu correo electrónico antes de modificar los festivos del despacho.",
+            },
+            trace: { name, label, summary: "Correo sin verificar", ok: false },
+          };
+        }
+
+        if (action === "anadir" || action === "añadir") {
+          const parsedHoliday = firmHolidaySchema.safeParse({
+            holidayDate: String(args.holiday_date ?? "").trim(),
+            name: String(args.name ?? "").trim(),
+            scope:
+              String(args.scope ?? "local").trim().toLowerCase() ===
+              "autonomico"
+                ? ("autonomico" as HolidayScope)
+                : ("local" as HolidayScope),
+          });
+          if (!parsedHoliday.success) {
+            return {
+              result: {
+                error:
+                  parsedHoliday.error.issues[0]?.message ??
+                  "Indica fecha (AAAA-MM-DD) y nombre del festivo.",
+              },
+              trace: { name, label, summary: "Datos incompletos", ok: false },
+            };
+          }
+
+          const { error } = await supabase.from("firm_holidays").upsert(
+            {
+              user_id: userId,
+              holiday_date: parsedHoliday.data.holidayDate,
+              name: parsedHoliday.data.name,
+              scope: parsedHoliday.data.scope,
+            },
+            { onConflict: "user_id,holiday_date" }
+          );
+
+          if (error) {
+            return {
+              result: {
+                error:
+                  "No se pudo guardar el festivo. Comprueba que la migración 010_plazos_complete.sql esté aplicada en Supabase.",
+              },
+              trace: { name, label, summary: "Error al guardar festivo", ok: false },
+            };
+          }
+
+          return {
+            result: {
+              ok: true,
+              holiday_date: parsedHoliday.data.holidayDate,
+              name: parsedHoliday.data.name,
+              scope: parsedHoliday.data.scope,
+            },
+            trace: {
+              name,
+              label,
+              summary: `Festivo añadido: ${parsedHoliday.data.holidayDate} (${parsedHoliday.data.name})`,
+              ok: true,
+            },
+          };
+        }
+
+        if (action === "quitar" || action === "eliminar") {
+          const holidayDate = String(args.holiday_date ?? "").trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayDate)) {
+            return {
+              result: {
+                error:
+                  "Indica la fecha exacta (AAAA-MM-DD) del festivo del despacho que deseas quitar.",
+              },
+              trace: { name, label, summary: "Fecha requerida", ok: false },
+            };
+          }
+
+          const { error } = await supabase
+            .from("firm_holidays")
+            .delete()
+            .eq("user_id", userId)
+            .eq("holiday_date", holidayDate);
+
+          if (error) {
+            return {
+              result: { error: "No se pudo quitar el festivo." },
+              trace: { name, label, summary: "Error al quitar festivo", ok: false },
+            };
+          }
+
+          return {
+            result: { ok: true, removed_date: holidayDate },
+            trace: {
+              name,
+              label,
+              summary: `Festivo eliminado: ${holidayDate}`,
+              ok: true,
+            },
+          };
+        }
+
+        return {
+          result: { error: "Acción no reconocida. Usa listar, anadir o quitar." },
+          trace: { name, label, summary: "Acción no válida", ok: false },
         };
       }
 
@@ -1837,7 +2376,8 @@ export async function executeLexoraTool(
           typeof args.reference_number === "string"
             ? args.reference_number
             : undefined,
-          currentMatterId
+          currentMatterId,
+          typeof args.client_name === "string" ? args.client_name : undefined
         );
 
         const allowedPriorities: Priority[] = ["baja", "media", "alta", "urgente"];
@@ -1853,6 +2393,14 @@ export async function executeLexoraTool(
           dueDate: String(args.due_date ?? "").trim(),
           graceDate:
             typeof args.grace_date === "string" ? args.grace_date.trim() : "",
+          jurisdiction:
+            typeof args.jurisdiction === "string" && args.jurisdiction.trim()
+              ? args.jurisdiction.trim()
+              : "civil",
+          calculationBasis:
+            typeof args.calculation_basis === "string"
+              ? args.calculation_basis.trim()
+              : "",
           priority,
           notes: String(args.notes ?? "").trim(),
         });
@@ -1875,6 +2423,8 @@ export async function executeLexoraTool(
           item_type: parsedDeadline.data.itemType,
           due_date: parsedDeadline.data.dueDate,
           grace_date: parsedDeadline.data.graceDate || null,
+          jurisdiction: parsedDeadline.data.jurisdiction || "civil",
+          calculation_basis: parsedDeadline.data.calculationBasis || "",
           priority: parsedDeadline.data.priority,
           status: "pendiente",
           notes: parsedDeadline.data.notes,

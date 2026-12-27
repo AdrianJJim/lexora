@@ -22,6 +22,7 @@ describe("exportación iCalendar (.ics) de plazos y días de gracia", () => {
     expect(ics).toContain("END:VCALENDAR");
     expect(ics).toContain("UID:lexora-due-dl-test-1@lexora.app");
     expect(ics).toContain("DTSTART;VALUE=DATE:20260514");
+    expect(ics).toContain("TRIGGER:-P3D");
     expect(ics).toContain("TRIGGER:-P1D");
     expect(ics).toContain("UID:lexora-grace-dl-test-1@lexora.app");
     expect(ics).toContain("DTSTART:20260515T090000");

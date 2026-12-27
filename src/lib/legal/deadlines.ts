@@ -1,63 +1,80 @@
 /**
- * Motor determinista de cómputo de plazos procesales (Regla general civil — LEC).
+ * Motor determinista de cómputo de plazos procesales y administrativos en España.
  * Referencias normativas verificadas:
- * - Art. 130.2 LEC: inhábiles sábados, domingos, 24 dic–6 ene inclusive, festivos y agosto.
- * - Art. 131.2 y 131.3 LEC: actuaciones urgentes habilitan agosto sin habilitación expresa.
- * - Art. 133.1–133.4 LEC: inicio al día siguiente, exclusión de inhábiles en días, meses/años de fecha a fecha y prórroga al siguiente hábil.
- * - Art. 135.5 LEC: día de gracia hasta las 15:00 del día hábil siguiente al vencimiento.
+ * - Civil / Mercantil / Familia (LEC): arts. 130.2 (inhábiles sábados, domingos, 24 dic–6 ene, festivos y agosto),
+ *   131.2–131.3 (actuaciones urgentes con agosto hábil), 133 (cómputo) y 135.5 (día de gracia hasta las 15:00 h).
+ * - LexNET: art. 151.2 LEC (procuradores: día hábil siguiente a recepción; >15:00 h se tiene por recibido el siguiente día hábil)
+ *   y art. 162.2 LEC (acceso directo: fecha de acceso o 3 días hábiles desde la puesta a disposición efectiva).
+ * - Social / Laboral (LRJS): arts. 43.4 y 45 (agosto inhábil salvo modalidades urgentes como despido, vacaciones, tutela DF; día de gracia 15:00 h).
+ * - Contencioso-administrativo (LJCA): art. 128 (agosto inhábil salvo derechos fundamentales y medidas cautelares; día de gracia 15:00 h).
+ * - Penal (LECrim art. 201 y LOPJ art. 184): en instrucción penal todos los días son hábiles (agosto hábil con casilla urgente); día de gracia art. 135.5 LEC supletorio.
+ * - Vía administrativa (Ley 39/2015 LPAC, art. 30): agosto ES HÁBIL, Navidad no es periodo inhábil general (solo festivos oficiales), SIN día de gracia.
+ * - Extrajudicial (Código Civil art. 5): sin periodo inhábil judicial de agosto/Navidad ni día de gracia.
  */
 
+import type { FirmHoliday, Jurisdiction } from "@/types/database";
+import {
+  AUTONOMOUS_COMMUNITY_LABELS,
+  BOE_CONFIRMED_MAX_YEAR,
+  findHolidayOnDate,
+  formatHolidayReason,
+} from "./holidays";
+
 export type DeadlineUnit = "habiles" | "naturales" | "meses" | "anios";
+
+export type SkippedDayCategory = "weekend" | "holiday" | "christmas" | "august";
+
+export interface LexnetNotificationInput {
+  putAtDisposalDate: string; // YYYY-MM-DD
+  sentAfter15h: boolean;
+  accessedDate?: string; // YYYY-MM-DD (opcional)
+  viaProcurator: boolean;
+}
+
+export interface LexnetNotificationResult {
+  putAtDisposalDate: string;
+  effectiveReceiptDate: string; // Fecha en que se tiene por recibido/puesto a disposición
+  notificationDate: string; // Fecha en que se tiene por practicada la notificación
+  explanation: string;
+  legalBasis: string;
+}
 
 export interface DeadlineCalculationInput {
   notificationDate: string; // YYYY-MM-DD
   amount: number;
   unit: DeadlineUnit;
+  jurisdiction?: Jurisdiction;
   urgentAugustEnabled?: boolean;
-  localHolidays?: string[]; // YYYY-MM-DD[]
+  autonomousCommunity?: string;
+  firmHolidays?: Array<Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">>;
+  localHolidays?: string[]; // YYYY-MM-DD[] puntuales
+  lexnet?: LexnetNotificationInput | null;
 }
 
 export interface SkippedDay {
   date: string; // YYYY-MM-DD
   reason: string;
+  category: SkippedDayCategory;
 }
 
 export interface DeadlineCalculationResult {
   notificationDate: string;
+  lexnetResult?: LexnetNotificationResult;
   startDate: string;
   dueDate: string; // YYYY-MM-DD
-  graceDate: string; // YYYY-MM-DD (hasta las 15:00, art. 135.5 LEC)
+  graceDate: string | null; // YYYY-MM-DD (hasta las 15:00, art. 135.5 LEC) o null en vía administrativa/extrajudicial
+  hasGracePeriod: boolean;
+  jurisdiction: Jurisdiction;
   skippedDays: SkippedDay[];
+  skippedHolidaysCount: number;
+  skippedWeekendsCount: number;
+  usesProvisionalYear: boolean;
   explanation: string;
   legalDisclaimer: string;
 }
 
 export const LEC_LEGAL_DISCLAIMER =
-  "Cálculo orientativo conforme a la regla general civil (arts. 130.2, 131.2–131.3, 133 y 135.5 LEC) con festivos nacionales comunes. En vía administrativa (Ley 39/2015), orden penal o con festivos autonómicos/locales pueden aplicarse reglas distintas. Revisa siempre la resolución.";
-
-/** Viernes Santo (único festivo nacional móvil común en toda España) */
-const GOOD_FRIDAY_BY_YEAR: Record<number, string> = {
-  2024: "2024-03-29",
-  2025: "2025-04-18",
-  2026: "2026-04-03",
-  2027: "2027-03-26",
-  2028: "2028-04-14",
-  2029: "2029-03-30",
-  2030: "2030-04-19",
-};
-
-/** Festivos nacionales fijos comunes en toda España (MM-DD) */
-const FIXED_NATIONAL_HOLIDAYS: Record<string, string> = {
-  "01-01": "Año Nuevo (festivo nacional)",
-  "01-06": "Epifanía del Señor (festivo nacional)",
-  "05-01": "Fiesta del Trabajo (festivo nacional)",
-  "08-15": "Asunción de la Virgen (festivo nacional)",
-  "10-12": "Fiesta Nacional de España",
-  "11-01": "Todos los Santos (festivo nacional)",
-  "12-06": "Día de la Constitución (festivo nacional)",
-  "12-08": "Inmaculada Concepción (festivo nacional)",
-  "12-25": "Natividad del Señor (festivo nacional)",
-};
+  "Cálculo orientativo conforme a la normativa procesal española aplicable (LEC arts. 130.2, 131.2–131.3, 133, 135.5, 151.2 y 162.2; LRJS art. 43; LJCA art. 128; LPAC art. 30). Comprueba siempre los festivos autonómicos y locales de tu partido judicial y la resolución que fija el plazo.";
 
 export const COMMON_LEC_PRESETS = [
   {
@@ -66,7 +83,7 @@ export const COMMON_LEC_PRESETS = [
     amount: 20,
     unit: "habiles" as DeadlineUnit,
     urgentAugustEnabled: false,
-    jurisdiction: "civil",
+    jurisdiction: "civil" as Jurisdiction,
     note: "Art. 404.1 LEC (20 días hábiles)",
   },
   {
@@ -75,7 +92,7 @@ export const COMMON_LEC_PRESETS = [
     amount: 10,
     unit: "habiles" as DeadlineUnit,
     urgentAugustEnabled: false,
-    jurisdiction: "civil",
+    jurisdiction: "civil" as Jurisdiction,
     note: "Art. 438.1 LEC (10 días hábiles)",
   },
   {
@@ -84,7 +101,7 @@ export const COMMON_LEC_PRESETS = [
     amount: 20,
     unit: "habiles" as DeadlineUnit,
     urgentAugustEnabled: false,
-    jurisdiction: "civil",
+    jurisdiction: "civil" as Jurisdiction,
     note: "Art. 458.1 LEC (20 días hábiles)",
   },
   {
@@ -93,7 +110,7 @@ export const COMMON_LEC_PRESETS = [
     amount: 5,
     unit: "habiles" as DeadlineUnit,
     urgentAugustEnabled: false,
-    jurisdiction: "civil",
+    jurisdiction: "civil" as Jurisdiction,
     note: "Art. 452.1 LEC (5 días hábiles)",
   },
   {
@@ -102,8 +119,17 @@ export const COMMON_LEC_PRESETS = [
     amount: 20,
     unit: "habiles" as DeadlineUnit,
     urgentAugustEnabled: true,
-    jurisdiction: "social",
+    jurisdiction: "social" as Jurisdiction,
     note: "Art. 103 LRJS (20 días hábiles, agosto hábil)",
+  },
+  {
+    id: "alzada-admin",
+    label: "Recurso de alzada (Vía adm.)",
+    amount: 1,
+    unit: "meses" as DeadlineUnit,
+    urgentAugustEnabled: false,
+    jurisdiction: "administrativa" as Jurisdiction,
+    note: "Art. 122.1 Ley 39/2015 LPAC (1 mes, agosto hábil, sin día de gracia)",
   },
 ] as const;
 
@@ -151,7 +177,7 @@ function addUtcDays(date: Date, days: number): Date {
 }
 
 /**
- * Suma meses de fecha a fecha (art. 133.3 LEC):
+ * Suma meses de fecha a fecha (art. 133.3 LEC y art. 30.4 LPAC):
  * si el mes de destino no tiene ese día (ej. 31 ene + 1 mes), devuelve el último día de ese mes.
  */
 function addUtcMonthsDateToDate(date: Date, months: number): Date {
@@ -169,58 +195,279 @@ function addUtcMonthsDateToDate(date: Date, months: number): Date {
   return new Date(Date.UTC(targetYear, targetMonth, clampedDay));
 }
 
+interface CalendarRules {
+  jurisdiction: Jurisdiction;
+  isJudicialCalendar: boolean;
+  hasGracePeriod: boolean;
+  augustInhabil: boolean;
+  christmasInhabil: boolean;
+  autonomousCommunity: string;
+  firmHolidays: Array<Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">>;
+  localHolidaySet: Set<string>;
+}
+
+function buildCalendarRules(input: {
+  jurisdiction?: Jurisdiction;
+  urgentAugustEnabled?: boolean;
+  autonomousCommunity?: string;
+  firmHolidays?: Array<Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">>;
+  localHolidays?: string[];
+}): CalendarRules {
+  const jurisdiction: Jurisdiction = input.jurisdiction ?? "civil";
+  const isJudicialCalendar =
+    jurisdiction !== "administrativa" && jurisdiction !== "extrajudicial";
+
+  const localHolidaySet = new Set(
+    (input.localHolidays ?? [])
+      .map((s) => s.trim())
+      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s))
+  );
+
+  return {
+    jurisdiction,
+    isJudicialCalendar,
+    hasGracePeriod: isJudicialCalendar,
+    augustInhabil: isJudicialCalendar && !Boolean(input.urgentAugustEnabled),
+    christmasInhabil: isJudicialCalendar,
+    autonomousCommunity: input.autonomousCommunity?.trim() ?? "",
+    firmHolidays: input.firmHolidays ?? [],
+    localHolidaySet,
+  };
+}
+
 /**
- * Comprueba si una fecha es inhábil a efectos procesales (art. 130.2 y 131.3 LEC).
- * Devuelve el motivo si es inhábil o `null` si es hábil.
+ * Comprueba si una fecha es inhábil conforme al calendario de la jurisdicción.
+ * Devuelve el motivo + categoría si es inhábil o `null` si es hábil.
  */
-export function getNonWorkingReason(
+export function getNonWorkingDetail(
   date: Date,
-  options: { urgentAugustEnabled: boolean; localHolidaySet: Set<string> }
-): string | null {
+  rules: CalendarRules
+): { reason: string; category: SkippedDayCategory } | null {
   const iso = formatIsoDate(date);
   const dow = date.getUTCDay(); // 0 = domingo, 6 = sábado
-  const year = date.getUTCFullYear();
   const month = date.getUTCMonth() + 1; // 1..12
   const day = date.getUTCDate();
-  const mmdd = `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  if (dow === 6) return "Sábado (art. 130.2 LEC)";
-  if (dow === 0) return "Domingo (art. 130.2 LEC)";
-
-  if (options.localHolidaySet.has(iso)) {
-    return "Festivo autonómico/local indicado";
+  if (dow === 6) {
+    return {
+      reason: rules.isJudicialCalendar
+        ? "Sábado (art. 130.2 LEC)"
+        : "Sábado (art. 30.2 LPAC)",
+      category: "weekend",
+    };
+  }
+  if (dow === 0) {
+    return {
+      reason: rules.isJudicialCalendar
+        ? "Domingo (art. 130.2 LEC)"
+        : "Domingo (art. 30.2 LPAC)",
+      category: "weekend",
+    };
   }
 
-  if (GOOD_FRIDAY_BY_YEAR[year] === iso) {
-    return "Viernes Santo (festivo nacional)";
+  // Festivos nacionales, autonómicos (CCAA) y locales del despacho
+  const holiday = findHolidayOnDate(
+    iso,
+    rules.autonomousCommunity,
+    rules.firmHolidays,
+    rules.localHolidaySet
+  );
+  if (holiday) {
+    return {
+      reason: formatHolidayReason(holiday),
+      category: "holiday",
+    };
   }
 
-  if (FIXED_NATIONAL_HOLIDAYS[mmdd]) {
-    return FIXED_NATIONAL_HOLIDAYS[mmdd];
+  // Periodo navideño judicial: 24 dic–6 ene inclusive (art. 130.2 LEC)
+  if (
+    rules.christmasInhabil &&
+    ((month === 12 && day >= 24) || (month === 1 && day <= 6))
+  ) {
+    return {
+      reason: "Periodo inhábil navideño 24 dic–6 ene (art. 130.2 LEC)",
+      category: "christmas",
+    };
   }
 
-  // Periodo navideño inhábil: 24 de diciembre al 6 de enero, ambos inclusive (art. 130.2 LEC)
-  if ((month === 12 && day >= 24) || (month === 1 && day <= 6)) {
-    return "Periodo inhábil navideño 24 dic–6 ene (art. 130.2 LEC)";
-  }
-
-  // Mes de agosto inhábil salvo actuación urgente (art. 130.2 y 131.3 LEC)
-  if (month === 8 && !options.urgentAugustEnabled) {
-    return "Mes de agosto inhábil (art. 130.2 LEC)";
+  // Mes de agosto inhábil en vía judicial salvo actuación urgente (art. 130.2 y 131.3 LEC)
+  if (rules.augustInhabil && month === 8) {
+    return {
+      reason: "Mes de agosto inhábil (art. 130.2 LEC)",
+      category: "august",
+    };
   }
 
   return null;
 }
 
-function nextWorkingDayAfter(
+/** Compatibilidad hacia atrás: devuelve solo el motivo string o null */
+export function getNonWorkingReason(
   date: Date,
-  options: { urgentAugustEnabled: boolean; localHolidaySet: Set<string> }
-): Date {
-  let cursor = addUtcDays(date, 1);
-  while (getNonWorkingReason(cursor, options) !== null) {
+  options: {
+    urgentAugustEnabled: boolean;
+    localHolidaySet: Set<string>;
+    jurisdiction?: Jurisdiction;
+    autonomousCommunity?: string;
+    firmHolidays?: Array<Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">>;
+  }
+): string | null {
+  const rules = buildCalendarRules({
+    jurisdiction: options.jurisdiction ?? "civil",
+    urgentAugustEnabled: options.urgentAugustEnabled,
+    autonomousCommunity: options.autonomousCommunity,
+    firmHolidays: options.firmHolidays,
+    localHolidays: Array.from(options.localHolidaySet),
+  });
+  return getNonWorkingDetail(date, rules)?.reason ?? null;
+}
+
+function nextWorkingDayOnOrAfter(date: Date, rules: CalendarRules): Date {
+  let cursor = new Date(date.getTime());
+  while (getNonWorkingDetail(cursor, rules) !== null) {
     cursor = addUtcDays(cursor, 1);
   }
   return cursor;
+}
+
+function nextWorkingDayAfter(date: Date, rules: CalendarRules): Date {
+  let cursor = addUtcDays(date, 1);
+  while (getNonWorkingDetail(cursor, rules) !== null) {
+    cursor = addUtcDays(cursor, 1);
+  }
+  return cursor;
+}
+
+function addWorkingDays(start: Date, count: number, rules: CalendarRules): Date {
+  let cursor = new Date(start.getTime());
+  let remaining = count;
+  while (remaining > 0) {
+    cursor = nextWorkingDayAfter(cursor, rules);
+    remaining--;
+  }
+  return cursor;
+}
+
+/**
+ * Calcula la fecha en que se tiene por practicada una notificación remitida por LexNET
+ * conforme a los arts. 151.2 y 162.2 LEC.
+ */
+export function calculateLexnetNotificationDate(
+  lexnet: LexnetNotificationInput,
+  options?: {
+    jurisdiction?: Jurisdiction;
+    urgentAugustEnabled?: boolean;
+    autonomousCommunity?: string;
+    firmHolidays?: Array<Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">>;
+    localHolidays?: string[];
+  }
+): LexnetNotificationResult {
+  const rules = buildCalendarRules(options ?? {});
+  const putDate = parseIsoDate(lexnet.putAtDisposalDate);
+  const putIso = formatIsoDate(putDate);
+  const putIsNonWorking = getNonWorkingDetail(putDate, rules) !== null;
+
+  // Si se remitió después de las 15:00 h o en día inhábil, se tiene por recibida el siguiente día hábil (art. 151.2 LEC)
+  const effectiveReceipt =
+    putIsNonWorking || lexnet.sentAfter15h
+      ? nextWorkingDayAfter(putDate, rules)
+      : putDate;
+  const effectiveReceiptIso = formatIsoDate(effectiveReceipt);
+
+  if (lexnet.viaProcurator) {
+    // Art. 151.2 LEC: notificación practicada al día siguiente hábil de la recepción en el Colegio de Procuradores
+    const practiced = nextWorkingDayAfter(effectiveReceipt, rules);
+    const practicedIso = formatIsoDate(practiced);
+    const reasonParts: string[] = [
+      `LexNET a través de procurador (art. 151.2 LEC): puesta a disposición el ${putIso}${
+        lexnet.sentAfter15h ? " después de las 15:00 h" : " antes de las 15:00 h"
+      }.`,
+    ];
+    if (effectiveReceiptIso !== putIso) {
+      reasonParts.push(
+        `Al remitirse ${
+          putIsNonWorking ? "en día inhábil" : "después de las 15:00 h"
+        }, se tiene por recibida el siguiente día hábil (${effectiveReceiptIso}).`
+      );
+    }
+    reasonParts.push(
+      `La notificación se tiene por practicada el día hábil siguiente a la recepción (${practicedIso}), iniciándose el cómputo al día siguiente hábil.`
+    );
+
+    return {
+      putAtDisposalDate: putIso,
+      effectiveReceiptDate: effectiveReceiptIso,
+      notificationDate: practicedIso,
+      explanation: reasonParts.join(" "),
+      legalBasis: "Art. 151.2 LEC (LexNET Procuradores)",
+    };
+  }
+
+  // Acceso directo (sin procurador) — Art. 162.2 LEC: plazo máximo de 3 días hábiles desde la puesta a disposición efectiva
+  const thirdWorkingDay = addWorkingDays(effectiveReceipt, 3, rules);
+  const thirdWorkingIso = formatIsoDate(thirdWorkingDay);
+
+  let practiced = thirdWorkingDay;
+  let accessText =
+    "Sin acceso dentro de los 3 días hábiles siguientes: se entiende legalmente practicada al transcurrir el tercer día hábil";
+
+  if (lexnet.accessedDate && /^\d{4}-\d{2}-\d{2}$/.test(lexnet.accessedDate.trim())) {
+    const accessed = parseIsoDate(lexnet.accessedDate.trim());
+    if (accessed.getTime() < putDate.getTime()) {
+      throw new Error(
+        "La fecha de acceso en LexNET no puede ser anterior a la puesta a disposición."
+      );
+    }
+    const normalizedAccess = nextWorkingDayOnOrAfter(accessed, rules);
+    if (normalizedAccess.getTime() <= thirdWorkingDay.getTime()) {
+      practiced = normalizedAccess;
+      accessText =
+        formatIsoDate(accessed) === formatIsoDate(normalizedAccess)
+          ? `Acceso el ${formatIsoDate(accessed)} (dentro de los 3 días hábiles): se tiene por practicada en la fecha de acceso`
+          : `Acceso en día inhábil (${formatIsoDate(accessed)}): surte efectos el primer día hábil siguiente (${formatIsoDate(normalizedAccess)})`;
+    } else {
+      practiced = thirdWorkingDay;
+      accessText = `El acceso (${formatIsoDate(accessed)}) fue posterior al límite legal de 3 días hábiles (${thirdWorkingIso}): se entiende practicada el tercer día hábil`;
+    }
+  }
+
+  const practicedIso = formatIsoDate(practiced);
+  const reasonParts: string[] = [
+    `LexNET recepción directa (art. 162.2 LEC): puesta a disposición el ${putIso}${
+      lexnet.sentAfter15h ? " después de las 15:00 h" : " antes de las 15:00 h"
+    }.`,
+  ];
+  if (effectiveReceiptIso !== putIso) {
+    reasonParts.push(
+      `Recepción efectiva el siguiente día hábil (${effectiveReceiptIso}).`
+    );
+  }
+  reasonParts.push(`${accessText} (${practicedIso}).`);
+
+  return {
+    putAtDisposalDate: putIso,
+    effectiveReceiptDate: effectiveReceiptIso,
+    notificationDate: practicedIso,
+    explanation: reasonParts.join(" "),
+    legalBasis: "Art. 162.2 LEC (LexNET recepción directa)",
+  };
+}
+
+function getJurisdictionLawCitation(jurisdiction: Jurisdiction): string {
+  switch (jurisdiction) {
+    case "administrativa":
+      return "art. 30 Ley 39/2015 (LPAC)";
+    case "extrajudicial":
+      return "art. 5 Código Civil";
+    case "social":
+      return "arts. 43 y 45 LRJS y arts. 133 y 135.5 LEC";
+    case "contencioso":
+      return "art. 128 LJCA y arts. 130.2, 133 y 135.5 LEC";
+    case "penal":
+      return "art. 201 LECrim, art. 184 LOPJ y art. 135.5 LEC";
+    default:
+      return "arts. 130.2, 131.2–131.3, 133 y 135.5 LEC";
+  }
 }
 
 export function calculateProceduralDeadline(
@@ -230,95 +477,191 @@ export function calculateProceduralDeadline(
     throw new Error("La duración del plazo debe ser un número entero positivo.");
   }
 
-  const notifDate = parseIsoDate(input.notificationDate);
-  const urgentAugustEnabled = Boolean(input.urgentAugustEnabled);
-  const localHolidaySet = new Set(
-    (input.localHolidays ?? [])
-      .map((s) => s.trim())
-      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s))
-  );
-  const opts = { urgentAugustEnabled, localHolidaySet };
+  const jurisdiction: Jurisdiction = input.jurisdiction ?? "civil";
+  const rules = buildCalendarRules({
+    jurisdiction,
+    urgentAugustEnabled: input.urgentAugustEnabled,
+    autonomousCommunity: input.autonomousCommunity,
+    firmHolidays: input.firmHolidays,
+    localHolidays: input.localHolidays,
+  });
 
+  // Si proviene de LexNET, calcular primero la fecha en que se tiene por practicada la notificación
+  let lexnetResult: LexnetNotificationResult | undefined;
+  let effectiveNotificationIso = input.notificationDate;
+  if (input.lexnet && input.lexnet.putAtDisposalDate) {
+    lexnetResult = calculateLexnetNotificationDate(input.lexnet, {
+      jurisdiction,
+      urgentAugustEnabled: input.urgentAugustEnabled,
+      autonomousCommunity: input.autonomousCommunity,
+      firmHolidays: input.firmHolidays,
+      localHolidays: input.localHolidays,
+    });
+    effectiveNotificationIso = lexnetResult.notificationDate;
+  }
+
+  const notifDate = parseIsoDate(effectiveNotificationIso);
   const startDate = addUtcDays(notifDate, 1);
   const skippedDays: SkippedDay[] = [];
   let dueDate: Date;
-  let explanationParts: string[] = [];
+  const explanationParts: string[] = [];
+
+  if (lexnetResult) {
+    explanationParts.push(lexnetResult.explanation);
+  }
+
+  const lawCitation = getJurisdictionLawCitation(jurisdiction);
+  const ccLabel = rules.autonomousCommunity
+    ? AUTONOMOUS_COMMUNITY_LABELS[rules.autonomousCommunity]
+    : "";
 
   if (input.unit === "habiles") {
     let cursor = startDate;
     let counted = 0;
 
     while (counted < input.amount) {
-      const reason = getNonWorkingReason(cursor, opts);
-      if (reason === null) {
+      const detail = getNonWorkingDetail(cursor, rules);
+      if (detail === null) {
         counted++;
         if (counted === input.amount) {
           break;
         }
       } else {
-        skippedDays.push({ date: formatIsoDate(cursor), reason });
+        skippedDays.push({
+          date: formatIsoDate(cursor),
+          reason: detail.reason,
+          category: detail.category,
+        });
       }
       cursor = addUtcDays(cursor, 1);
     }
 
     dueDate = cursor;
-    explanationParts = [
-      `Inicio del cómputo el día siguiente a la notificación (${formatIsoDate(startDate)}, art. 133.1 LEC).`,
-      `Se han contado ${input.amount} días hábiles excluyendo fines de semana, festivos nacionales, periodo navideño 24 dic–6 ene${
-        urgentAugustEnabled
-          ? " (agosto computado como hábil por actuación urgente, arts. 131.2 y 131.3 LEC)"
-          : " y el mes de agosto (art. 130.2 LEC)"
-      }.`,
-    ];
+
+    if (rules.isJudicialCalendar) {
+      explanationParts.push(
+        `Inicio del cómputo el día siguiente a la notificación (${formatIsoDate(startDate)}, ${lawCitation}).`,
+        `Se han contado ${input.amount} días hábiles excluyendo fines de semana, festivos nacionales${
+          ccLabel ? `, autonómicos de ${ccLabel}` : ""
+        }${
+          rules.firmHolidays.length > 0 || rules.localHolidaySet.size > 0
+            ? ", festivos del despacho"
+            : ""
+        }, periodo navideño 24 dic–6 ene${
+          rules.augustInhabil
+            ? " y el mes de agosto (art. 130.2 LEC)"
+            : " (agosto computado como hábil por actuación urgente, arts. 131.2–131.3 LEC)"
+        }.`
+      );
+    } else if (jurisdiction === "administrativa") {
+      explanationParts.push(
+        `Vía administrativa (${lawCitation}): inicio el día siguiente a la notificación (${formatIsoDate(startDate)}). Se han contado ${input.amount} días hábiles excluyendo sábados, domingos y festivos${
+          ccLabel ? ` (incluidos los de ${ccLabel})` : ""
+        }. Agosto y Navidad (salvo festivos oficiales) son hábiles.`
+      );
+    } else {
+      explanationParts.push(
+        `Cómputo extrajudicial (${lawCitation}): ${input.amount} días hábiles desde el día siguiente (${formatIsoDate(startDate)}), excluyendo sábados, domingos y festivos.`
+      );
+    }
   } else if (input.unit === "naturales") {
     let target = addUtcDays(notifDate, input.amount);
-    let reason = getNonWorkingReason(target, opts);
-    let extended = false;
-    while (reason !== null) {
-      extended = true;
-      skippedDays.push({ date: formatIsoDate(target), reason });
-      target = addUtcDays(target, 1);
-      reason = getNonWorkingReason(target, opts);
+    if (jurisdiction === "extrajudicial") {
+      dueDate = target;
+      explanationParts.push(
+        `Plazo extrajudicial de ${input.amount} días naturales desde el día siguiente (${formatIsoDate(startDate)}, art. 5 CC) sin exclusión de inhábiles.`
+      );
+    } else {
+      let detail = getNonWorkingDetail(target, rules);
+      let extended = false;
+      while (detail !== null) {
+        extended = true;
+        skippedDays.push({
+          date: formatIsoDate(target),
+          reason: detail.reason,
+          category: detail.category,
+        });
+        target = addUtcDays(target, 1);
+        detail = getNonWorkingDetail(target, rules);
+      }
+      dueDate = target;
+      explanationParts.push(
+        `Plazo de ${input.amount} días naturales desde el día siguiente a la notificación (${lawCitation}).`,
+        extended
+          ? `El vencimiento recaía en día inhábil y se prorroga al primer día hábil siguiente (${formatIsoDate(dueDate)}).`
+          : "El día de vencimiento es hábil."
+      );
     }
-    dueDate = target;
-    explanationParts = [
-      `Plazo de ${input.amount} días naturales desde el día siguiente a la notificación (art. 133.1 LEC).`,
-      extended
-        ? `El vencimiento recaía en día inhábil y se prorroga al primer día hábil siguiente (${formatIsoDate(dueDate)}, art. 133.4 LEC).`
-        : "El día de vencimiento es hábil.",
-    ];
   } else {
     const monthsToAdd = input.unit === "anios" ? input.amount * 12 : input.amount;
     let target = addUtcMonthsDateToDate(notifDate, monthsToAdd);
-    let reason = getNonWorkingReason(target, opts);
-    let extended = false;
-    while (reason !== null) {
-      extended = true;
-      skippedDays.push({ date: formatIsoDate(target), reason });
-      target = addUtcDays(target, 1);
-      reason = getNonWorkingReason(target, opts);
-    }
-    dueDate = target;
     const unitLabel = input.unit === "anios" ? "años" : "meses";
-    explanationParts = [
-      `Plazo de ${input.amount} ${unitLabel} computado de fecha a fecha desde la notificación (art. 133.3 LEC).`,
-      extended
-        ? `Al recaer el último día en inhábil, se prorroga al siguiente día hábil (${formatIsoDate(dueDate)}, art. 133.4 LEC).`
-        : "El último día del plazo es hábil.",
-    ];
+
+    if (jurisdiction === "extrajudicial") {
+      dueDate = target;
+      explanationParts.push(
+        `Plazo extrajudicial de ${input.amount} ${unitLabel} de fecha a fecha (art. 5 CC) sin prórroga judicial.`
+      );
+    } else {
+      let detail = getNonWorkingDetail(target, rules);
+      let extended = false;
+      while (detail !== null) {
+        extended = true;
+        skippedDays.push({
+          date: formatIsoDate(target),
+          reason: detail.reason,
+          category: detail.category,
+        });
+        target = addUtcDays(target, 1);
+        detail = getNonWorkingDetail(target, rules);
+      }
+      dueDate = target;
+      explanationParts.push(
+        `Plazo de ${input.amount} ${unitLabel} computado de fecha a fecha desde la notificación (${lawCitation}).`,
+        extended
+          ? `Al recaer el último día en inhábil, se prorroga al siguiente día hábil (${formatIsoDate(dueDate)}).`
+          : "El último día del plazo es hábil."
+      );
+    }
   }
 
-  const graceDate = nextWorkingDayAfter(dueDate, opts);
-  explanationParts.push(
-    `Día de gracia: presentación admisible hasta las 15:00 h del ${formatIsoDate(graceDate)} (art. 135.5 LEC).`
-  );
+  let graceDate: string | null = null;
+  if (rules.hasGracePeriod) {
+    const grace = nextWorkingDayAfter(dueDate, rules);
+    graceDate = formatIsoDate(grace);
+    explanationParts.push(
+      `Día de gracia: presentación admisible hasta las 15:00 h del ${graceDate} (art. 135.5 LEC).`
+    );
+  } else if (jurisdiction === "administrativa") {
+    explanationParts.push(
+      "En vía administrativa (Ley 39/2015 LPAC) no existe día de gracia del art. 135.5 LEC: el escrito debe presentarse como máximo el día de vencimiento."
+    );
+  } else {
+    explanationParts.push(
+      "En plazos extrajudiciales no aplica el día de gracia procesal del art. 135.5 LEC."
+    );
+  }
+
+  const skippedWeekendsCount = skippedDays.filter(
+    (d) => d.category === "weekend"
+  ).length;
+  const skippedHolidaysCount = skippedDays.length - skippedWeekendsCount;
+  const usesProvisionalYear =
+    dueDate.getUTCFullYear() > BOE_CONFIRMED_MAX_YEAR ||
+    notifDate.getUTCFullYear() > BOE_CONFIRMED_MAX_YEAR;
 
   return {
     notificationDate: formatIsoDate(notifDate),
+    lexnetResult,
     startDate: formatIsoDate(startDate),
     dueDate: formatIsoDate(dueDate),
-    graceDate: formatIsoDate(graceDate),
+    graceDate,
+    hasGracePeriod: rules.hasGracePeriod,
+    jurisdiction,
     skippedDays,
+    skippedHolidaysCount,
+    skippedWeekendsCount,
+    usesProvisionalYear,
     explanation: explanationParts.join(" "),
     legalDisclaimer: LEC_LEGAL_DISCLAIMER,
   };
@@ -327,7 +670,9 @@ export function calculateProceduralDeadline(
 /** Días de diferencia respecto a hoy (negativo = vencido, 0 = vence hoy, positivo = faltan días) */
 export function daysUntilDate(dueIso: string, todayIso?: string): number {
   const due = parseIsoDate(dueIso);
-  const now = todayIso ? parseIsoDate(todayIso) : parseIsoDate(new Date().toISOString().slice(0, 10));
+  const now = todayIso
+    ? parseIsoDate(todayIso)
+    : parseIsoDate(new Date().toISOString().slice(0, 10));
   const diffMs = due.getTime() - now.getTime();
   return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }

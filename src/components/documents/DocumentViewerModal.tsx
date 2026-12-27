@@ -276,7 +276,7 @@ export function DocumentViewerModal({
           unit,
         });
         dueDate = calc.dueDate;
-        graceDate = calc.graceDate;
+        graceDate = calc.graceDate ?? "";
         basis = `Calculado desde hoy (${todayIso}) a partir de "${doc.name}". ${calc.explanation}`;
       }
 

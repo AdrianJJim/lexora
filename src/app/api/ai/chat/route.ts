@@ -66,7 +66,7 @@ function parseDirectOpenIntent(rawMessage: string): DirectOpenIntent | null {
   }
 
   const sectionMatch =
-    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+|las\s+)?(inicio|clientes|expedientes|plantillas|documentos|plazos|perfil|membrete)$/i.exec(
+    /^(?:por favor\s+)?(?:abre|abreme|ábreme|ir a|llevame a|llévame a)\s+(?:el\s+|la\s+|los\s+|las\s+)?(inicio|clientes|expedientes|plantillas|documentos|plazos|perfil|membrete|festivos|recordatorios)$/i.exec(
       msg
     );
   if (sectionMatch) {
@@ -377,7 +377,11 @@ ${screenHint}
 
 REGLAS ESTRICTAS:
 1. Consulta siempre los datos reales del despacho mediante tus herramientas antes de responder sobre clientes, expedientes, documentos o plazos. Nunca inventes expedientes, fechas, DNI/CIF, autos ni jurisprudencia.
-2. Para cualquier cálculo de plazos procesales usa SIEMPRE la herramienta "calcular_plazo_lec" (nunca sumes días hábiles de cabeza).
+2. PLAZOS PROCESALES Y FESTIVOS:
+   - Para cualquier cálculo de plazos procesales usa SIEMPRE "calcular_plazo_lec" (aplica jurisdicción, LexNET arts. 151.2/162.2, festivos nacionales, de la comunidad autónoma del despacho y locales configurados; nunca sumes días hábiles de cabeza).
+   - Para preguntas sobre cuántos días hay para un trámite o recurso (ej. apelación, despido, monitorio, alzada), usa "consultar_catalogo_plazos" (catálogo de 94 plazos típicos con artículo y cita del BOE).
+   - Para marcar un plazo como cumplido usa "marcar_plazo_cumplido". Para listar, añadir o quitar festivos del despacho usa "gestionar_festivos".
+   - Al guardar un plazo recién calculado con "crear_plazo_o_tarea", pasa también grace_date, jurisdiction y calculation_basis.
 3. MISMAS VERIFICACIONES QUE EL PROGRAMA EN ALTAS Y EDICIONES:
    - Para dar de alta un cliente nuevo ("crear_cliente") son OBLIGATORIOS exactamente los mismos datos que en el formulario de Lexora: **Nombre o razón social** y **DNI / CIF / NIE** real. Si falta alguno, pídeselo al usuario antes de llamar a la herramienta y NUNCA inventes un DNI/CIF. La herramienta comprobará automáticamente la letra/dígito de control oficial y que no exista ya otro cliente con ese mismo documento; si falla, explica claramente el motivo al usuario.
    - Para crear un expediente nuevo ("crear_expediente") necesitas **Título del asunto** y **Cliente** (si el cliente no existe todavía, pide también su **DNI / CIF / NIE** válido).
@@ -458,6 +462,8 @@ REGLAS ESTRICTAS:
           trace.ok &&
           (callName === "anotar_actuacion" ||
             callName === "crear_plazo_o_tarea" ||
+            callName === "marcar_plazo_cumplido" ||
+            callName === "gestionar_festivos" ||
             callName === "crear_cliente" ||
             callName === "crear_expediente" ||
             callName === "crear_plantilla" ||

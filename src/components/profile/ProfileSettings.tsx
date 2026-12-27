@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  CalendarDays,
   Camera,
   CheckCircle2,
   Eye,
@@ -24,8 +25,11 @@ import {
 } from "lucide-react";
 import type {
   ClientCustomFieldDefinition,
+  DeadlineReminderConfig,
+  FirmHoliday,
   LetterheadConfig,
 } from "@/types/database";
+import { AUTONOMOUS_COMMUNITIES } from "@/lib/legal/holidays";
 import { createClient } from "@/lib/supabase/client";
 import {
   changePasswordAction,
@@ -40,8 +44,13 @@ import { MAX_CLIENT_CUSTOM_FIELDS } from "@/lib/crm/custom-fields";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 import { LetterheadSettings } from "@/components/profile/LetterheadSettings";
 import { ClientCustomFieldsSettings } from "@/components/profile/ClientCustomFieldsSettings";
+import { HolidaysAndRemindersSettings } from "@/components/profile/HolidaysAndRemindersSettings";
 
-export type ProfileSettingsTab = "perfil" | "membrete" | "campos-propios";
+export type ProfileSettingsTab =
+  | "perfil"
+  | "membrete"
+  | "campos-propios"
+  | "festivos";
 
 interface ProfileSettingsProps {
   userId: string;
@@ -53,6 +62,9 @@ interface ProfileSettingsProps {
   initialBarNumber: string;
   initialBarAssociation?: string;
   initialFirmCity?: string;
+  initialAutonomousCommunity?: string;
+  initialFirmHolidays?: FirmHoliday[];
+  initialReminderConfig?: DeadlineReminderConfig;
   initialAvatarUrl: string;
   initialLetterheadConfig?: Partial<LetterheadConfig> | null;
   initialClientCustomFields?: ClientCustomFieldDefinition[];
@@ -73,6 +85,14 @@ export function ProfileSettings({
   initialBarNumber,
   initialBarAssociation = "",
   initialFirmCity = "",
+  initialAutonomousCommunity = "",
+  initialFirmHolidays = [],
+  initialReminderConfig = {
+    morning_digest_enabled: true,
+    morning_digest_time: "08:30",
+    seven_day_alert_enabled: true,
+    overdue_alert_enabled: true,
+  },
   initialAvatarUrl,
   initialLetterheadConfig = null,
   initialClientCustomFields = [],
@@ -118,6 +138,9 @@ export function ProfileSettings({
   const [barNumber, setBarNumber] = useState(initialBarNumber);
   const [barAssociation, setBarAssociation] = useState(initialBarAssociation);
   const [firmCity, setFirmCity] = useState(initialFirmCity);
+  const [autonomousCommunity, setAutonomousCommunity] = useState(
+    initialAutonomousCommunity
+  );
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl);
 
   const [avatarLoading, setAvatarLoading] = useState(false);
@@ -234,6 +257,7 @@ export function ProfileSettings({
       barNumber,
       barAssociation,
       firmCity,
+      autonomousCommunity,
     });
 
     if (!parsed.success) {
@@ -298,20 +322,20 @@ export function ProfileSettings({
         <div
           role="tablist"
           aria-label="Secciones de configuración del perfil"
-          className="flex flex-wrap items-center gap-1 border-b border-[var(--dd-border)]"
+          className="flex items-center gap-1 overflow-x-auto border-b border-[var(--dd-border)]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "perfil"}
             onClick={() => selectTab("perfil")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
               activeTab === "perfil"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
             }`}
           >
-            <User className="h-4 w-4" aria-hidden="true" />
+            <User className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Datos y seguridad</span>
           </button>
           <button
@@ -319,13 +343,13 @@ export function ProfileSettings({
             role="tab"
             aria-selected={activeTab === "membrete"}
             onClick={() => selectTab("membrete")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
               activeTab === "membrete"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
             }`}
           >
-            <Palette className="h-4 w-4" aria-hidden="true" />
+            <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Personalización y membrete</span>
           </button>
           <button
@@ -333,17 +357,31 @@ export function ProfileSettings({
             role="tab"
             aria-selected={activeTab === "campos-propios"}
             onClick={() => selectTab("campos-propios")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
               activeTab === "campos-propios"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Campos propios</span>
             <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--dd-text-muted)] tabular-nums">
               {customFieldsCount}/{MAX_CLIENT_CUSTOM_FIELDS}
             </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "festivos"}
+            onClick={() => selectTab("festivos")}
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "festivos"
+                ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+                : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+            }`}
+          >
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Festivos y recordatorios</span>
           </button>
         </div>
       )}
@@ -362,6 +400,12 @@ export function ProfileSettings({
         <ClientCustomFieldsSettings
           initialFields={initialClientCustomFields}
           onCountChange={setCustomFieldsCount}
+        />
+      ) : !portalMode && activeTab === "festivos" ? (
+        <HolidaysAndRemindersSettings
+          initialAutonomousCommunity={autonomousCommunity}
+          initialFirmHolidays={initialFirmHolidays}
+          initialReminderConfig={initialReminderConfig}
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
@@ -574,6 +618,33 @@ export function ProfileSettings({
                     className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="profile-ccaa"
+                  className="block text-sm font-medium text-[var(--dd-text-primary)]"
+                >
+                  Comunidad Autónoma{" "}
+                  <span className="text-[var(--dd-text-muted)]">
+                    (para festivos procesales)
+                  </span>
+                </label>
+                <select
+                  id="profile-ccaa"
+                  value={autonomousCommunity}
+                  onChange={(e) => setAutonomousCommunity(e.target.value)}
+                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                >
+                  <option value="">
+                    Sin especificar (solo festivos nacionales)
+                  </option>
+                  {AUTONOMOUS_COMMUNITIES.map((cc) => (
+                    <option key={cc.code} value={cc.code}>
+                      {cc.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </>
           )}

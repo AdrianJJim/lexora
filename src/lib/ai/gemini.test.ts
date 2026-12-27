@@ -117,7 +117,7 @@ describe("mapAiError y resiliencia de modelos Gemini", () => {
 });
 
 describe("herramientas del Asistente IA de Lexora", () => {
-  it("declara las 25 herramientas con etiqueta legible en español", () => {
+  it("declara las 28 herramientas con etiqueta legible en español", () => {
     const names = LEXORA_TOOL_DECLARATIONS.map((d) => d.name);
     expect(names).toEqual([
       "listar_clientes",
@@ -127,6 +127,9 @@ describe("herramientas del Asistente IA de Lexora", () => {
       "buscar_en_documentos",
       "listar_plazos",
       "calcular_plazo_lec",
+      "consultar_catalogo_plazos",
+      "marcar_plazo_cumplido",
+      "gestionar_festivos",
       "anotar_actuacion",
       "crear_plazo_o_tarea",
       "crear_cliente",
@@ -172,6 +175,19 @@ describe("herramientas del Asistente IA de Lexora", () => {
     expect(trace.ok).toBe(true);
     expect(result.due_date).toBe("2026-09-04");
     expect(result.grace_date).toBe("2026-09-07");
+  });
+
+  it("consulta el catálogo de 94 plazos típicos con cita del BOE", async () => {
+    const dummySupabase = {} as SupabaseClient;
+    const { result, trace } = await executeLexoraTool(
+      "consultar_catalogo_plazos",
+      { query: "recurso de apelación" },
+      { supabase: dummySupabase, userId: "user-test", emailVerified: true }
+    );
+
+    expect(trace.ok).toBe(true);
+    expect(result.total_catalog_size).toBe(94);
+    expect(Number(result.matches_count)).toBeGreaterThan(0);
   });
 
   it("bloquea acciones de escritura cuando el correo no está verificado", async () => {

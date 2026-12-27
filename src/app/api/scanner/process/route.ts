@@ -335,7 +335,7 @@ export async function POST(request: Request) {
               return {
                 title: dl.title,
                 due_date: calc.dueDate,
-                grace_date: calc.graceDate,
+                grace_date: calc.graceDate ?? "",
                 notes: `${days} ${unit} desde ${todayIso}. ${calc.explanation}`,
               };
             });

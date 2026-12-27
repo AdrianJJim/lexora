@@ -164,6 +164,24 @@ export interface DocumentTemplate {
   updated_at: string;
 }
 
+export type HolidayScope = "local" | "autonomico";
+
+export interface FirmHoliday {
+  id: string;
+  user_id: string;
+  holiday_date: string; // YYYY-MM-DD
+  name: string;
+  scope: HolidayScope;
+  created_at: string;
+}
+
+export interface DeadlineReminderConfig {
+  morning_digest_enabled: boolean;
+  morning_digest_time: string; // HH:MM
+  seven_day_alert_enabled: boolean;
+  overdue_alert_enabled: boolean;
+}
+
 export interface Profile {
   id: string;
   role?: UserRole;
@@ -174,6 +192,8 @@ export interface Profile {
   bar_number: string;
   bar_association?: string;
   firm_city?: string;
+  autonomous_community?: string;
+  deadline_reminder_config?: Partial<DeadlineReminderConfig> | null;
   avatar_url: string;
   folder_mode?: FolderStructureMode;
   default_doc_sort?: DocumentSortOption;
@@ -508,6 +528,7 @@ export interface Deadline {
   notes: string;
   created_by_ai: boolean;
   visible_to_client?: boolean;
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }

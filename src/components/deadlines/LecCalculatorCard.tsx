@@ -1,15 +1,18 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   BookmarkPlus,
   Calculator,
+  CalendarCog,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Info,
   Loader2,
+  MailCheck,
   Plus,
   X,
 } from "lucide-react";
@@ -17,17 +20,23 @@ import {
   calculateProceduralDeadline,
   COMMON_LEC_PRESETS,
   formatSpanishLongDate,
+  type DeadlineCalculationResult,
   type DeadlineUnit,
 } from "@/lib/legal/deadlines";
+import { AUTONOMOUS_COMMUNITY_LABELS } from "@/lib/legal/holidays";
 import { JURISDICTION_LABELS } from "@/lib/crm/constants";
 import { createDeadlineAction } from "@/app/actions/deadlines";
-import type { Jurisdiction, Priority } from "@/types/database";
+import type { FirmHoliday, Jurisdiction, Priority } from "@/types/database";
 import type { SimpleMatterOption } from "@/components/documents/DocumentUploadModal";
 
 interface LecCalculatorCardProps {
   matters: SimpleMatterOption[];
   defaultMatterId?: string;
   defaultJurisdiction?: Jurisdiction;
+  autonomousCommunity?: string;
+  firmHolidays?: FirmHoliday[];
+  /** Modo compacto para incrustar dentro de la ficha de un expediente («Nuevo plazo calculado») */
+  embeddedMatterMode?: boolean;
   onSaved: () => void;
 }
 
@@ -39,6 +48,9 @@ export function LecCalculatorCard({
   matters,
   defaultMatterId = "",
   defaultJurisdiction = "civil",
+  autonomousCommunity = "",
+  firmHolidays = [],
+  embeddedMatterMode = false,
   onSaved,
 }: LecCalculatorCardProps) {
   const [jurisdiction, setJurisdiction] =
@@ -47,30 +59,65 @@ export function LecCalculatorCard({
   const [amount, setAmount] = useState(20);
   const [unit, setUnit] = useState<DeadlineUnit>("habiles");
   const [urgentAugustEnabled, setUrgentAugustEnabled] = useState(false);
+
+  // Bloque LexNET: «¿Viene de LexNET? Calcula antes la fecha de notificación»
+  const [lexnetOpen, setLexnetOpen] = useState(false);
+  const [lexnetPutDate, setLexnetPutDate] = useState(getTodayIso);
+  const [lexnetSentAfter15h, setLexnetSentAfter15h] = useState(false);
+  const [lexnetViaProcurator, setLexnetViaProcurator] = useState(true);
+  const [lexnetAccessedDate, setLexnetAccessedDate] = useState("");
+
+  // Festivo puntual adicional (además de los guardados en el despacho)
   const [localHolidayInput, setLocalHolidayInput] = useState("");
   const [localHolidays, setLocalHolidays] = useState<string[]>([]);
-  const [showDetails, setShowDetails] = useState(false);
+  const [showAdHocHoliday, setShowAdHocHoliday] = useState(false);
+  const [showSkippedDetails, setShowSkippedDetails] = useState(false);
+
+  // Resultado calculado (se muestra al pulsar «Calcular» o de inicio para agilizar)
+  const [calculatedResult, setCalculatedResult] = useState<{
+    result: DeadlineCalculationResult | null;
+    error: string | null;
+  } | null>(null);
 
   // Guardar en expediente
-  const [saveTitle, setSaveTitle] = useState("Contestación a la demanda");
+  const [saveTitle, setSaveTitle] = useState(
+    embeddedMatterMode ? "" : "Contestación a la demanda"
+  );
   const [saveMatterId, setSaveMatterId] = useState(defaultMatterId);
   const [savePriority, setSavePriority] = useState<Priority>("alta");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
-  const calculation = useMemo(() => {
+  const isNonJudicial =
+    jurisdiction === "administrativa" || jurisdiction === "extrajudicial";
+
+  function runCalculation(): {
+    result: DeadlineCalculationResult | null;
+    error: string | null;
+  } {
     try {
-      return {
-        result: calculateProceduralDeadline({
-          notificationDate,
-          amount: Math.max(1, Math.min(3650, Math.floor(amount || 1))),
-          unit,
-          urgentAugustEnabled,
-          localHolidays,
-        }),
-        error: null,
-      };
+      const res = calculateProceduralDeadline({
+        notificationDate: lexnetOpen ? lexnetPutDate : notificationDate,
+        amount: Math.max(1, Math.min(3650, Math.floor(amount || 1))),
+        unit,
+        jurisdiction,
+        urgentAugustEnabled,
+        autonomousCommunity,
+        firmHolidays,
+        localHolidays,
+        lexnet: lexnetOpen
+          ? {
+              putAtDisposalDate: lexnetPutDate,
+              sentAfter15h: lexnetSentAfter15h,
+              accessedDate: lexnetViaProcurator
+                ? undefined
+                : lexnetAccessedDate.trim() || undefined,
+              viaProcurator: lexnetViaProcurator,
+            }
+          : null,
+      });
+      return { result: res, error: null };
     } catch (err) {
       return {
         result: null,
@@ -78,14 +125,44 @@ export function LecCalculatorCard({
           err instanceof Error ? err.message : "No se pudo calcular el plazo.",
       };
     }
-  }, [notificationDate, amount, unit, urgentAugustEnabled, localHolidays]);
+  }
+
+  // Cálculo reactivo de respaldo para que si el usuario cambia parámetros tras calcular vea siempre el dato vigente
+  const liveCalculation = useMemo(() => {
+    return runCalculation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    notificationDate,
+    amount,
+    unit,
+    jurisdiction,
+    urgentAugustEnabled,
+    autonomousCommunity,
+    firmHolidays,
+    localHolidays,
+    lexnetOpen,
+    lexnetPutDate,
+    lexnetSentAfter15h,
+    lexnetViaProcurator,
+    lexnetAccessedDate,
+  ]);
+
+  const activeCalc = calculatedResult ?? liveCalculation;
+
+  function handleCalculateClick() {
+    setSaveError(null);
+    setSaveSuccess(null);
+    const computed = runCalculation();
+    setCalculatedResult(computed);
+  }
 
   function applyPreset(preset: (typeof COMMON_LEC_PRESETS)[number]) {
     setAmount(preset.amount);
     setUnit(preset.unit);
     setUrgentAugustEnabled(preset.urgentAugustEnabled);
-    setJurisdiction(preset.jurisdiction as Jurisdiction);
+    setJurisdiction(preset.jurisdiction);
     setSaveTitle(preset.label);
+    setCalculatedResult(null);
     setSaveSuccess(null);
   }
 
@@ -95,6 +172,7 @@ export function LecCalculatorCard({
       setLocalHolidays((prev) => [...prev, localHolidayInput].sort());
     }
     setLocalHolidayInput("");
+    setCalculatedResult(null);
   }
 
   async function handleSaveToMatter(event: FormEvent<HTMLFormElement>) {
@@ -102,28 +180,35 @@ export function LecCalculatorCard({
     setSaveError(null);
     setSaveSuccess(null);
 
-    if (!calculation.result) {
-      setSaveError("Revisa los datos de la calculadora antes de guardar.");
+    const computed = runCalculation();
+    setCalculatedResult(computed);
+
+    if (!computed.result) {
+      setSaveError(
+        computed.error ?? "Revisa los datos de la calculadora antes de guardar."
+      );
       return;
     }
 
     if (saveTitle.trim().length < 2) {
-      setSaveError("Introduce un título para guardar el plazo.");
+      setSaveError("Escribe qué hay que presentar o el nombre del plazo.");
       return;
     }
+
+    const targetMatterId = embeddedMatterMode ? defaultMatterId : saveMatterId;
 
     setSaving(true);
     try {
       const res = await createDeadlineAction({
         title: saveTitle.trim(),
         itemType: "plazo",
-        matterId: saveMatterId,
-        dueDate: calculation.result.dueDate,
-        graceDate: calculation.result.graceDate,
+        matterId: targetMatterId,
+        dueDate: computed.result.dueDate,
+        graceDate: computed.result.graceDate ?? "",
         jurisdiction,
-        calculationBasis: calculation.result.explanation,
+        calculationBasis: computed.result.explanation,
         priority: savePriority,
-        notes: `Notificación: ${calculation.result.notificationDate}. ${calculation.result.explanation}`,
+        notes: `Notificación: ${computed.result.notificationDate}. ${computed.result.explanation}`,
       });
 
       if (!res.ok) {
@@ -132,50 +217,87 @@ export function LecCalculatorCard({
       }
 
       setSaveSuccess("Plazo guardado en tu lista de vencimientos.");
+      if (embeddedMatterMode) {
+        setSaveTitle("");
+      }
       onSaved();
     } finally {
       setSaving(false);
     }
   }
 
+  const ccLabel = autonomousCommunity
+    ? AUTONOMOUS_COMMUNITY_LABELS[autonomousCommunity]
+    : "";
+
+  const nonWeekendSkipped =
+    activeCalc.result?.skippedDays.filter((d) => d.category !== "weekend") ?? [];
+
   return (
     <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-5 h-fit">
-      <div className="flex items-start gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
-          <Calculator className="h-4 w-4" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
-            Calculadora de plazos (LEC)
-          </h2>
-          <p className="text-xs text-[var(--dd-text-secondary)]">
-            Cómputo determinista en días hábiles, agosto, Navidad y día de gracia 15:00.
-          </p>
+      <div className="flex items-start justify-between gap-2.5 border-b border-[var(--dd-border-subtle)] pb-4">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
+            <Calculator className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
+              {embeddedMatterMode
+                ? "Nuevo plazo calculado"
+                : "Calculadora de plazos"}
+            </h2>
+            <p className="text-xs text-[var(--dd-text-secondary)]">
+              {embeddedMatterMode
+                ? `Usa el calendario de ${JURISDICTION_LABELS[jurisdiction]} y los festivos del despacho.`
+                : "Calendario procesal español: fines de semana, festivos, agosto, Navidad y día de gracia 15:00."}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Presets rápidos */}
-      <div className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
-          Plazos habituales
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {COMMON_LEC_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              title={preset.note}
-              className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1 text-xs font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-text-primary)]"
-            >
-              {preset.label}
-            </button>
-          ))}
+      {/* Presets rápidos (solo en vista principal) */}
+      {!embeddedMatterMode && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+            Atajos frecuentes
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {COMMON_LEC_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                title={preset.note}
+                className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1 text-xs font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-text-primary)]"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Controles de cálculo */}
       <div className="space-y-3.5">
+        {embeddedMatterMode && (
+          <div className="space-y-1">
+            <label
+              htmlFor="calc-embedded-title"
+              className="block text-xs font-medium text-[var(--dd-text-secondary)]"
+            >
+              Qué hay que presentar *
+            </label>
+            <input
+              id="calc-embedded-title"
+              type="text"
+              value={saveTitle}
+              onChange={(e) => setSaveTitle(e.target.value)}
+              placeholder="Ej.: Contestar a la reconvención"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
+          </div>
+        )}
+
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label
@@ -187,7 +309,10 @@ export function LecCalculatorCard({
             <select
               id="calc-jurisdiction"
               value={jurisdiction}
-              onChange={(e) => setJurisdiction(e.target.value as Jurisdiction)}
+              onChange={(e) => {
+                setJurisdiction(e.target.value as Jurisdiction);
+                setCalculatedResult(null);
+              }}
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
             >
               {Object.entries(JURISDICTION_LABELS).map(([key, label]) => (
@@ -208,11 +333,160 @@ export function LecCalculatorCard({
             <input
               id="calc-notif"
               type="date"
-              value={notificationDate}
-              onChange={(e) => setNotificationDate(e.target.value)}
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+              disabled={lexnetOpen}
+              value={
+                lexnetOpen && activeCalc.result?.lexnetResult
+                  ? activeCalc.result.lexnetResult.notificationDate
+                  : notificationDate
+              }
+              onChange={(e) => {
+                setNotificationDate(e.target.value);
+                setCalculatedResult(null);
+              }}
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none disabled:opacity-60"
             />
           </div>
+        </div>
+
+        {/* Bloque plegable: ¿Viene de LexNET? */}
+        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setLexnetOpen((prev) => !prev);
+              setCalculatedResult(null);
+            }}
+            aria-expanded={lexnetOpen}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <MailCheck
+                className="h-3.5 w-3.5 text-[var(--dd-primary)] shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                ¿Viene de LexNET? Calcula antes la fecha de notificación
+              </span>
+            </span>
+            {lexnetOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 text-[var(--dd-text-muted)] shrink-0" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-[var(--dd-text-muted)] shrink-0" />
+            )}
+          </button>
+
+          {lexnetOpen && (
+            <div className="border-t border-[var(--dd-border-subtle)] p-3 space-y-3 bg-[var(--dd-surface)]">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="lexnet-put-date"
+                    className="block text-[11px] font-medium text-[var(--dd-text-secondary)]"
+                  >
+                    Puesta a disposición
+                  </label>
+                  <input
+                    id="lexnet-put-date"
+                    type="date"
+                    value={lexnetPutDate}
+                    onChange={(e) => {
+                      setLexnetPutDate(e.target.value);
+                      setCalculatedResult(null);
+                    }}
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="lexnet-hour"
+                    className="block text-[11px] font-medium text-[var(--dd-text-secondary)]"
+                  >
+                    Hora de remisión
+                  </label>
+                  <select
+                    id="lexnet-hour"
+                    value={lexnetSentAfter15h ? "after" : "before"}
+                    onChange={(e) => {
+                      setLexnetSentAfter15h(e.target.value === "after");
+                      setCalculatedResult(null);
+                    }}
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  >
+                    <option value="before">Antes de las 15:00 h</option>
+                    <option value="after">Después de las 15:00 h</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="lexnet-channel"
+                    className="block text-[11px] font-medium text-[var(--dd-text-secondary)]"
+                  >
+                    Recepción
+                  </label>
+                  <select
+                    id="lexnet-channel"
+                    value={lexnetViaProcurator ? "procurator" : "direct"}
+                    onChange={(e) => {
+                      setLexnetViaProcurator(e.target.value === "procurator");
+                      setCalculatedResult(null);
+                    }}
+                    className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                  >
+                    <option value="procurator">
+                      A través de procurador (art. 151.2 LEC)
+                    </option>
+                    <option value="direct">
+                      Recepción directa (art. 162.2 LEC)
+                    </option>
+                  </select>
+                </div>
+
+                {!lexnetViaProcurator && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="lexnet-access-date"
+                      className="block text-[11px] font-medium text-[var(--dd-text-secondary)]"
+                    >
+                      Fecha de acceso{" "}
+                      <span className="text-[var(--dd-text-muted)]">
+                        (si accediste)
+                      </span>
+                    </label>
+                    <input
+                      id="lexnet-access-date"
+                      type="date"
+                      value={lexnetAccessedDate}
+                      onChange={(e) => {
+                        setLexnetAccessedDate(e.target.value);
+                        setCalculatedResult(null);
+                      }}
+                      className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {activeCalc.result?.lexnetResult && (
+                <div className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-info-border)] bg-[var(--dd-info-soft)] px-3 py-2 text-xs">
+                  <p className="font-semibold text-[var(--dd-text-primary)]">
+                    Notificación practicada el{" "}
+                    <span className="capitalize tabular-nums">
+                      {formatSpanishLongDate(
+                        activeCalc.result.lexnetResult.notificationDate
+                      )}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--dd-text-secondary)] leading-relaxed">
+                    {activeCalc.result.lexnetResult.explanation}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid gap-3 grid-cols-3">
@@ -229,7 +503,10 @@ export function LecCalculatorCard({
               min={1}
               max={3650}
               value={amount}
-              onChange={(e) => setAmount(Number(e.target.value))}
+              onChange={(e) => {
+                setAmount(Number(e.target.value));
+                setCalculatedResult(null);
+              }}
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
             />
           </div>
@@ -244,7 +521,10 @@ export function LecCalculatorCard({
             <select
               id="calc-unit"
               value={unit}
-              onChange={(e) => setUnit(e.target.value as DeadlineUnit)}
+              onChange={(e) => {
+                setUnit(e.target.value as DeadlineUnit);
+                setCalculatedResult(null);
+              }}
               className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
             >
               <option value="habiles">Días hábiles</option>
@@ -257,80 +537,140 @@ export function LecCalculatorCard({
 
         <label
           htmlFor="calc-urgent"
-          className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-3 py-2.5 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none"
+          className={`flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-3 py-2.5 text-xs text-[var(--dd-text-secondary)] select-none ${
+            isNonJudicial ? "opacity-60" : "cursor-pointer"
+          }`}
         >
           <input
             id="calc-urgent"
             type="checkbox"
-            checked={urgentAugustEnabled}
-            onChange={(e) => setUrgentAugustEnabled(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer"
+            disabled={isNonJudicial}
+            checked={isNonJudicial ? true : urgentAugustEnabled}
+            onChange={(e) => {
+              setUrgentAugustEnabled(e.target.checked);
+              setCalculatedResult(null);
+            }}
+            className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer disabled:cursor-not-allowed"
           />
           <span>
             <strong className="text-[var(--dd-text-primary)]">
-              Actuación urgente (agosto hábil)
+              Actuación urgente, agosto hábil
             </strong>{" "}
-            — art. 131.3 LEC (despidos, tutela de derechos fundamentales, medidas urgentes).
+            —{" "}
+            {isNonJudicial
+              ? "En vía administrativa (Ley 39/2015) y extrajudicial agosto siempre es hábil."
+              : "Despidos, tutela de derechos fundamentales, instrucción penal y actuaciones del art. 131.2 LEC."}
           </span>
         </label>
 
-        {/* Festivos locales opcionales */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="calc-holiday"
-            className="block text-xs font-medium text-[var(--dd-text-secondary)]"
-          >
-            Añadir festivo autonómico o local{" "}
-            <span className="text-[var(--dd-text-muted)]">(opcional)</span>
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="calc-holiday"
-              type="date"
-              value={localHolidayInput}
-              onChange={(e) => setLocalHolidayInput(e.target.value)}
-              className="flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={addLocalHoliday}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+        {/* Estado de festivos del despacho + acceso rápido a Ajustes */}
+        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-3 py-2.5 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[var(--dd-text-secondary)]">
+              Calendario:{" "}
+              <strong className="text-[var(--dd-text-primary)]">
+                Nacionales
+                {ccLabel ? ` + ${ccLabel}` : ""}
+                {firmHolidays.length > 0
+                  ? ` + ${firmHolidays.length} del despacho`
+                  : ""}
+              </strong>
+            </span>
+            <Link
+              href="/app/perfil?tab=festivos"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--dd-primary)] hover:underline"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Añadir</span>
-            </button>
+              <CalendarCog className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Festivos</span>
+            </Link>
           </div>
-          {localHolidays.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {localHolidays.map((date) => (
-                <span
-                  key={date}
-                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-0.5 text-[11px] text-[var(--dd-text-secondary)] tabular-nums"
+          {(!ccLabel || firmHolidays.length === 0) && (
+            <p className="text-[11px] text-[var(--dd-text-muted)] leading-relaxed">
+              {!ccLabel
+                ? "No has indicado la comunidad autónoma del despacho: solo se aplican festivos nacionales."
+                : "Los festivos locales de tu partido judicial no vienen cargados por defecto; añádelos en Ajustes → Festivos."}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowAdHocHoliday((prev) => !prev)}
+            className="text-[11px] font-medium text-[var(--dd-text-secondary)] hover:text-[var(--dd-primary)] underline"
+          >
+            {showAdHocHoliday
+              ? "Ocultar festivo puntual"
+              : "+ Añadir festivo puntual solo para este cálculo"}
+          </button>
+
+          {showAdHocHoliday && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex gap-2">
+                <input
+                  id="calc-holiday"
+                  type="date"
+                  value={localHolidayInput}
+                  onChange={(e) => setLocalHolidayInput(e.target.value)}
+                  className="min-w-0 flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={addLocalHoliday}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
                 >
-                  {date}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLocalHolidays((prev) => prev.filter((d) => d !== date))
-                    }
-                    aria-label={`Quitar festivo ${date}`}
-                    className="text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Añadir</span>
+                </button>
+              </div>
+              {localHolidays.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {localHolidays.map((date) => (
+                    <span
+                      key={date}
+                      className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-0.5 text-[11px] text-[var(--dd-text-secondary)] tabular-nums"
+                    >
+                      {date}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLocalHolidays((prev) =>
+                            prev.filter((d) => d !== date)
+                          )
+                        }
+                        aria-label={`Quitar festivo ${date}`}
+                        className="text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {/* Botón explícito Calcular (sin guardar) */}
+        {!embeddedMatterMode && (
+          <button
+            type="button"
+            onClick={handleCalculateClick}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-4 py-2 text-sm font-semibold text-[var(--dd-primary-text-on-soft)] transition-colors hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] min-h-[40px]"
+          >
+            <Calculator className="h-4 w-4" aria-hidden="true" />
+            <span>Calcular</span>
+          </button>
+        )}
       </div>
 
       {/* Resultado */}
-      {calculation.error ? (
-        <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] p-3 text-xs text-[var(--dd-danger)]">
-          {calculation.error}
+      {activeCalc.error ? (
+        <div
+          role="alert"
+          className="rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] p-3 text-xs text-[var(--dd-danger)]"
+        >
+          {activeCalc.error}
         </div>
-      ) : calculation.result ? (
+      ) : activeCalc.result ? (
         <div className="space-y-3 rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -338,59 +678,95 @@ export function LecCalculatorCard({
                 Vence el
               </p>
               <p className="mt-0.5 text-sm font-semibold capitalize text-[var(--dd-text-primary)] tabular-nums">
-                {formatSpanishLongDate(calculation.result.dueDate)}
+                {formatSpanishLongDate(activeCalc.result.dueDate)}
               </p>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-primary-text-on-soft)]">
                 Día de gracia (art. 135.5 LEC)
               </p>
-              <p className="mt-0.5 text-sm font-semibold capitalize text-[var(--dd-text-primary)] tabular-nums">
-                {formatSpanishLongDate(calculation.result.graceDate)}{" "}
-                <span className="font-normal text-xs text-[var(--dd-text-secondary)]">
-                  hasta las 15:00 h
-                </span>
-              </p>
+              {activeCalc.result.graceDate ? (
+                <p className="mt-0.5 text-sm font-semibold capitalize text-[var(--dd-text-primary)] tabular-nums">
+                  {formatSpanishLongDate(activeCalc.result.graceDate)}{" "}
+                  <span className="font-normal text-xs text-[var(--dd-text-secondary)]">
+                    hasta las 15:00 h
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs font-medium text-[var(--dd-text-secondary)]">
+                  No aplica en {JURISDICTION_LABELS[activeCalc.result.jurisdiction]}
+                </p>
+              )}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowDetails((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:underline"
-          >
-            {showDetails ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
-            <span>
-              Ver fundamento legal y días inhábiles saltados (
-              {calculation.result.skippedDays.length})
-            </span>
-          </button>
+          <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed border-t border-[var(--dd-primary-border)] pt-2.5">
+            {activeCalc.result.explanation}
+          </p>
 
-          {showDetails && (
-            <div className="space-y-2 border-t border-[var(--dd-primary-border)] pt-2.5 text-xs text-[var(--dd-text-secondary)]">
-              <p className="leading-relaxed">{calculation.result.explanation}</p>
-              {calculation.result.skippedDays.length > 0 && (
-                <div className="max-h-32 overflow-y-auto rounded-[var(--dd-radius-sm)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface)] p-2 space-y-1">
-                  {calculation.result.skippedDays.map((day) => (
-                    <p key={day.date} className="tabular-nums text-[11px]">
-                      <strong className="text-[var(--dd-text-primary)]">
-                        {day.date}
-                      </strong>{" "}
-                      — {day.reason}
-                    </p>
-                  ))}
-                </div>
+          {/* Días inhábiles saltados: destaca festivos y periodos aparte de fines de semana */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setShowSkippedDetails((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:underline"
+            >
+              {showSkippedDetails ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
               )}
-            </div>
+              <span>
+                Días inhábiles saltados:{" "}
+                {activeCalc.result.skippedHolidaysCount} festivos/periodos ·{" "}
+                {activeCalc.result.skippedWeekendsCount} fines de semana
+              </span>
+            </button>
+
+            {nonWeekendSkipped.length > 0 && !showSkippedDetails && (
+              <div className="flex flex-wrap gap-1.5">
+                {nonWeekendSkipped.slice(0, 4).map((day) => (
+                  <span
+                    key={day.date}
+                    className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-[11px] text-[var(--dd-text-secondary)] tabular-nums"
+                  >
+                    <strong className="text-[var(--dd-text-primary)]">
+                      {day.date}
+                    </strong>{" "}
+                    · {day.reason}
+                  </span>
+                ))}
+                {nonWeekendSkipped.length > 4 && (
+                  <span className="text-[11px] text-[var(--dd-text-muted)] self-center">
+                    +{nonWeekendSkipped.length - 4} más
+                  </span>
+                )}
+              </div>
+            )}
+
+            {showSkippedDetails && activeCalc.result.skippedDays.length > 0 && (
+              <div className="max-h-36 overflow-y-auto rounded-[var(--dd-radius-sm)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface)] p-2.5 space-y-1">
+                {activeCalc.result.skippedDays.map((day) => (
+                  <p key={day.date} className="tabular-nums text-[11px]">
+                    <strong className="text-[var(--dd-text-primary)]">
+                      {day.date}
+                    </strong>{" "}
+                    — {day.reason}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {activeCalc.result.usesProvisionalYear && (
+            <p className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--dd-warning)]">
+              Atención: el cálculo alcanza años futuros cuyos festivos figuran como «previsto: confirmar con el BOE».
+            </p>
           )}
 
           <p className="flex items-start gap-1.5 text-[11px] text-[var(--dd-text-muted)] leading-relaxed">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{calculation.result.legalDisclaimer}</span>
+            <span>{activeCalc.result.legalDisclaimer}</span>
           </p>
         </div>
       ) : null}
@@ -401,9 +777,11 @@ export function LecCalculatorCard({
         className="space-y-3 border-t border-[var(--dd-border-subtle)] pt-4"
         noValidate
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
-          Guardar plazo calculado
-        </p>
+        {!embeddedMatterMode && (
+          <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+            Guardar en su expediente
+          </p>
+        )}
 
         {saveError && (
           <div
@@ -425,46 +803,50 @@ export function LecCalculatorCard({
           </div>
         )}
 
-        <input
-          type="text"
-          value={saveTitle}
-          onChange={(e) => setSaveTitle(e.target.value)}
-          placeholder="Título del plazo"
-          aria-label="Título del plazo a guardar"
-          className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-        />
+        {!embeddedMatterMode && (
+          <>
+            <input
+              type="text"
+              value={saveTitle}
+              onChange={(e) => setSaveTitle(e.target.value)}
+              placeholder="Qué hay que presentar (ej. Contestar a la reconvención)"
+              aria-label="Qué hay que presentar"
+              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+            />
 
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <select
-            value={saveMatterId}
-            onChange={(e) => setSaveMatterId(e.target.value)}
-            aria-label="Expediente para el plazo"
-            className="sm:col-span-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-          >
-            <option value="">General (sin expediente)</option>
-            {matters.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.reference_number} · {m.title}
-              </option>
-            ))}
-          </select>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <select
+                value={saveMatterId}
+                onChange={(e) => setSaveMatterId(e.target.value)}
+                aria-label="Elige expediente"
+                className="sm:col-span-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              >
+                <option value="">Elige expediente (abiertos, en trámite o suspendidos)</option>
+                {matters.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.reference_number} · {m.title}
+                  </option>
+                ))}
+              </select>
 
-          <select
-            value={savePriority}
-            onChange={(e) => setSavePriority(e.target.value as Priority)}
-            aria-label="Prioridad"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
-          >
-            <option value="baja">Baja</option>
-            <option value="media">Media</option>
-            <option value="alta">Alta</option>
-            <option value="urgente">Urgente</option>
-          </select>
-        </div>
+              <select
+                value={savePriority}
+                onChange={(e) => setSavePriority(e.target.value as Priority)}
+                aria-label="Prioridad"
+                className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+              >
+                <option value="baja">Baja</option>
+                <option value="media">Media</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
+              </select>
+            </div>
+          </>
+        )}
 
         <button
           type="submit"
-          disabled={saving || !calculation.result}
+          disabled={saving || !activeCalc.result}
           aria-busy={saving}
           className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
         >
@@ -476,7 +858,9 @@ export function LecCalculatorCard({
           ) : (
             <>
               <BookmarkPlus className="h-4 w-4" />
-              <span>Guardar en vencimientos</span>
+              <span>
+                {embeddedMatterMode ? "Calcular y guardar" : "Guardar plazo"}
+              </span>
             </>
           )}
         </button>

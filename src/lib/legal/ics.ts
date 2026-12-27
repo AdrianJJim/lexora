@@ -93,6 +93,11 @@ export function buildDeadlinesCalendarIcs(
       lines.push(`DESCRIPTION:${escapeIcsText(descParts.join("\n"))}`);
     }
     lines.push("BEGIN:VALARM");
+    lines.push("TRIGGER:-P3D");
+    lines.push("ACTION:DISPLAY");
+    lines.push(`DESCRIPTION:${escapeIcsText(`En 3 días vence: ${item.title}`)}`);
+    lines.push("END:VALARM");
+    lines.push("BEGIN:VALARM");
     lines.push("TRIGGER:-P1D");
     lines.push("ACTION:DISPLAY");
     lines.push(`DESCRIPTION:${escapeIcsText(`Mañana vence: ${item.title}`)}`);

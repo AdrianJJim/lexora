@@ -21,6 +21,7 @@ export async function updateProfileAction(input: {
   barNumber?: string;
   barAssociation?: string;
   firmCity?: string;
+  autonomousCommunity?: string;
 }): Promise<ActionResult> {
   const parsed = profileUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -81,6 +82,7 @@ export async function updateProfileAction(input: {
     bar_number: parsed.data.barNumber,
     bar_association: parsed.data.barAssociation,
     firm_city: parsed.data.firmCity,
+    autonomous_community: parsed.data.autonomousCommunity,
   });
 
   if (
@@ -89,15 +91,34 @@ export async function updateProfileAction(input: {
       profileError.code === "PGRST204" ||
       (profileError.message ?? "").toLowerCase().includes("column"))
   ) {
-    const retry = await supabase.from("profiles").upsert({
+    const retry009 = await supabase.from("profiles").upsert({
       id: user.id,
       first_name: parsed.data.firstName,
       last_name: parsed.data.lastName,
       full_name: fullName,
       firm_name: parsed.data.firmName,
       bar_number: parsed.data.barNumber,
+      bar_association: parsed.data.barAssociation,
+      firm_city: parsed.data.firmCity,
     });
-    profileError = retry.error;
+    profileError = retry009.error;
+
+    if (
+      profileError &&
+      (profileError.code === "42703" ||
+        profileError.code === "PGRST204" ||
+        (profileError.message ?? "").toLowerCase().includes("column"))
+    ) {
+      const retry = await supabase.from("profiles").upsert({
+        id: user.id,
+        first_name: parsed.data.firstName,
+        last_name: parsed.data.lastName,
+        full_name: fullName,
+        firm_name: parsed.data.firmName,
+        bar_number: parsed.data.barNumber,
+      });
+      profileError = retry.error;
+    }
   }
 
   if (profileError) {

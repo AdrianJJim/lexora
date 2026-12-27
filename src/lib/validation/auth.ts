@@ -122,6 +122,12 @@ export const profileUpdateSchema = z.object({
     .max(80, "El nombre de la ciudad es demasiado largo.")
     .optional()
     .default(""),
+  autonomousCommunity: z
+    .string()
+    .trim()
+    .max(40, "Comunidad autónoma no válida.")
+    .optional()
+    .default(""),
 });
 
 export const changePasswordSchema = z

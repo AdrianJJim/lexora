@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 import {
   ProfileSettings,
   type ProfileSettingsTab,
 } from "@/components/profile/ProfileSettings";
-import type { ClientCustomFieldDefinition } from "@/types/database";
+import type {
+  ClientCustomFieldDefinition,
+  DeadlineReminderConfig,
+  FirmHoliday,
+} from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -19,30 +23,48 @@ export default async function PerfilPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const [resolvedSearch, user] = await Promise.all([
+  const [resolvedSearch, user, supabase] = await Promise.all([
     searchParams,
     getCurrentUser(),
+    createServerSupabaseClient(),
   ]);
 
   if (!user) {
     redirect("/login");
   }
 
-  const [profile, supabase] = await Promise.all([
+  const [profile, customFieldsRes, holidaysRes] = await Promise.all([
     getCurrentProfile(),
-    createServerSupabaseClient(),
+    supabase
+      .from("client_custom_fields")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("firm_holidays")
+      .select("*")
+      .order("holiday_date", { ascending: true }),
   ]);
-
-  const customFieldsRes = await supabase
-    .from("client_custom_fields")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("position", { ascending: true })
-    .order("created_at", { ascending: true });
 
   const clientCustomFields: ClientCustomFieldDefinition[] = customFieldsRes.error
     ? []
     : ((customFieldsRes.data ?? []) as ClientCustomFieldDefinition[]);
+
+  const firmHolidays: FirmHoliday[] = holidaysRes.error
+    ? []
+    : ((holidaysRes.data ?? []) as FirmHoliday[]);
+
+  const reminderConfig: DeadlineReminderConfig = {
+    morning_digest_enabled:
+      profile?.deadline_reminder_config?.morning_digest_enabled ?? true,
+    morning_digest_time:
+      profile?.deadline_reminder_config?.morning_digest_time ?? "08:30",
+    seven_day_alert_enabled:
+      profile?.deadline_reminder_config?.seven_day_alert_enabled ?? true,
+    overdue_alert_enabled:
+      profile?.deadline_reminder_config?.overdue_alert_enabled ?? true,
+  };
 
   const initialTab: ProfileSettingsTab =
     resolvedSearch.tab === "membrete"
@@ -50,7 +72,10 @@ export default async function PerfilPage({
       : resolvedSearch.tab === "campos-propios" ||
           resolvedSearch.tab === "campos"
         ? "campos-propios"
-        : "perfil";
+        : resolvedSearch.tab === "festivos" ||
+            resolvedSearch.tab === "recordatorios"
+          ? "festivos"
+          : "perfil";
 
   const fallbackFull =
     profile?.full_name ||
@@ -95,8 +120,8 @@ export default async function PerfilPage({
           Mi perfil y personalización
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Gestiona tu foto, tus datos profesionales, el membrete del despacho,
-          los campos propios de clientes y la seguridad de tu cuenta.
+          Gestiona tu foto, datos profesionales, membrete del despacho, campos
+          propios, festivos procesales y recordatorios.
         </p>
       </div>
 
@@ -110,6 +135,9 @@ export default async function PerfilPage({
         initialBarNumber={profile?.bar_number ?? ""}
         initialBarAssociation={profile?.bar_association ?? ""}
         initialFirmCity={profile?.firm_city ?? ""}
+        initialAutonomousCommunity={profile?.autonomous_community ?? ""}
+        initialFirmHolidays={firmHolidays}
+        initialReminderConfig={reminderConfig}
         initialAvatarUrl={avatarUrl}
         initialLetterheadConfig={profile?.letterhead_config ?? null}
         initialClientCustomFields={clientCustomFields}
