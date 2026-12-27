@@ -1,8 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import {
+  ExternalLink,
+  Loader2,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
 import type {
   ClientCustomFieldDefinition,
   CustomFieldType,
@@ -11,14 +19,11 @@ import {
   createClientCustomFieldAction,
   deleteClientCustomFieldAction,
 } from "@/app/actions/clients";
-
-const FIELD_TYPE_LABELS: Record<CustomFieldType, string> = {
-  text: "Texto",
-  number: "Número",
-  date: "Fecha",
-  select: "Lista desplegable",
-  boolean: "Sí / No",
-};
+import {
+  CUSTOM_FIELD_TYPE_LABELS,
+  MAX_CLIENT_CUSTOM_FIELDS,
+  parseCustomFieldOptions,
+} from "@/lib/crm/custom-fields";
 
 interface ClientCustomFieldsModalProps {
   open: boolean;
@@ -46,12 +51,7 @@ export function ClientCustomFieldsModal({
     setError(null);
 
     const options =
-      fieldType === "select"
-        ? optionsText
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
+      fieldType === "select" ? parseCustomFieldOptions(optionsText) : [];
 
     if (fieldType === "select" && options.length < 2) {
       setError("Para un campo de lista indica al menos dos opciones separadas por coma.");
@@ -116,11 +116,20 @@ export function ClientCustomFieldsModal({
                 id="custom-fields-modal-title"
                 className="text-base font-semibold text-[var(--dd-text-primary)]"
               >
-                Campos propios del despacho ({fields.length}/40)
+                Campos propios del despacho ({fields.length}/
+                {MAX_CLIENT_CUSTOM_FIELDS})
               </h2>
               <p className="text-xs text-[var(--dd-text-secondary)]">
                 Aparecen en la ficha, en el formulario de alta, en los filtros y
-                en «Exportar a Excel».
+                en «Exportar a Excel».{" "}
+                <Link
+                  href="/app/perfil?tab=campos-propios"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--dd-primary)] hover:underline"
+                >
+                  <span>Gestionar en Ajustes</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </Link>
               </p>
             </div>
           </div>
@@ -206,7 +215,7 @@ export function ClientCustomFieldsModal({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={busy || fields.length >= 40}
+              disabled={busy || fields.length >= MAX_CLIENT_CUSTOM_FIELDS}
               className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[36px]"
             >
               {busy ? (
@@ -240,7 +249,7 @@ export function ClientCustomFieldsModal({
                       {field.label}
                     </p>
                     <p className="text-[11px] text-[var(--dd-text-muted)]">
-                      {FIELD_TYPE_LABELS[field.field_type]}
+                      {CUSTOM_FIELD_TYPE_LABELS[field.field_type]}
                       {field.field_type === "select" && field.options.length > 0
                         ? ` · (${field.options.join(", ")})`
                         : ""}

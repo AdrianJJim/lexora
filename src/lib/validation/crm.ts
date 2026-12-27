@@ -1,5 +1,10 @@
 import { z } from "zod";
 import {
+  deduplicateCustomFieldOptions,
+  MAX_CLIENT_CUSTOM_FIELDS,
+  MAX_CUSTOM_FIELD_OPTIONS,
+} from "@/lib/crm/custom-fields";
+import {
   isValidSpanishTaxId,
   normalizeSpanishTaxId,
 } from "@/lib/validation/spanish-tax-id";
@@ -106,17 +111,52 @@ export const clientMessageSchema = z.object({
     .max(4000, "El mensaje es demasiado largo."),
 });
 
-export const customFieldDefinitionSchema = z.object({
+export const customFieldDefinitionSchema = z
+  .object({
+    label: z
+      .string()
+      .trim()
+      .min(2, "Indica el nombre del campo.")
+      .max(60, "Nombre demasiado largo."),
+    fieldType: z
+      .enum(["text", "number", "date", "select", "boolean"])
+      .default("text"),
+    options: z
+      .array(z.string().trim().min(1).max(60))
+      .max(MAX_CUSTOM_FIELD_OPTIONS)
+      .optional()
+      .default([])
+      .transform((opts) => deduplicateCustomFieldOptions(opts)),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fieldType === "select" && data.options.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message:
+          "Para un campo de lista indica al menos dos opciones distintas.",
+      });
+    }
+  });
+
+export const customFieldUpdateSchema = z.object({
   label: z
     .string()
     .trim()
     .min(2, "Indica el nombre del campo.")
     .max(60, "Nombre demasiado largo."),
-  fieldType: z
-    .enum(["text", "number", "date", "select", "boolean"])
-    .default("text"),
-  options: z.array(z.string().trim().min(1).max(60)).max(30).optional().default([]),
+  options: z
+    .array(z.string().trim().min(1).max(60))
+    .max(MAX_CUSTOM_FIELD_OPTIONS)
+    .optional()
+    .default([])
+    .transform((opts) => deduplicateCustomFieldOptions(opts)),
 });
+
+export const customFieldReorderSchema = z
+  .array(z.string().uuid("Identificador de campo no válido."))
+  .min(1)
+  .max(MAX_CLIENT_CUSTOM_FIELDS);
 
 export const savedFilterSchema = z.object({
   name: z
@@ -427,6 +467,7 @@ export type ClientFormInput = z.input<typeof clientSchema>;
 export type ContactFormInput = z.input<typeof contactSchema>;
 export type ClientMessageFormInput = z.input<typeof clientMessageSchema>;
 export type CustomFieldDefinitionInput = z.input<typeof customFieldDefinitionSchema>;
+export type CustomFieldUpdateInput = z.input<typeof customFieldUpdateSchema>;
 export type MatterFormInput = z.input<typeof matterSchema>;
 export type MatterActivityFormInput = z.input<typeof matterActivitySchema>;
 export type MatterPartyFormInput = z.input<typeof matterPartySchema>;

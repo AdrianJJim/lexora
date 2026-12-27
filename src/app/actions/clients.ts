@@ -6,17 +6,26 @@ import { formatDbError } from "@/lib/supabase/db-errors";
 import {
   clientSchema,
   customFieldDefinitionSchema,
+  customFieldReorderSchema,
+  customFieldUpdateSchema,
   savedFilterSchema,
   type ClientFormInput,
   type CustomFieldDefinitionInput,
+  type CustomFieldUpdateInput,
 } from "@/lib/validation/crm";
 import {
   isValidSpanishTaxId,
   normalizeSpanishTaxId,
 } from "@/lib/validation/spanish-tax-id";
-import { normalizeSearchText } from "@/lib/crm/constants";
+import {
+  generateCustomFieldKey,
+  MAX_CLIENT_CUSTOM_FIELDS,
+} from "@/lib/crm/custom-fields";
 import type { ParsedImportClientRow } from "@/lib/crm/csv";
-import type { ClientStatus } from "@/types/database";
+import type {
+  ClientCustomFieldDefinition,
+  ClientStatus,
+} from "@/types/database";
 
 export interface CrmActionResult<T = undefined> {
   ok: boolean;
@@ -369,10 +378,18 @@ export async function deleteClientAction(
   return { ok: true };
 }
 
+function revalidateClientCustomFieldPaths() {
+  revalidatePath("/app/perfil");
+  revalidatePath("/app/clientes");
+  revalidatePath("/app/clientes/[id]", "page");
+  revalidatePath("/app/plantillas");
+  revalidatePath("/app/plantillas/[id]", "page");
+}
+
 /** Crear un campo propio del despacho para fichas de cliente (máx. 40) */
 export async function createClientCustomFieldAction(
   input: CustomFieldDefinitionInput
-): Promise<CrmActionResult> {
+): Promise<CrmActionResult<ClientCustomFieldDefinition>> {
   const parsed = customFieldDefinitionSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -400,48 +417,147 @@ export async function createClientCustomFieldAction(
     return { ok: false, error: formatDbError("Error al consultar campos.", listErr) };
   }
 
-  if ((existingFields ?? []).length >= 40) {
+  if ((existingFields ?? []).length >= MAX_CLIENT_CUSTOM_FIELDS) {
     return {
       ok: false,
-      error: "Has alcanzado el límite máximo de 40 campos propios para clientes.",
+      error: `Has alcanzado el límite máximo de ${MAX_CLIENT_CUSTOM_FIELDS} campos propios para clientes.`,
     };
   }
 
-  const baseKey = normalizeSearchText(parsed.data.label)
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40) || "campo";
-
-  const existingKeys = new Set((existingFields ?? []).map((f) => f.field_key));
-  let fieldKey = baseKey;
-  let suffix = 2;
-  while (existingKeys.has(fieldKey)) {
-    fieldKey = `${baseKey}_${suffix}`;
-    suffix++;
-  }
+  const fieldKey = generateCustomFieldKey(
+    parsed.data.label,
+    (existingFields ?? []).map((f) => f.field_key)
+  );
 
   const maxPos = (existingFields ?? []).reduce(
     (acc, f) => Math.max(acc, Number(f.position ?? 0)),
     0
   );
 
-  const { error } = await supabase.from("client_custom_fields").insert({
-    user_id: user.id,
-    field_key: fieldKey,
-    label: parsed.data.label,
-    field_type: parsed.data.fieldType,
-    options: parsed.data.fieldType === "select" ? parsed.data.options : [],
-    position: maxPos + 1,
-  });
+  const { data: created, error } = await supabase
+    .from("client_custom_fields")
+    .insert({
+      user_id: user.id,
+      field_key: fieldKey,
+      label: parsed.data.label,
+      field_type: parsed.data.fieldType,
+      options: parsed.data.fieldType === "select" ? parsed.data.options : [],
+      position: maxPos + 1,
+    })
+    .select("*")
+    .single();
 
-  if (error) {
+  if (error || !created) {
     return {
       ok: false,
       error: formatDbError("No se pudo crear el campo propio.", error),
     };
   }
 
-  revalidatePath("/app/clientes");
+  revalidateClientCustomFieldPaths();
+  return { ok: true, data: created as ClientCustomFieldDefinition };
+}
+
+/** Actualizar nombre u opciones de un campo propio sin romper su clave ni datos existentes */
+export async function updateClientCustomFieldAction(
+  fieldId: string,
+  input: CustomFieldUpdateInput
+): Promise<CrmActionResult<ClientCustomFieldDefinition>> {
+  const parsed = customFieldUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Revisa los datos del campo.",
+    };
+  }
+
+  const { supabase, user, error: authErr } = await requireVerifiedLawyer();
+  if (!user || authErr) return { ok: false, error: authErr ?? "Sesión no válida." };
+
+  const { data: current, error: fetchErr } = await supabase
+    .from("client_custom_fields")
+    .select("id, field_type")
+    .eq("id", fieldId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (fetchErr) {
+    if (isMissingColumnOrTableError(fetchErr)) {
+      return {
+        ok: false,
+        error:
+          "Ejecuta primero supabase/migrations/005_clients_complete.sql en Supabase para gestionar campos propios.",
+      };
+    }
+    return {
+      ok: false,
+      error: formatDbError("No se pudo consultar el campo propio.", fetchErr),
+    };
+  }
+
+  if (!current) {
+    return { ok: false, error: "El campo propio no existe o no tienes permiso." };
+  }
+
+  if (current.field_type === "select" && parsed.data.options.length < 2) {
+    return {
+      ok: false,
+      error: "Para un campo de lista indica al menos dos opciones distintas.",
+    };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("client_custom_fields")
+    .update({
+      label: parsed.data.label,
+      options: current.field_type === "select" ? parsed.data.options : [],
+    })
+    .eq("id", fieldId)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+
+  if (error || !updated) {
+    return {
+      ok: false,
+      error: formatDbError("No se pudo actualizar el campo propio.", error),
+    };
+  }
+
+  revalidateClientCustomFieldPaths();
+  return { ok: true, data: updated as ClientCustomFieldDefinition };
+}
+
+/** Reordenar los campos propios de clientes del despacho */
+export async function reorderClientCustomFieldsAction(
+  orderedIds: string[]
+): Promise<CrmActionResult> {
+  const parsed = customFieldReorderSchema.safeParse(orderedIds);
+  if (!parsed.success) {
+    return { ok: false, error: "Orden de campos no válido." };
+  }
+
+  const { supabase, user, error: authErr } = await requireVerifiedLawyer();
+  if (!user || authErr) return { ok: false, error: authErr ?? "Sesión no válida." };
+
+  const updates = parsed.data.map((id, idx) =>
+    supabase
+      .from("client_custom_fields")
+      .update({ position: idx + 1 })
+      .eq("id", id)
+      .eq("user_id", user.id)
+  );
+
+  const results = await Promise.all(updates);
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    return {
+      ok: false,
+      error: formatDbError("No se pudo guardar el nuevo orden.", failed.error),
+    };
+  }
+
+  revalidateClientCustomFieldPaths();
   return { ok: true };
 }
 
@@ -464,7 +580,7 @@ export async function deleteClientCustomFieldAction(
     };
   }
 
-  revalidatePath("/app/clientes");
+  revalidateClientCustomFieldPaths();
   return { ok: true };
 }
 

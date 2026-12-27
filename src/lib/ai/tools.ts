@@ -1296,6 +1296,10 @@ export async function executeLexoraTool(
               href: "/app/perfil?tab=membrete",
               label: "Membrete del despacho",
             },
+            campos_propios: {
+              href: "/app/perfil?tab=campos-propios",
+              label: "Campos propios de clientes",
+            },
           };
           const target = sectionMap[sectionKey];
           if (!target) {

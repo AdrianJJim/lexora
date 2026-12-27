@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
-import { ProfileSettings } from "@/components/profile/ProfileSettings";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  ProfileSettings,
+  type ProfileSettingsTab,
+} from "@/components/profile/ProfileSettings";
+import type { ClientCustomFieldDefinition } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +28,29 @@ export default async function PerfilPage({
     redirect("/login");
   }
 
-  const profile = await getCurrentProfile();
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createServerSupabaseClient(),
+  ]);
+
+  const customFieldsRes = await supabase
+    .from("client_custom_fields")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("position", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  const clientCustomFields: ClientCustomFieldDefinition[] = customFieldsRes.error
+    ? []
+    : ((customFieldsRes.data ?? []) as ClientCustomFieldDefinition[]);
+
+  const initialTab: ProfileSettingsTab =
+    resolvedSearch.tab === "membrete"
+      ? "membrete"
+      : resolvedSearch.tab === "campos-propios" ||
+          resolvedSearch.tab === "campos"
+        ? "campos-propios"
+        : "perfil";
 
   const fallbackFull =
     profile?.full_name ||
@@ -68,8 +95,8 @@ export default async function PerfilPage({
           Mi perfil y personalización
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Gestiona tu foto, tus datos profesionales, el membrete del despacho
-          para escritos y la seguridad de tu cuenta.
+          Gestiona tu foto, tus datos profesionales, el membrete del despacho,
+          los campos propios de clientes y la seguridad de tu cuenta.
         </p>
       </div>
 
@@ -85,7 +112,8 @@ export default async function PerfilPage({
         initialFirmCity={profile?.firm_city ?? ""}
         initialAvatarUrl={avatarUrl}
         initialLetterheadConfig={profile?.letterhead_config ?? null}
-        initialTab={resolvedSearch.tab === "membrete" ? "membrete" : "perfil"}
+        initialClientCustomFields={clientCustomFields}
+        initialTab={initialTab}
       />
     </div>
   );

@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -12,10 +18,14 @@ import {
   Loader2,
   Palette,
   Save,
+  SlidersHorizontal,
   Trash2,
   User,
 } from "lucide-react";
-import type { LetterheadConfig } from "@/types/database";
+import type {
+  ClientCustomFieldDefinition,
+  LetterheadConfig,
+} from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import {
   changePasswordAction,
@@ -26,8 +36,12 @@ import {
   changePasswordSchema,
   profileUpdateSchema,
 } from "@/lib/validation/auth";
+import { MAX_CLIENT_CUSTOM_FIELDS } from "@/lib/crm/custom-fields";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 import { LetterheadSettings } from "@/components/profile/LetterheadSettings";
+import { ClientCustomFieldsSettings } from "@/components/profile/ClientCustomFieldsSettings";
+
+export type ProfileSettingsTab = "perfil" | "membrete" | "campos-propios";
 
 interface ProfileSettingsProps {
   userId: string;
@@ -41,7 +55,8 @@ interface ProfileSettingsProps {
   initialFirmCity?: string;
   initialAvatarUrl: string;
   initialLetterheadConfig?: Partial<LetterheadConfig> | null;
-  initialTab?: "perfil" | "membrete";
+  initialClientCustomFields?: ClientCustomFieldDefinition[];
+  initialTab?: ProfileSettingsTab;
   portalMode?: boolean;
 }
 
@@ -60,14 +75,41 @@ export function ProfileSettings({
   initialFirmCity = "",
   initialAvatarUrl,
   initialLetterheadConfig = null,
+  initialClientCustomFields = [],
   initialTab = "perfil",
   portalMode = false,
 }: ProfileSettingsProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<"perfil" | "membrete">(
+  const [activeTab, setActiveTab] = useState<ProfileSettingsTab>(
     portalMode ? "perfil" : initialTab
   );
+  const [customFieldsCount, setCustomFieldsCount] = useState(
+    initialClientCustomFields.length
+  );
+
+  useEffect(() => {
+    if (!portalMode) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, portalMode]);
+
+  useEffect(() => {
+    setCustomFieldsCount(initialClientCustomFields.length);
+  }, [initialClientCustomFields.length]);
+
+  function selectTab(nextTab: ProfileSettingsTab) {
+    setActiveTab(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextTab === "perfil") {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", nextTab);
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
 
   // Datos del perfil
   const [firstName, setFirstName] = useState(initialFirstName);
@@ -256,14 +298,14 @@ export function ProfileSettings({
         <div
           role="tablist"
           aria-label="Secciones de configuración del perfil"
-          className="flex items-center gap-1 border-b border-[var(--dd-border)]"
+          className="flex flex-wrap items-center gap-1 border-b border-[var(--dd-border)]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "perfil"}
-            onClick={() => setActiveTab("perfil")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            onClick={() => selectTab("perfil")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
               activeTab === "perfil"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -276,8 +318,8 @@ export function ProfileSettings({
             type="button"
             role="tab"
             aria-selected={activeTab === "membrete"}
-            onClick={() => setActiveTab("membrete")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+            onClick={() => selectTab("membrete")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
               activeTab === "membrete"
                 ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
                 : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
@@ -285,6 +327,23 @@ export function ProfileSettings({
           >
             <Palette className="h-4 w-4" aria-hidden="true" />
             <span>Personalización y membrete</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "campos-propios"}
+            onClick={() => selectTab("campos-propios")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "campos-propios"
+                ? "border-[var(--dd-primary)] text-[var(--dd-text-primary)]"
+                : "border-transparent text-[var(--dd-text-secondary)] hover:text-[var(--dd-text-primary)]"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>Campos propios</span>
+            <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--dd-text-muted)] tabular-nums">
+              {customFieldsCount}/{MAX_CLIENT_CUSTOM_FIELDS}
+            </span>
           </button>
         </div>
       )}
@@ -298,6 +357,11 @@ export function ProfileSettings({
           initialBarAssociation={barAssociation}
           initialFirmCity={firmCity}
           initialConfig={initialLetterheadConfig}
+        />
+      ) : !portalMode && activeTab === "campos-propios" ? (
+        <ClientCustomFieldsSettings
+          initialFields={initialClientCustomFields}
+          onCountChange={setCustomFieldsCount}
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
