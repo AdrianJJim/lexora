@@ -83,9 +83,11 @@ export default async function DashboardPage() {
     nonTrashedMatters.map((m) => [m.id, m.reference_number])
   );
 
-  const pendingDeadlines = ((pendingDeadlinesRes.data ?? []) as Deadline[]).filter(
-    (d) => !d.deleted_at
-  );
+  const pendingDeadlines = (
+    (pendingDeadlinesRes.data ?? []) as Array<
+      Deadline & { deleted_at?: string | null }
+    >
+  ).filter((d) => !d.deleted_at);
   const overdueDeadlines = pendingDeadlines.filter(
     (d) => daysUntilDate(d.due_date, todayIso) < 0
   );
