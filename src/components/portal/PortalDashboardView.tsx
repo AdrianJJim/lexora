@@ -18,9 +18,9 @@ import {
   Receipt,
   ShieldCheck,
   ShieldX,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import type {
   Client,
   Deadline,
@@ -369,14 +369,14 @@ export function PortalDashboardView({
           className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-1.5 transition-colors hover:border-[var(--dd-primary-border)]"
         >
           <div className="flex items-center justify-between text-xs font-medium text-[var(--dd-text-muted)]">
-            <span>Asistente IA</span>
-            <Sparkles className="h-4 w-4 text-[var(--dd-primary)]" />
+            <span>Lexor · Asistente IA</span>
+            <LexorAvatar size="xs" />
           </div>
           <p className="text-sm font-semibold text-[var(--dd-text-primary)] pt-1">
             Pregunta por tu asunto 24/7
           </p>
           <p className="text-xs text-[var(--dd-primary)] font-medium">
-            Abrir asistente →
+            Hablar con Lexor →
           </p>
         </Link>
       </div>

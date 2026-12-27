@@ -1,20 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
   CheckCircle2,
   History,
   Loader2,
-  MessageSquarePlus,
+  MessageSquare,
+  Plus,
   Send,
-  Sparkles,
   Trash2,
+  Wrench,
+  XCircle,
 } from "lucide-react";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
 import {
   PORTAL_ASSISTANT_DISCLAIMER,
   PORTAL_ASSISTANT_STARTERS,
 } from "@/lib/portal/portal-tools";
-import { formatDateTime } from "@/lib/crm/constants";
+import { formatShortDate } from "@/lib/crm/constants";
+import { notifyUnreadChatsUpdated } from "@/lib/messages/unread";
 
 interface PortalConvSummary {
   id: string;
@@ -41,13 +53,16 @@ interface PortalAssistantViewProps {
   clientName: string;
   firmName: string;
   lawyerName: string;
+  aiConfigured?: boolean;
 }
 
 export function PortalAssistantView({
   clientName,
   firmName,
   lawyerName,
+  aiConfigured = true,
 }: PortalAssistantViewProps) {
+  const router = useRouter();
   const [conversations, setConversations] = useState<PortalConvSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<PortalChatMessage[]>([]);
@@ -143,20 +158,32 @@ export function PortalAssistantView({
           conversationId: activeConvId,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         ok?: boolean;
         error?: string;
         conversationId?: string | null;
         reply?: string;
         toolTrace?: PortalToolTrace[];
-      };
-
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? "No se pudo obtener respuesta del asistente.");
+        sentMessage?: boolean;
+      } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        setError(
+          res.status === 504
+            ? "El servidor tardó demasiado en responder. Inténtalo de nuevo con una consulta más breve."
+            : "El servidor devolvió una respuesta inesperada. Inténtalo de nuevo."
+        );
         return;
       }
 
-      if (data.conversationId && !activeConvId) {
+      if (!res.ok || !data.ok || !data.reply) {
+        setError(data.error ?? "No se pudo obtener respuesta de Lexor.");
+        return;
+      }
+
+      if (data.conversationId && data.conversationId !== activeConvId) {
         setActiveConvId(data.conversationId);
       }
       setMessages((prev) => [
@@ -169,8 +196,13 @@ export function PortalAssistantView({
         },
       ]);
       void fetchConversations();
+
+      if (data.sentMessage) {
+        notifyUnreadChatsUpdated();
+        router.refresh();
+      }
     } catch {
-      setError("Error de conexión con el asistente.");
+      setError("Error de conexión con Lexor.");
     } finally {
       setBusy(false);
     }
@@ -181,226 +213,268 @@ export function PortalAssistantView({
     void sendMessage(input);
   }
 
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void sendMessage(input);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 max-w-2xl space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-primary)]">
-            {firmName} · Asistente del cliente
-          </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-            Asistente IA
-          </h1>
-          <p className="text-sm text-[var(--dd-text-secondary)]">
-            Pregunta por tus asuntos, citas, documentos o facturas a cualquier
-            hora, o pídele que deje un mensaje a {lawyerName}. Solo accede a lo
-            que tú puedes ver en tu portal.
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <LexorAvatar size="md" />
+          <div className="min-w-0 space-y-0.5">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
+              Lexor
+            </h1>
+            <p className="text-sm text-[var(--dd-text-secondary)]">
+              Tu asistente IA en {firmName}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <button
             type="button"
             onClick={() => setShowHistoryMobile((v) => !v)}
-            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px] lg:hidden"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] lg:hidden"
           >
             <History className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
             <span>Historial ({conversations.length})</span>
           </button>
+
           <button
             type="button"
             onClick={startNewChat}
-            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] min-h-[38px]"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
           >
-            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" />
+            <Plus className="h-4 w-4 shrink-0" />
             <span>Nueva consulta</span>
           </button>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Historial */}
+      {!aiConfigured && (
+        <div
+          role="status"
+          className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)] px-4 py-3 text-sm text-[var(--dd-warning)]"
+        >
+          Lexor no está disponible en este momento porque el servidor no tiene
+          configurada la clave de IA.
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-12 min-h-[65dvh]">
+        {/* Historial lateral */}
         <aside
-          className={`lg:col-span-4 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden ${
-            showHistoryMobile ? "block" : "hidden lg:block"
+          className={`rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-3 lg:col-span-3 flex-col max-h-[300px] lg:max-h-[68dvh] ${
+            showHistoryMobile ? "flex" : "hidden lg:flex"
           }`}
         >
-          <div className="flex items-center gap-2 border-b border-[var(--dd-border-subtle)] px-4 py-3.5">
-            <History className="h-4 w-4 text-[var(--dd-primary)]" />
-            <h2 className="text-sm font-semibold text-[var(--dd-text-primary)]">
-              Historial
-            </h2>
-          </div>
+          <p className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
+            Conversaciones recientes
+          </p>
 
           {conversations.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-[var(--dd-text-muted)]">
-              Tus conversaciones anteriores aparecerán aquí.
+            <p className="px-2 py-6 text-xs text-[var(--dd-text-muted)]">
+              Tus consultas aparecerán guardadas aquí.
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--dd-border-subtle)] max-h-[520px] overflow-y-auto">
-              {conversations.map((conv) => (
-                <li
-                  key={conv.id}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-3 text-xs transition-colors ${
-                    activeConvId === conv.id
-                      ? "bg-[var(--dd-primary-soft)]"
-                      : "hover:bg-[var(--dd-surface-hover)]/50"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => void openConversation(conv.id)}
-                    className="min-w-0 flex-1 text-left space-y-0.5"
+            <ul className="flex-1 overflow-y-auto space-y-1 mt-1">
+              {conversations.map((conv) => {
+                const active = conv.id === activeConvId;
+                return (
+                  <li
+                    key={conv.id}
+                    className={`group flex items-center justify-between gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-2 transition-colors ${
+                      active
+                        ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)]"
+                        : "border-transparent hover:bg-[var(--dd-surface-hover)]"
+                    }`}
                   >
-                    <p className="truncate font-semibold text-[var(--dd-text-primary)]">
-                      {conv.title}
-                    </p>
-                    <p className="text-[11px] text-[var(--dd-text-muted)] tabular-nums">
-                      {formatDateTime(conv.updated_at)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteConversation(conv.id)}
-                    aria-label="Eliminar conversación"
-                    className="shrink-0 rounded p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => void openConversation(conv.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate text-xs font-semibold text-[var(--dd-text-primary)]">
+                        {conv.title}
+                      </p>
+                      <p className="text-[10px] text-[var(--dd-text-muted)] tabular-nums">
+                        {formatShortDate(conv.updated_at)}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteConversation(conv.id)}
+                      aria-label="Eliminar conversación"
+                      className="opacity-70 hover:opacity-100 rounded p-1 text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </aside>
 
-        {/* Área de conversación (sin micrófono ni cámara) */}
-        <section className="lg:col-span-8 flex flex-col rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden min-h-[540px]">
+        {/* Área de conversación */}
+        <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-9 flex flex-col h-[68dvh] overflow-hidden">
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {loadingHistory ? (
-              <div className="flex items-center justify-center py-12 text-xs text-[var(--dd-text-muted)] gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
+              <div className="flex h-full items-center justify-center gap-2 text-sm text-[var(--dd-text-secondary)]">
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--dd-primary)]" />
                 <span>Cargando conversación...</span>
               </div>
             ) : messages.length === 0 ? (
-              <div className="mx-auto max-w-[560px] py-8 text-center space-y-5">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
-                  <Sparkles className="h-6 w-6" />
-                </div>
-                <div className="space-y-1.5">
+              <div className="flex min-h-full flex-col items-center justify-center text-center max-w-[600px] mx-auto space-y-6 py-2">
+                <div className="space-y-2.5">
+                  <div className="mx-auto flex justify-center">
+                    <LexorAvatar
+                      size="lg"
+                      className="shadow-[var(--dd-shadow-popover)]"
+                    />
+                  </div>
                   <h2 className="text-lg font-semibold text-[var(--dd-text-primary)]">
-                    Hola, {clientName}
+                    Hola, {clientName}. Soy Lexor, ¿en qué te ayudo hoy?
                   </h2>
                   <p className="text-sm text-[var(--dd-text-secondary)]">
-                    Puedo consultar el estado de tus asuntos, próximas citas,
-                    documentos compartidos y facturas, o dejarle un mensaje a{" "}
-                    <strong>{lawyerName}</strong>.
+                    Puedo consultar tus asuntos, próximas citas, documentos
+                    compartidos, firmas y facturas, o dejarle un mensaje a{" "}
+                    <strong>{lawyerName}</strong>. Solo accedo a lo que tú
+                    puedes ver en tu portal.
                   </p>
                 </div>
 
-                {/* Las 4 preguntas preparadas exactas de Despachator */}
-                <div className="grid gap-2.5 sm:grid-cols-2 text-left">
+                {/* Las 4 preguntas preparadas del portal */}
+                <div className="grid w-full gap-2.5 sm:grid-cols-2">
                   {PORTAL_ASSISTANT_STARTERS.map((starter) => (
                     <button
                       key={starter}
                       type="button"
                       disabled={busy}
                       onClick={() => void sendMessage(starter)}
-                      className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-3 text-xs font-medium text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-primary-border)] hover:bg-[var(--dd-surface-hover)] text-left"
+                      className="flex items-start gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-3 text-left text-xs text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-text-primary)]"
                     >
-                      {starter}
+                      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+                      <span>{starter}</span>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <>
                 {messages.map((msg) => {
                   const isUser = msg.role === "user";
                   return (
                     <div
                       key={msg.id}
-                      className={`flex ${
-                        isUser ? "justify-end" : "justify-start"
+                      className={`flex flex-col gap-1.5 ${
+                        isUser ? "items-end" : "items-start"
                       }`}
                     >
+                      {!isUser &&
+                        Array.isArray(msg.tool_calls) &&
+                        msg.tool_calls.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 max-w-[85%]">
+                            {msg.tool_calls.map((t, idx) => (
+                              <span
+                                key={`${t.name}-${idx}`}
+                                className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-0.5 text-[11px] text-[var(--dd-text-secondary)]"
+                              >
+                                {t.ok ? (
+                                  <CheckCircle2 className="h-3 w-3 text-[var(--dd-success)]" />
+                                ) : (
+                                  <XCircle className="h-3 w-3 text-[var(--dd-danger)]" />
+                                )}
+                                <span className="font-medium text-[var(--dd-text-primary)]">
+                                  {t.label}:
+                                </span>
+                                <span>{t.summary}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                       <div
-                        className={`max-w-[85%] rounded-[var(--dd-radius-lg)] border px-4 py-3 text-sm leading-relaxed space-y-2 ${
-                          isUser
-                            ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-text-primary)]"
-                            : "border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                        className={`flex items-start gap-2.5 max-w-[88%] ${
+                          isUser ? "flex-row-reverse" : ""
                         }`}
                       >
-                        {!isUser &&
-                          Array.isArray(msg.tool_calls) &&
-                          msg.tool_calls.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 pb-1">
-                              {msg.tool_calls.map((t, i) => (
-                                <span
-                                  key={`${t.name}-${i}`}
-                                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--dd-text-muted)]"
-                                >
-                                  <CheckCircle2 className="h-3 w-3 text-[var(--dd-success)]" />
-                                  <span>
-                                    {t.label}: {t.summary}
-                                  </span>
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                        {!isUser && (
+                          <LexorAvatar size="sm" className="mt-0.5" />
+                        )}
+                        <div className="flex flex-col gap-1.5 min-w-0">
+                          <div
+                            className={`rounded-[var(--dd-radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                              isUser
+                                ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
+                                : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
+                            }`}
+                          >
+                            {msg.content}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
+
                 {busy && (
-                  <div className="flex justify-start">
-                    <div className="inline-flex items-center gap-2 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] px-4 py-3 text-xs text-[var(--dd-text-muted)]">
+                  <div className="flex items-center gap-2.5">
+                    <LexorAvatar size="sm" />
+                    <div className="flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-xs text-[var(--dd-text-secondary)] w-fit">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
-                      <span>Consultando los datos visibles de tu portal...</span>
+                      <Wrench className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
+                      <span>Lexor está consultando tu portal...</span>
                     </div>
                   </div>
                 )}
-                <div ref={endRef} />
-              </div>
+              </>
             )}
+            <div ref={endRef} />
           </div>
 
           {error && (
-            <div className="mx-5 mb-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3.5 py-2 text-xs text-[var(--dd-danger)]">
-              {error}
+            <div
+              role="alert"
+              className="mx-4 mb-2 flex items-start gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-2 text-xs text-[var(--dd-danger)]"
+            >
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
+          {/* Campo de entrada */}
           <form
             onSubmit={handleSubmit}
-            className="border-t border-[var(--dd-border-subtle)] bg-[var(--dd-surface)] p-4 space-y-2"
+            className="border-t border-[var(--dd-border)] bg-[var(--dd-surface)] p-3.5 space-y-2"
           >
             <div className="flex items-end gap-2">
               <textarea
                 rows={2}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void sendMessage(input);
-                  }
-                }}
-                placeholder="Escribe tu pregunta sobre tus asuntos, citas o facturas..."
+                onKeyDown={handleKeyDown}
+                placeholder="Escribe a Lexor sobre tus asuntos, citas, documentos o facturas..."
+                aria-label="Mensaje para Lexor"
                 className="flex-1 resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
                 aria-label="Enviar consulta"
-                className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] disabled:opacity-50"
               >
                 {busy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                <span>Enviar</span>
+                <span className="hidden sm:inline">Enviar</span>
               </button>
             </div>
             <p className="text-[11px] text-[var(--dd-text-muted)]">

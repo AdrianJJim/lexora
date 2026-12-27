@@ -39,15 +39,29 @@ export default async function ClientPortalLayout({
     (typeof user.user_metadata?.firm_name === "string"
       ? user.user_metadata.firm_name
       : "Despacho Jurídico");
+  let lawyerName = "Tu abogado";
+  let portalActive = false;
 
   try {
-    const { data: firmInfo } = await supabase.rpc("get_client_portal_firm_info");
-    if (
-      firmInfo &&
-      typeof (firmInfo as { firm_name?: string }).firm_name === "string"
-    ) {
-      firmName = (firmInfo as { firm_name: string }).firm_name;
+    const [{ data: firmInfo }, { data: activeClient }] = await Promise.all([
+      supabase.rpc("get_client_portal_firm_info"),
+      supabase
+        .from("clients")
+        .select("id")
+        .eq("portal_user_id", user.id)
+        .eq("portal_enabled", true)
+        .maybeSingle(),
+    ]);
+    if (firmInfo && typeof firmInfo === "object") {
+      const info = firmInfo as { firm_name?: string; lawyer_name?: string };
+      if (typeof info.firm_name === "string" && info.firm_name) {
+        firmName = info.firm_name;
+      }
+      if (typeof info.lawyer_name === "string" && info.lawyer_name) {
+        lawyerName = info.lawyer_name;
+      }
     }
+    portalActive = Boolean(activeClient);
   } catch {
     // Fallback silencioso
   }
@@ -91,6 +105,8 @@ export default async function ClientPortalLayout({
     <PortalShell
       clientName={clientName}
       firmName={firmName}
+      lawyerName={lawyerName}
+      portalActive={portalActive}
       userEmail={user.email ?? ""}
       avatarUrl={avatarUrl}
       emailVerified={Boolean(user.email_confirmed_at)}

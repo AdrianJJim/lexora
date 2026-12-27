@@ -248,6 +248,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       message?: string;
       conversationId?: string | null;
+      currentMatterId?: string | null;
     };
 
     const userMessage = String(body.message ?? "").trim();
@@ -256,6 +257,29 @@ export async function POST(request: Request) {
         { ok: false, error: "Escribe una consulta válida (máx. 3.000 caracteres)." },
         { status: 400 }
       );
+    }
+
+    const rawCurrentMatterId =
+      typeof body.currentMatterId === "string" &&
+      /^[0-9a-f-]{36}$/i.test(body.currentMatterId.trim())
+        ? body.currentMatterId.trim()
+        : null;
+
+    let currentMatterContext = "";
+    if (rawCurrentMatterId) {
+      try {
+        const { data: currentMatter } = await supabase
+          .from("matters")
+          .select("reference_number, title")
+          .eq("id", rawCurrentMatterId)
+          .is("deleted_at", null)
+          .maybeSingle();
+        if (currentMatter) {
+          currentMatterContext = `\nContexto actual: el cliente está viendo en pantalla su asunto ${currentMatter.reference_number} («${currentMatter.title}»). Si dice «este asunto», se refiere a ese expediente.`;
+        }
+      } catch {
+        // fallback silencioso
+      }
     }
 
     // Obtener nombre del despacho y abogado
@@ -595,9 +619,9 @@ export async function POST(request: Request) {
     }
 
     const todayIso = new Date().toISOString().slice(0, 10);
-    const systemInstruction = `Eres el Asistente IA del Portal del Cliente de ${firmName} (en Lexora).
+    const systemInstruction = `Eres Lexor, el asistente IA del Portal del Cliente de ${firmName} (en Lexora).
 Atiendes exclusivamente al cliente: ${client.full_name}. Su abogado/despacho asignado es ${lawyerName} (${firmName}).
-Fecha actual: ${todayIso}.
+Fecha actual: ${todayIso}.${currentMatterContext}
 
 REGLAS ESTRICTAS DE PRIVACIDAD Y COMPORTAMIENTO:
 1. Solo puedes consultar y hablar sobre los asuntos, novedades visibles, citas visibles, documentos compartidos, documentos para firmar y facturas/provisiones emitidas de ESTE cliente mediante tus herramientas.

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isAiConfigured } from "@/lib/ai/gemini";
 import { PortalAssistantView } from "@/components/portal/PortalAssistantView";
 import type { Client } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Asistente IA · Portal",
+  title: "Lexor · Portal",
 };
 
 export default async function PortalAsistentePage() {
@@ -38,6 +39,7 @@ export default async function PortalAsistentePage() {
       clientName={client.full_name}
       firmName={info.firm_name || "Tu despacho jurídico"}
       lawyerName={info.lawyer_name || "Tu abogado"}
+      aiConfigured={isAiConfigured()}
     />
   );
 }

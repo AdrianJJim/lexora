@@ -21,6 +21,8 @@ import {
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
+import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { FloatingPortalAssistant } from "@/components/portal/FloatingPortalAssistant";
 import { signOutAction } from "@/app/actions/auth";
 import { formatUnreadChatsBadge } from "@/lib/messages/unread";
 import { useUnreadChatsCount } from "@/lib/messages/useUnreadChatsCount";
@@ -56,7 +58,7 @@ const PORTAL_NAV_GROUPS: Array<{ title: string; items: PortalNavItem[] }> = [
         icon: MessageSquare,
         badgeKey: "messages",
       },
-      { label: "Asistente IA", href: "/portal/asistente", icon: Sparkles },
+      { label: "Lexor", href: "/portal/asistente", icon: Sparkles },
       {
         label: "Conector Claude/ChatGPT",
         href: "/portal/conector",
@@ -73,6 +75,8 @@ const PORTAL_NAV_GROUPS: Array<{ title: string; items: PortalNavItem[] }> = [
 interface PortalShellProps {
   clientName: string;
   firmName: string;
+  lawyerName?: string;
+  portalActive?: boolean;
   userEmail: string;
   avatarUrl?: string;
   emailVerified?: boolean;
@@ -88,7 +92,7 @@ function getPortalSectionTitle(pathname: string): string {
   if (pathname.startsWith("/portal/firmas")) return "Documentos para firmar";
   if (pathname.startsWith("/portal/facturas")) return "Facturas y provisiones";
   if (pathname.startsWith("/portal/mensajes")) return "Hablar con mi abogado";
-  if (pathname.startsWith("/portal/asistente")) return "Asistente IA";
+  if (pathname.startsWith("/portal/asistente")) return "Lexor";
   if (pathname.startsWith("/portal/conector")) return "Conector Claude/ChatGPT";
   if (pathname.startsWith("/portal/perfil")) return "Mi cuenta";
   return "Portal del cliente";
@@ -97,6 +101,8 @@ function getPortalSectionTitle(pathname: string): string {
 export function PortalShell({
   clientName,
   firmName,
+  lawyerName = "tu abogado",
+  portalActive = true,
   userEmail,
   avatarUrl = "",
   emailVerified = true,
@@ -198,14 +204,18 @@ export function PortalShell({
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active
-                        ? "text-[var(--dd-primary)]"
-                        : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
-                    }`}
-                    aria-hidden="true"
-                  />
+                  {item.href === "/portal/asistente" ? (
+                    <LexorAvatar size="xs" />
+                  ) : (
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active
+                          ? "text-[var(--dd-primary)]"
+                          : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span className="truncate">{item.label}</span>
                 </span>
                 {badgeCount > 0 && (
@@ -353,12 +363,19 @@ export function PortalShell({
           <EmailVerificationBanner email={userEmail} />
         )}
 
-        <main className="flex-1 overflow-x-clip px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1 overflow-x-clip px-4 py-6 pb-20 sm:px-6 sm:pb-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full min-w-0 max-w-[var(--dd-content-max-width)]">
             {children}
           </div>
         </main>
       </div>
+
+      {portalActive && (
+        <FloatingPortalAssistant
+          firmName={firmName}
+          lawyerName={lawyerName}
+        />
+      )}
 
       {/* Confirmación de cierre de sesión */}
       {logoutModalOpen && (
