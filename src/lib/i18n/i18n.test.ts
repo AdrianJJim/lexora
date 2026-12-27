@@ -46,6 +46,58 @@ describe("translateTextToEnGb", () => {
     expect(translateTextToEnGb("Teléfono *")).toBe("Phone number *");
   });
 
+  it("translates login/register loading labels and split JSX dashboard nodes", () => {
+    expect(translateTextToEnGb("Verificando credenciales...")).toBe(
+      "Verifying credentials..."
+    );
+    expect(translateTextToEnGb("Entrando al despacho...")).toBe(
+      "Opening your practice..."
+    );
+    expect(translateTextToEnGb("Abriendo tu portal...")).toBe(
+      "Opening your portal..."
+    );
+    expect(translateTextToEnGb("Creando cuenta...")).toBe("Creating account...");
+    expect(translateTextToEnGb("Hola, ")).toBe("Hello, ");
+    expect(translateTextToEnGb("Pulsa ")).toBe("Press ");
+    expect(
+      translateTextToEnGb(
+        " en cualquier momento para encontrar un cliente, expediente o documento al instante."
+      )
+    ).toBe(
+      " at any time to find a client, matter or document instantly."
+    );
+    expect(translateTextToEnGb("Documentos recientes")).toBe("Recent documents");
+    expect(translateTextToEnGb("Ver archivo")).toBe("View archive");
+  });
+
+  it("normalises multiline JSX whitespace and translates split portal fragments", () => {
+    expect(
+      translateTextToEnGb(
+        "Cuando un cliente llama,\n          encuentras su ficha, su estado procesal,\n          sus plazos y toda su documentación en un solo sitio y en segundos."
+      )
+    ).toBe(
+      "When a client rings, you can find their profile, procedural status, deadlines and full documentation in one place in seconds."
+    );
+    expect(translateTextToEnGb("Bienvenido al portal de clientes de ")).toBe(
+      "Welcome to the client portal of "
+    );
+    expect(
+      translateTextToEnGb(
+        ". Consulta tus asuntos, próximas citas, documentos, firmas y facturas."
+      )
+    ).toBe(
+      ". View your matters, upcoming appointments, documents, signatures and invoices."
+    );
+    expect(translateTextToEnGb("Pendientes de tu firma (")).toBe(
+      "Awaiting your signature ("
+    );
+    expect(translateTextToEnGb("Vence 28/12/2026")).toBe("Due 28/12/2026");
+    expect(translateTextToEnGb(" · Gracia 29/12/2026")).toBe(
+      " · Grace 29/12/2026"
+    );
+    expect(translateTextToEnGb(" · Exp. 2026/0011")).toBe(" · Matter 2026/0011");
+  });
+
   it("translates structured dynamic UI patterns safely", () => {
     expect(translateTextToEnGb("Pendientes de tu firma (3)")).toBe(
       "Awaiting your signature (3)"

@@ -53,17 +53,21 @@ export class DomTranslator {
     this.stopObserver();
   }
 
+  private scheduleTranslate() {
+    if (!this.active || this.isMutating || this.scheduled) return;
+    this.scheduled = true;
+    queueMicrotask(() => {
+      this.scheduled = false;
+      if (this.active) {
+        this.translateTree(document.body);
+      }
+    });
+  }
+
   private startObserver() {
     if (this.observer || typeof MutationObserver === "undefined") return;
     this.observer = new MutationObserver(() => {
-      if (!this.active || this.isMutating || this.scheduled) return;
-      this.scheduled = true;
-      window.requestAnimationFrame(() => {
-        this.scheduled = false;
-        if (this.active) {
-          this.translateTree(document.body);
-        }
-      });
+      this.scheduleTranslate();
     });
 
     this.observer.observe(document.body, {
