@@ -159,8 +159,9 @@ export function PortalDashboardView({
 
           <button
             type="submit"
-            disabled={inviteBusy}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            disabled={inviteBusy || !inviteCode.trim()}
+            aria-busy={inviteBusy}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
             {inviteBusy ? (
               <>

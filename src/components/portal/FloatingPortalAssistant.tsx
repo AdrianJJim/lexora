@@ -341,8 +341,9 @@ export function FloatingPortalAssistant({
               <button
                 type="submit"
                 disabled={loading || !input.trim()}
+                aria-busy={loading}
                 aria-label="Enviar"
-                className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50"
+                className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
               >
                 {loading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

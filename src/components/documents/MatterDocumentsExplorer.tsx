@@ -685,19 +685,21 @@ export function MatterDocumentsExplorer({
           <input
             type="text"
             autoFocus
+            required
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder={
               currentFolderId
-                ? `Nueva subcarpeta dentro de «${breadcrumb[breadcrumb.length - 1]?.name}»`
-                : "Nombre de la nueva carpeta (ej. Escritos, Pruebas)..."
+                ? `Nueva subcarpeta dentro de «${breadcrumb[breadcrumb.length - 1]?.name}» *`
+                : "Nombre de la nueva carpeta * (ej. Escritos, Pruebas)..."
             }
             className="flex-1 min-w-[200px] rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
           <button
             type="submit"
             disabled={folderBusy || !newFolderName.trim()}
-            className="rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)]"
+            aria-busy={folderBusy}
+            className="rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
           >
             Crear
           </button>
@@ -855,14 +857,16 @@ export function MatterDocumentsExplorer({
                     <input
                       type="text"
                       autoFocus
+                      required
                       value={renameText}
                       onChange={(e) => setRenameText(e.target.value)}
                       className="flex-1 max-w-[280px] rounded-[var(--dd-radius-sm)] border border-[var(--dd-primary)] bg-[var(--dd-surface-raised)] px-2.5 py-1 text-xs text-[var(--dd-text-primary)]"
                     />
                     <button
                       type="submit"
-                      disabled={folderBusy}
-                      className="rounded bg-[var(--dd-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-text-on-primary)]"
+                      disabled={folderBusy || !renameText.trim()}
+                      aria-busy={folderBusy}
+                      className="rounded bg-[var(--dd-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
                     >
                       Guardar
                     </button>

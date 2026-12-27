@@ -365,8 +365,9 @@ export function HolidaysAndRemindersSettings({
             </p>
             <button
               type="submit"
-              disabled={addingHoliday}
-              className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+              disabled={addingHoliday || !newDate || !newName.trim()}
+              aria-busy={addingHoliday}
+              className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {addingHoliday ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -533,11 +534,12 @@ export function HolidaysAndRemindersSettings({
                 htmlFor="rem-morning-time"
                 className="block text-xs font-medium text-[var(--dd-text-secondary)]"
               >
-                Hora del aviso matutino
+                Hora del aviso matutino *
               </label>
               <input
                 id="rem-morning-time"
                 type="time"
+                required
                 value={morningTime}
                 onChange={(e) => setMorningTime(e.target.value)}
                 className="w-36 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] tabular-nums focus:border-[var(--dd-primary)] focus:outline-none"
@@ -594,8 +596,9 @@ export function HolidaysAndRemindersSettings({
 
           <button
             type="submit"
-            disabled={remindersSaving}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            disabled={remindersSaving || (morningEnabled && !morningTime)}
+            aria-busy={remindersSaving}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
             {remindersSaving ? (
               <>

@@ -384,7 +384,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
               htmlFor="register-firstname"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Nombre
+              Nombre *
             </label>
             <input
               id="register-firstname"
@@ -403,7 +403,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
               htmlFor="register-lastname"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Apellidos
+              Apellidos *
             </label>
             <input
               id="register-lastname"
@@ -453,7 +453,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
               htmlFor="register-firm"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Nombre del despacho
+              Nombre del despacho *
             </label>
             <input
               id="register-firm"
@@ -473,7 +473,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
             htmlFor="register-email"
             className="block text-sm font-medium text-[var(--dd-text-primary)]"
           >
-            Correo electrónico
+            Correo electrónico *
           </label>
           <input
             id="register-email"
@@ -492,7 +492,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
             htmlFor="register-password"
             className="block text-sm font-medium text-[var(--dd-text-primary)]"
           >
-            Contraseña
+            Contraseña *
           </label>
           <div className="relative">
             <input
@@ -523,9 +523,16 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={
+            loading ||
+            !firstName.trim() ||
+            !lastName.trim() ||
+            !email.trim() ||
+            !password ||
+            (roleTab === "client" ? !inviteCode.trim() : !firmName.trim())
+          }
           aria-busy={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
         >
           {loading ? (
             <>

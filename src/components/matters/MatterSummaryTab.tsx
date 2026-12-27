@@ -542,6 +542,7 @@ export function MatterSummaryTab({
                       </label>
                       <select
                         id="party-add-client"
+                        required
                         value={additionalClientId}
                         onChange={(e) => setAdditionalClientId(e.target.value)}
                         className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
@@ -652,8 +653,14 @@ export function MatterSummaryTab({
                   </button>
                   <button
                     type="submit"
-                    disabled={partyBusy}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+                    disabled={
+                      partyBusy ||
+                      (partyRole === "cliente_adicional"
+                        ? !additionalClientId
+                        : !partyName.trim())
+                    }
+                    aria-busy={partyBusy}
+                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
                   >
                     {partyBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>Añadir parte</span>
@@ -894,8 +901,9 @@ export function MatterSummaryTab({
                   </p>
                   <button
                     type="submit"
-                    disabled={advanceBusy}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+                    disabled={advanceBusy || !newCourt.trim()}
+                    aria-busy={advanceBusy}
+                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
                   >
                     {advanceBusy && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1048,7 +1056,8 @@ export function MatterSummaryTab({
               <button
                 type="submit"
                 disabled={teamNoteBusy || !teamNoteBody.trim()}
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50"
+                aria-busy={teamNoteBusy}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
               >
                 {teamNoteBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

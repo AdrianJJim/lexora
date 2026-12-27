@@ -173,58 +173,64 @@ export function DocumentUploadModal({
         )}
 
         {/* Zona Drag & Drop */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragActive(true);
-          }}
-          onDragLeave={() => setDragActive(false)}
-          onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium text-[var(--dd-text-primary)]">
+            Archivo a subir *
+          </span>
+          <div
+            onDragOver={(e) => {
               e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          className={`flex flex-col items-center justify-center gap-2 rounded-[var(--dd-radius-lg)] border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${
-            dragActive
-              ? "border-[var(--dd-primary)] bg-[var(--dd-primary-soft)]"
-              : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] hover:border-[var(--dd-border-strong)]"
-          }`}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,.txt,.doc,.docx,.png,.jpg,.jpeg,.webp,.eml"
-            onChange={(e) => handleSelectFile(e.target.files?.[0] ?? null)}
-            className="hidden"
-          />
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-primary)]">
-            <FileUp className="h-5 w-5" aria-hidden="true" />
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={handleDrop}
+            onClick={() => inputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                inputRef.current?.click();
+              }
+            }}
+            className={`flex flex-col items-center justify-center gap-2 rounded-[var(--dd-radius-lg)] border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${
+              dragActive
+                ? "border-[var(--dd-primary)] bg-[var(--dd-primary-soft)]"
+                : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] hover:border-[var(--dd-border-strong)]"
+            }`}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              required
+              accept=".pdf,.txt,.doc,.docx,.png,.jpg,.jpeg,.webp,.eml"
+              onChange={(e) => handleSelectFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-primary)]">
+              <FileUp className="h-5 w-5" aria-hidden="true" />
+            </div>
+            {file ? (
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-[var(--dd-text-primary)] break-all">
+                  {file.name}
+                </p>
+                <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                  {formatBytes(file.size)} · Pulsa para cambiar archivo
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-[var(--dd-text-primary)]">
+                  Arrastra un archivo aquí o pulsa para seleccionarlo
+                </p>
+                <p className="text-xs text-[var(--dd-text-muted)]">
+                  PDF, Word (.doc/.docx), TXT, correos (.eml), PNG, JPG o WEBP
+                  (máx. 50 MB)
+                </p>
+              </div>
+            )}
           </div>
-          {file ? (
-            <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-[var(--dd-text-primary)] break-all">
-                {file.name}
-              </p>
-              <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                {formatBytes(file.size)} · Pulsa para cambiar archivo
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-[var(--dd-text-primary)]">
-                Arrastra un archivo aquí o pulsa para seleccionarlo
-              </p>
-              <p className="text-xs text-[var(--dd-text-muted)]">
-                PDF, Word (.doc/.docx), TXT, correos (.eml), PNG, JPG o WEBP
-                (máx. 50 MB)
-              </p>
-            </div>
-          )}
         </div>
 
         <div className="space-y-1.5">
@@ -371,9 +377,9 @@ export function DocumentUploadModal({
           </button>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !file}
             aria-busy={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
             {loading ? (
               <>

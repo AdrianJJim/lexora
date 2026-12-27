@@ -190,7 +190,8 @@ export function MatterMessagesTab({
         <button
           type="submit"
           disabled={sending || !body.trim()}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[40px]"
+          aria-busy={sending}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
         >
           {sending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -578,7 +578,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
               htmlFor="forgot-password-email"
               className="block text-sm font-medium text-[var(--dd-text-primary)]"
             >
-              Correo electrónico
+              Correo electrónico *
             </label>
             <input
               id="forgot-password-email"
@@ -594,9 +594,9 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !email.trim()}
             aria-busy={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px] cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
           >
             {loading ? (
               <>
@@ -862,7 +862,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                     htmlFor="client-firstname"
                     className="block text-sm font-medium text-[var(--dd-text-primary)]"
                   >
-                    Nombre
+                    Nombre *
                   </label>
                   <input
                     id="client-firstname"
@@ -880,7 +880,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                     htmlFor="client-lastname"
                     className="block text-sm font-medium text-[var(--dd-text-primary)]"
                   >
-                    Apellidos
+                    Apellidos *
                   </label>
                   <input
                     id="client-lastname"
@@ -900,7 +900,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   htmlFor="client-reg-email"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Correo electrónico
+                  Correo electrónico *
                 </label>
                 <input
                   id="client-reg-email"
@@ -919,7 +919,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   htmlFor="client-reg-password"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Crea tu contraseña
+                  Crea tu contraseña *
                 </label>
                 <div className="relative">
                   <input
@@ -952,9 +952,16 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={
+                  loading ||
+                  !inviteCode.trim() ||
+                  !firstName.trim() ||
+                  !lastName.trim() ||
+                  !email.trim() ||
+                  !password
+                }
                 aria-busy={loading}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[44px]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[44px]"
               >
                 {loading ? (
                   <>
@@ -995,7 +1002,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   htmlFor="login-email"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Correo electrónico
+                  Correo electrónico *
                 </label>
                 <input
                   id="login-email"
@@ -1015,7 +1022,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                     htmlFor="client-login-password"
                     className="block text-sm font-medium text-[var(--dd-text-primary)]"
                   >
-                    Contraseña
+                    Contraseña *
                   </label>
                   <button
                     type="button"
@@ -1069,9 +1076,9 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !email.trim() || !password}
                 aria-busy={loading}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[44px]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[44px]"
               >
                 {loading ? (
                   <>
@@ -1115,7 +1122,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                 htmlFor="login-email"
                 className="block text-sm font-medium text-[var(--dd-text-primary)]"
               >
-                Correo electrónico
+                Correo electrónico *
               </label>
               <input
                 id="login-email"
@@ -1135,7 +1142,7 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
                   htmlFor="login-password"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Contraseña
+                  Contraseña *
                 </label>
                 <button
                   type="button"
@@ -1189,9 +1196,9 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !email.trim() || !password}
               aria-busy={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
             >
               {loading ? (
                 <>

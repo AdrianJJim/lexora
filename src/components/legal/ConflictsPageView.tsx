@@ -70,11 +70,12 @@ export function ConflictsPageView() {
               htmlFor="page-conf-query"
               className="block text-xs font-semibold text-[var(--dd-text-primary)]"
             >
-              Nombre, apellidos o razón social
+              Nombre, apellidos o razón social *
             </label>
             <input
               id="page-conf-query"
               type="text"
+              required={!taxId.trim()}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Ej.: Hostelería Sol del Sur o Roberto Castillo"
@@ -102,8 +103,9 @@ export function ConflictsPageView() {
           <div className="sm:col-span-3">
             <button
               type="submit"
-              disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+              disabled={loading || (!query.trim() && !taxId.trim())}
+              aria-busy={loading}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

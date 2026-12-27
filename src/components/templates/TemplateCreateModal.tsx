@@ -290,8 +290,9 @@ export function CreateTextTemplateModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+              disabled={saving || !name.trim() || !content.trim()}
+              aria-busy={saving}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {saving ? (
                 <>
@@ -455,39 +456,45 @@ export function UploadDocxTemplateModal({
 
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
-              <label
-                htmlFor="docx-file-input"
-                className="flex flex-col items-center justify-center gap-2 rounded-[var(--dd-radius-lg)] border-2 border-dashed border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-5 py-7 text-center transition-colors hover:border-[var(--dd-primary-border)] cursor-pointer"
-              >
-                <Upload className="h-6 w-6 text-[var(--dd-primary)]" />
-                {file ? (
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
-                      {file.name}
-                    </p>
-                    <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                      {formatBytes(file.size)} · Haz clic para cambiar de archivo
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
-                      Selecciona tu modelo en Word (.docx)
-                    </p>
-                    <p className="text-xs text-[var(--dd-text-muted)]">
-                      Máximo 3,5 MB · Sin macros · Escribe las variables entre
-                      llaves dobles dentro del Word
-                    </p>
-                  </div>
-                )}
-                <input
-                  id="docx-file-input"
-                  type="file"
-                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(e) => handleFilePick(e.target.files?.[0] ?? null)}
-                  className="hidden"
-                />
-              </label>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-[var(--dd-text-primary)]">
+                  Archivo Word (.docx) *
+                </span>
+                <label
+                  htmlFor="docx-file-input"
+                  className="flex flex-col items-center justify-center gap-2 rounded-[var(--dd-radius-lg)] border-2 border-dashed border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-5 py-7 text-center transition-colors hover:border-[var(--dd-primary-border)] cursor-pointer"
+                >
+                  <Upload className="h-6 w-6 text-[var(--dd-primary)]" />
+                  {file ? (
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                        {file.name}
+                      </p>
+                      <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                        {formatBytes(file.size)} · Haz clic para cambiar de archivo
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                        Selecciona tu modelo en Word (.docx)
+                      </p>
+                      <p className="text-xs text-[var(--dd-text-muted)]">
+                        Máximo 3,5 MB · Sin macros · Escribe las variables entre
+                        llaves dobles dentro del Word
+                      </p>
+                    </div>
+                  )}
+                  <input
+                    id="docx-file-input"
+                    type="file"
+                    required
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => handleFilePick(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
               <div className="space-y-3">
                 <div className="space-y-1">
@@ -594,8 +601,9 @@ export function UploadDocxTemplateModal({
             </button>
             <button
               type="submit"
-              disabled={uploading || !file}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[40px]"
+              disabled={uploading || !file || !name.trim()}
+              aria-busy={uploading}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {uploading ? (
                 <>

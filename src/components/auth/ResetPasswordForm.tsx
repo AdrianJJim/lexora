@@ -372,7 +372,7 @@ export function ResetPasswordForm({
             htmlFor="reset-new-password"
             className="block text-sm font-medium text-[var(--dd-text-primary)]"
           >
-            Nueva contraseña
+            Nueva contraseña *
           </label>
           <div className="relative">
             <input
@@ -408,7 +408,7 @@ export function ResetPasswordForm({
             htmlFor="reset-confirm-password"
             className="block text-sm font-medium text-[var(--dd-text-primary)]"
           >
-            Confirmar nueva contraseña
+            Confirmar nueva contraseña *
           </label>
           <div className="relative">
             <input
@@ -442,9 +442,9 @@ export function ResetPasswordForm({
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !password || !confirmPassword}
           aria-busy={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px] cursor-pointer"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] active:bg-[var(--dd-primary-pressed)] min-h-[44px]"
         >
           {loading ? (
             <>

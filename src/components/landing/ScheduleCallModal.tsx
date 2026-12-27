@@ -197,7 +197,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-first-name"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Nombre
+                  Nombre *
                 </label>
                 <input
                   id="call-first-name"
@@ -215,7 +215,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-last-name"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Apellidos
+                  Apellidos *
                 </label>
                 <input
                   id="call-last-name"
@@ -235,7 +235,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-email"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Correo electrónico
+                  Correo electrónico *
                 </label>
                 <input
                   id="call-email"
@@ -253,7 +253,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-phone"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Teléfono
+                  Teléfono *
                 </label>
                 <input
                   id="call-phone"
@@ -290,7 +290,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-date"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Fecha preferida
+                  Fecha preferida *
                 </label>
                 <div className="relative">
                   <input
@@ -310,7 +310,7 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
                   htmlFor="call-slot"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Franja horaria
+                  Franja horaria *
                 </label>
                 <select
                   id="call-slot"
@@ -357,8 +357,16 @@ export function ScheduleCallModal({ open, onClose }: ScheduleCallModalProps) {
               </button>
               <button
                 type="submit"
-                disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+                disabled={
+                  loading ||
+                  !firstName.trim() ||
+                  !lastName.trim() ||
+                  !email.trim() ||
+                  !phone.trim() ||
+                  !preferredDate
+                }
+                aria-busy={loading}
+                className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
               >
                 {loading ? (
                   <>

@@ -355,18 +355,29 @@ export function PortalMatterDetailView({
             )}
 
             <form onSubmit={handleSendMatterMessage} className="space-y-3">
-              <textarea
-                rows={3}
-                value={msgBody}
-                onChange={(e) => setMsgBody(e.target.value)}
-                placeholder={`Escribe tu consulta sobre el asunto ${matter.reference_number}...`}
-                className="w-full resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-              />
+              <div className="space-y-1">
+                <label
+                  htmlFor="portal-matter-msg"
+                  className="block text-xs font-medium text-[var(--dd-text-secondary)]"
+                >
+                  Tu mensaje *
+                </label>
+                <textarea
+                  id="portal-matter-msg"
+                  rows={3}
+                  required
+                  value={msgBody}
+                  onChange={(e) => setMsgBody(e.target.value)}
+                  placeholder={`Escribe tu consulta sobre el asunto ${matter.reference_number}...`}
+                  className="w-full resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                />
+              </div>
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={msgBusy || !msgBody.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[38px]"
+                  aria-busy={msgBusy}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
                 >
                   {msgBusy ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

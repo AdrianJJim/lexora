@@ -151,13 +151,16 @@ export function GoogleAuthButton({
       ? "Iniciar sesión con Google"
       : "Registrarse con Google");
 
+  const missingRequiredInvite =
+    role === "client" && requireInviteCode && !inviteCode.trim();
+
   return (
     <button
       type="button"
       onClick={handleGoogleAuth}
-      disabled={loading}
+      disabled={loading || missingRequiredInvite}
       aria-busy={loading}
-      className="inline-flex w-full items-center justify-center gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] min-h-[44px]"
+      className="inline-flex w-full items-center justify-center gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-primary)] transition-[background-color,border-color,opacity] enabled:hover:border-[var(--dd-border-strong)] enabled:hover:bg-[var(--dd-surface-hover)] min-h-[44px]"
     >
       {loading ? (
         <>

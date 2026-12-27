@@ -185,6 +185,8 @@ export function SignatureReviewAndSign({
   }
 
   const isSigned = Boolean(signedResult);
+  const canSubmit =
+    signerName.trim().length > 0 && hasStroke && acceptedTerms;
 
   return (
     <div className="space-y-5">
@@ -357,6 +359,8 @@ export function SignatureReviewAndSign({
                 ref={canvasRef}
                 width={560}
                 height={150}
+                aria-label="Recuadro para dibujar tu firma manuscrita"
+                aria-required="true"
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
@@ -369,6 +373,7 @@ export function SignatureReviewAndSign({
           <label className="flex items-start gap-2.5 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none">
             <input
               type="checkbox"
+              required
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-primary)]"
@@ -376,7 +381,7 @@ export function SignatureReviewAndSign({
             <span>
               He leído íntegramente el documento y confirmo mi firma electrónica
               avanzada (art. 26 del Reglamento eIDAS), guardando huella SHA-256,
-              dirección IP, navegador y sello de tiempo.
+              dirección IP, navegador y sello de tiempo. *
             </span>
           </label>
 
@@ -387,8 +392,9 @@ export function SignatureReviewAndSign({
             </span>
             <button
               type="submit"
-              disabled={busy}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[42px]"
+              disabled={busy || !canSubmit}
+              aria-busy={busy}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

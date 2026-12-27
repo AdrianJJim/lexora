@@ -496,6 +496,7 @@ export function ClientCustomFieldsSettings({
                 <textarea
                   id="settings-cf-options"
                   rows={2}
+                  required
                   disabled={creating || isAtLimit}
                   value={optionsText}
                   onChange={(e) => setOptionsText(e.target.value)}
@@ -519,8 +520,14 @@ export function ClientCustomFieldsSettings({
 
             <button
               type="submit"
-              disabled={creating || isAtLimit}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[42px] cursor-pointer"
+              disabled={
+                creating ||
+                isAtLimit ||
+                !label.trim() ||
+                (fieldType === "select" && !optionsText.trim())
+              }
+              aria-busy={creating}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
             >
               {creating ? (
                 <>
@@ -632,11 +639,12 @@ export function ClientCustomFieldsSettings({
                               htmlFor={`edit-cf-label-${field.id}`}
                               className="block text-xs font-medium text-[var(--dd-text-primary)]"
                             >
-                              Nombre visible
+                              Nombre visible *
                             </label>
                             <input
                               id={`edit-cf-label-${field.id}`}
                               type="text"
+                              required
                               maxLength={60}
                               value={editLabel}
                               onChange={(e) => setEditLabel(e.target.value)}
@@ -659,11 +667,12 @@ export function ClientCustomFieldsSettings({
                               htmlFor={`edit-cf-options-${field.id}`}
                               className="block text-xs font-medium text-[var(--dd-text-primary)]"
                             >
-                              Opciones (separadas por coma)
+                              Opciones (separadas por coma) *
                             </label>
                             <input
                               id={`edit-cf-options-${field.id}`}
                               type="text"
+                              required
                               value={editOptionsText}
                               onChange={(e) =>
                                 setEditOptionsText(e.target.value)
@@ -685,9 +694,15 @@ export function ClientCustomFieldsSettings({
                           </button>
                           <button
                             type="button"
-                            disabled={savingEdit}
+                            disabled={
+                              savingEdit ||
+                              !editLabel.trim() ||
+                              (field.field_type === "select" &&
+                                !editOptionsText.trim())
+                            }
+                            aria-busy={savingEdit}
                             onClick={() => void handleSaveEdit(field)}
-                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[34px]"
+                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[34px]"
                           >
                             {savingEdit ? (
                               <Loader2

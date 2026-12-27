@@ -323,11 +323,12 @@ export function ConflictCheckerModal({
               htmlFor="conf-query"
               className="block text-xs font-medium text-[var(--dd-text-primary)]"
             >
-              Nombre o razón social
+              Nombre o razón social *
             </label>
             <input
               id="conf-query"
               type="text"
+              required={!taxId.trim()}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Persona o sociedad a comprobar"
@@ -355,8 +356,9 @@ export function ConflictCheckerModal({
           <div className="sm:col-span-3">
             <button
               type="submit"
-              disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+              disabled={loading || (!query.trim() && !taxId.trim())}
+              aria-busy={loading}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

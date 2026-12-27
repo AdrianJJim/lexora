@@ -64,12 +64,23 @@ input:disabled,
 select:disabled,
 textarea:disabled {
   cursor: not-allowed;
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
   opacity: 0.55;
+}
+
+button:disabled {
+  opacity: 0.45;
+  filter: saturate(0.8);
 }
 
 button[aria-busy="true"]:disabled {
   cursor: wait;
-  opacity: 0.88;
+  opacity: 0.85;
+  filter: none;
 }
 
 :focus-visible {

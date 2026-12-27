@@ -328,7 +328,7 @@ export function LecCalculatorCard({
               htmlFor="calc-notif"
               className="block text-xs font-medium text-[var(--dd-text-secondary)]"
             >
-              Fecha de notificación
+              Fecha de notificación *
             </label>
             <input
               id="calc-notif"
@@ -383,7 +383,7 @@ export function LecCalculatorCard({
                     htmlFor="lexnet-put-date"
                     className="block text-[11px] font-medium text-[var(--dd-text-secondary)]"
                   >
-                    Puesta a disposición
+                    Puesta a disposición *
                   </label>
                   <input
                     id="lexnet-put-date"
@@ -495,7 +495,7 @@ export function LecCalculatorCard({
               htmlFor="calc-amount"
               className="block text-xs font-medium text-[var(--dd-text-secondary)]"
             >
-              Cantidad
+              Cantidad *
             </label>
             <input
               id="calc-amount"
@@ -805,14 +805,23 @@ export function LecCalculatorCard({
 
         {!embeddedMatterMode && (
           <>
-            <input
-              type="text"
-              value={saveTitle}
-              onChange={(e) => setSaveTitle(e.target.value)}
-              placeholder="Qué hay que presentar (ej. Contestar a la reconvención)"
-              aria-label="Qué hay que presentar"
-              className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
-            />
+            <div className="space-y-1">
+              <label
+                htmlFor="calc-save-title"
+                className="block text-xs font-medium text-[var(--dd-text-secondary)]"
+              >
+                Qué hay que presentar *
+              </label>
+              <input
+                id="calc-save-title"
+                type="text"
+                required
+                value={saveTitle}
+                onChange={(e) => setSaveTitle(e.target.value)}
+                placeholder="Ej.: Contestar a la reconvención"
+                className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              />
+            </div>
 
             <div className="grid gap-2.5 sm:grid-cols-3">
               <select
@@ -846,9 +855,9 @@ export function LecCalculatorCard({
 
         <button
           type="submit"
-          disabled={saving || !activeCalc.result}
+          disabled={saving || !activeCalc.result || !saveTitle.trim()}
           aria-busy={saving}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
         >
           {saving ? (
             <>

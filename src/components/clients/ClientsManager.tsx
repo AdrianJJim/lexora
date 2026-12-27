@@ -835,13 +835,15 @@ export function ClientsManager({
               required
               value={saveFilterName}
               onChange={(e) => setSaveFilterName(e.target.value)}
-              placeholder="Nombre del filtro (ej. Clientes VIP, Empresas sin RGPD...)"
+              placeholder="Nombre del filtro * (ej. Clientes VIP, Empresas sin RGPD...)"
+              aria-label="Nombre del filtro"
               className="w-full min-w-0 sm:w-auto sm:min-w-[240px] flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
             <button
               type="submit"
-              disabled={savingFilter}
-              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
+              disabled={savingFilter || !saveFilterName.trim()}
+              aria-busy={savingFilter}
+              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
             >
               {savingFilter && <Loader2 className="h-3 w-3 animate-spin" />}
               <span>Guardar</span>

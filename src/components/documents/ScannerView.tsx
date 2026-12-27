@@ -252,55 +252,61 @@ export function ScannerView({ clients, matters }: ScannerViewProps) {
           </div>
         )}
 
-        <div
-          onClick={() => fileRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fileRef.current?.click();
-            }
-          }}
-          className="flex flex-col items-center justify-center gap-2.5 rounded-[var(--dd-radius-lg)] border-2 border-dashed border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-8 text-center cursor-pointer hover:border-[var(--dd-primary)] transition-colors"
-        >
-          <input
-            ref={fileRef}
-            type="file"
-            accept={
-              mode === "gasto"
-                ? ".pdf,.png,.jpg,.jpeg,.webp"
-                : ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.txt,.eml"
-            }
-            capture="environment"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="hidden"
-          />
-          <div className="flex h-12 w-12 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
-            <Camera className="h-6 w-6" />
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium text-[var(--dd-text-primary)]">
+            Archivo o fotografía *
+          </span>
+          <div
+            onClick={() => fileRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileRef.current?.click();
+              }
+            }}
+            className="flex flex-col items-center justify-center gap-2.5 rounded-[var(--dd-radius-lg)] border-2 border-dashed border-[var(--dd-border)] bg-[var(--dd-surface-raised)] p-8 text-center cursor-pointer hover:border-[var(--dd-primary)] transition-colors"
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              required
+              accept={
+                mode === "gasto"
+                  ? ".pdf,.png,.jpg,.jpeg,.webp"
+                  : ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.txt,.eml"
+              }
+              capture="environment"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+            <div className="flex h-12 w-12 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
+              <Camera className="h-6 w-6" />
+            </div>
+            {file ? (
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                  {file.name}
+                </p>
+                <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
+                  {formatBytes(file.size)} · Pulsa para cambiar archivo o hacer
+                  otra foto
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                  Haz una foto con el móvil o selecciona un archivo
+                </p>
+                <p className="text-xs text-[var(--dd-text-muted)]">
+                  {mode === "gasto"
+                    ? "PDF o fotografía de factura/ticket (máx. 4 MB)"
+                    : "PDF, foto (JPG/PNG/WEBP), Word, TXT o .eml (máx. 50 MB)"}
+                </p>
+              </div>
+            )}
           </div>
-          {file ? (
-            <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
-                {file.name}
-              </p>
-              <p className="text-xs text-[var(--dd-text-muted)] tabular-nums">
-                {formatBytes(file.size)} · Pulsa para cambiar archivo o hacer
-                otra foto
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
-                Haz una foto con el móvil o selecciona un archivo
-              </p>
-              <p className="text-xs text-[var(--dd-text-muted)]">
-                {mode === "gasto"
-                  ? "PDF o fotografía de factura/ticket (máx. 4 MB)"
-                  : "PDF, foto (JPG/PNG/WEBP), Word, TXT o .eml (máx. 50 MB)"}
-              </p>
-            </div>
-          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -386,8 +392,9 @@ export function ScannerView({ clients, matters }: ScannerViewProps) {
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={processing || !file}
-            className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] disabled:opacity-50 min-h-[42px]"
+            disabled={processing || !file || (mode !== "documento" && !matterId)}
+            aria-busy={processing}
+            className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
             {processing ? (
               <>

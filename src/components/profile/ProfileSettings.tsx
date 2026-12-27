@@ -510,7 +510,7 @@ export function ProfileSettings({
                 htmlFor="profile-firstname"
                 className="block text-sm font-medium text-[var(--dd-text-primary)]"
               >
-                Nombre
+                Nombre *
               </label>
               <input
                 id="profile-firstname"
@@ -528,7 +528,7 @@ export function ProfileSettings({
                 htmlFor="profile-lastname"
                 className="block text-sm font-medium text-[var(--dd-text-primary)]"
               >
-                Apellidos
+                Apellidos *
               </label>
               <input
                 id="profile-lastname"
@@ -550,7 +550,7 @@ export function ProfileSettings({
                     htmlFor="profile-firm"
                     className="block text-sm font-medium text-[var(--dd-text-primary)]"
                   >
-                    Nombre del despacho
+                    Nombre del despacho *
                   </label>
                   <input
                     id="profile-firm"
@@ -668,8 +668,14 @@ export function ProfileSettings({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={profileLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+              disabled={
+                profileLoading ||
+                !firstName.trim() ||
+                !lastName.trim() ||
+                (!portalMode && !firmName.trim())
+              }
+              aria-busy={profileLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
             >
               {profileLoading ? (
                 <>
@@ -734,7 +740,7 @@ export function ProfileSettings({
                   htmlFor="current-password"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Contraseña actual
+                  Contraseña actual *
                 </label>
                 <div className="relative">
                   <input
@@ -767,7 +773,7 @@ export function ProfileSettings({
                   htmlFor="new-password"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Nueva contraseña
+                  Nueva contraseña *
                 </label>
                 <div className="relative">
                   <input
@@ -801,7 +807,7 @@ export function ProfileSettings({
                   htmlFor="confirm-password"
                   className="block text-sm font-medium text-[var(--dd-text-primary)]"
                 >
-                  Confirmar nueva contraseña
+                  Confirmar nueva contraseña *
                 </label>
                 <input
                   id="confirm-password"
@@ -817,8 +823,14 @@ export function ProfileSettings({
 
               <button
                 type="submit"
-                disabled={passwordLoading}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-primary-text-on-soft)] transition-colors hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] min-h-[42px]"
+                disabled={
+                  passwordLoading ||
+                  !currentPassword ||
+                  !newPassword ||
+                  !confirmPassword
+                }
+                aria-busy={passwordLoading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-primary-text-on-soft)] transition-[background-color,color,opacity] enabled:hover:bg-[var(--dd-primary)] enabled:hover:text-[var(--dd-text-on-primary)] min-h-[42px]"
               >
                 {passwordLoading ? (
                   <>
