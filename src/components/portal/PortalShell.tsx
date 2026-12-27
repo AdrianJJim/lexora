@@ -15,7 +15,6 @@ import {
   Receipt,
   Settings,
   Sparkles,
-  User,
   X,
 } from "lucide-react";
 import { LexoraLogo } from "@/components/brand/LexoraLogo";
@@ -66,10 +65,6 @@ const PORTAL_NAV_GROUPS: Array<{ title: string; items: PortalNavItem[] }> = [
       },
     ],
   },
-  {
-    title: "Cuenta",
-    items: [{ label: "Mi cuenta", href: "/portal/perfil", icon: User }],
-  },
 ];
 
 interface PortalShellProps {
@@ -94,7 +89,7 @@ function getPortalSectionTitle(pathname: string): string {
   if (pathname.startsWith("/portal/mensajes")) return "Hablar con mi abogado";
   if (pathname.startsWith("/portal/asistente")) return "Lexor";
   if (pathname.startsWith("/portal/conector")) return "Conector Claude/ChatGPT";
-  if (pathname.startsWith("/portal/perfil")) return "Mi cuenta";
+  if (pathname.startsWith("/portal/perfil")) return "Mi perfil";
   return "Portal del cliente";
 }
 
@@ -150,6 +145,8 @@ export function PortalShell({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
+
+  const isProfileActive = pathname.startsWith("/portal/perfil");
 
   const renderAvatar = () => (
     <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
@@ -267,19 +264,28 @@ export function PortalShell({
         <div className="border-t border-[var(--dd-border-subtle)] p-3">
           <Link
             href="/portal/perfil"
-            className="group flex items-center gap-3 rounded-[var(--dd-radius-md)] bg-[var(--dd-surface-raised)] p-2.5 transition-colors hover:bg-[var(--dd-surface-hover)]"
+            title="Editar perfil, foto y contraseña"
+            className={`group flex items-center gap-3 rounded-[var(--dd-radius-md)] border p-2.5 transition-colors ${
+              isProfileActive
+                ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)]"
+                : "border-transparent bg-[var(--dd-surface-raised)] hover:border-[var(--dd-border)] hover:bg-[var(--dd-surface-hover)]"
+            }`}
           >
             {renderAvatar()}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
-                {clientName}
+                {clientName || "Cliente"}
               </p>
               <p className="truncate text-xs text-[var(--dd-text-muted)]">
-                Mi cuenta
+                Editar perfil
               </p>
             </div>
             <Settings
-              className="h-4 w-4 shrink-0 text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+              className={`h-4 w-4 shrink-0 transition-colors ${
+                isProfileActive
+                  ? "text-[var(--dd-primary)]"
+                  : "text-[var(--dd-text-muted)] group-hover:text-[var(--dd-text-primary)]"
+              }`}
               aria-hidden="true"
             />
           </Link>
@@ -318,17 +324,46 @@ export function PortalShell({
             </div>
             {renderNav(() => setMobileMenuOpen(false))}
             <div className="border-t border-[var(--dd-border-subtle)] p-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setLogoutModalOpen(true);
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm font-medium text-[var(--dd-text-primary)]"
+              <Link
+                href="/portal/perfil"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-3 rounded-[var(--dd-radius-md)] border p-2.5 transition-colors ${
+                  isProfileActive
+                    ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)]"
+                    : "border-transparent bg-[var(--dd-surface-raised)] hover:border-[var(--dd-border)] hover:bg-[var(--dd-surface-hover)]"
+                }`}
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Cerrar sesión</span>
-              </button>
+                {renderAvatar()}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
+                    {clientName || "Cliente"}
+                  </p>
+                  <p className="truncate text-xs text-[var(--dd-text-muted)]">
+                    Editar perfil
+                  </p>
+                </div>
+                <Settings
+                  className={`h-4 w-4 shrink-0 ${
+                    isProfileActive
+                      ? "text-[var(--dd-primary)]"
+                      : "text-[var(--dd-text-muted)]"
+                  }`}
+                  aria-hidden="true"
+                />
+              </Link>
+              <div className="mt-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setLogoutModalOpen(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2.5 text-sm font-medium text-[var(--dd-text-primary)]"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>Cerrar sesión</span>
+                </button>
+              </div>
             </div>
           </aside>
         </div>

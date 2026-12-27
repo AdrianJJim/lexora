@@ -7,7 +7,7 @@ import { PortalDeleteAccessCard } from "@/components/portal/PortalDeleteAccessCa
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mi cuenta · Portal",
+  title: "Mi perfil · Portal",
 };
 
 export default async function PortalPerfilPage() {
@@ -58,11 +58,11 @@ export default async function PortalPerfilPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-          Mi cuenta
+          Mi perfil
         </h1>
         <p className="text-sm text-[var(--dd-text-secondary)]">
-          Cambia tu contraseña, actualiza tu perfil o elimina tu acceso al
-          portal.
+          Actualiza tu foto de perfil, tus datos personales, tu contraseña o
+          gestiona tu acceso al portal.
         </p>
       </div>
 

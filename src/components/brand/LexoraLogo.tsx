@@ -20,8 +20,8 @@ export function LexoraLogo({ compact = false }: LexoraLogoProps) {
           <span className="text-base font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Lexora
           </span>
-          <span className="mt-0.5 text-[11px] font-medium tracking-[0.04em] uppercase text-[var(--dd-text-muted)]">
-            CRM Jurídico
+          <span className="mt-0.5 whitespace-nowrap text-[10px] sm:text-[11px] font-medium tracking-[0.04em] uppercase text-[var(--dd-text-muted)]">
+            Gestión Jurídica
           </span>
         </div>
       )}
