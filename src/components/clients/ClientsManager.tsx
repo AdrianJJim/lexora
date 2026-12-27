@@ -429,74 +429,78 @@ export function ClientsManager({
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-            Clientes
-          </h1>
-          <p className="text-sm text-[var(--dd-text-secondary)]">
-            Fichas de clientes, consultas potenciales, etiquetas, campos del
-            despacho y comprobación de conflictos.
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 max-w-2xl space-y-1">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
+              Clientes
+            </h1>
+            <p className="text-sm text-[var(--dd-text-secondary)]">
+              Fichas de clientes, consultas potenciales, etiquetas, campos del
+              despacho y comprobación de conflictos.
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            {primaryTab === "potential" ? (
+              <button
+                type="button"
+                onClick={() => openNew("potential")}
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Nuevo cliente potencial</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openNew("active")}
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Nuevo cliente</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => setConflictOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <Scale className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-            <span>Comprobar conflicto</span>
+            <Scale className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+            <span className="truncate">Comprobar conflicto</span>
           </button>
 
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <Upload className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
-            <span>Importar CSV</span>
+            <Upload className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-secondary)]" />
+            <span className="truncate">Importar CSV</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
-            <span>Exportar a Excel</span>
+            <Download className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-secondary)]" />
+            <span className="truncate">Exportar a Excel</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCustomFieldsOpen(true)}
             title="Campos propios del despacho"
-            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
-            <span className="hidden sm:inline">Campos propios</span>
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-secondary)]" />
+            <span className="truncate">Campos propios</span>
           </button>
-
-          {primaryTab === "potential" ? (
-            <button
-              type="button"
-              onClick={() => openNew("potential")}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Nuevo cliente potencial</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => openNew("active")}
-              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Nuevo cliente</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -656,7 +660,7 @@ export function ClientsManager({
         </div>
 
         {/* Fila de filtros de tipo, RGPD, etiquetas, campos propios y ordenación */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={typeFilter}
             onChange={(e) => {
@@ -664,7 +668,7 @@ export function ClientsManager({
               setPage(1);
             }}
             aria-label="Filtrar por tipo de cliente"
-            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
+            className="max-w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
           >
             <option value="all">Tipo: Todos</option>
             <option value="individual">Solo particulares</option>
@@ -771,7 +775,7 @@ export function ClientsManager({
             </div>
           )}
 
-          <div className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
             <ArrowUpDown
               className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
               aria-hidden="true"
@@ -780,7 +784,7 @@ export function ClientsManager({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Ordenar clientes"
-              className="bg-transparent py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="min-w-0 max-w-full bg-transparent py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="date_desc">Fecha de alta (más recientes)</option>
               <option value="date_asc">Fecha de alta (más antiguos)</option>
@@ -825,7 +829,7 @@ export function ClientsManager({
               value={saveFilterName}
               onChange={(e) => setSaveFilterName(e.target.value)}
               placeholder="Nombre del filtro (ej. Clientes VIP, Empresas sin RGPD...)"
-              className="min-w-[240px] flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+              className="w-full min-w-0 sm:w-auto sm:min-w-[240px] flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
             />
             <button
               type="submit"
@@ -1160,7 +1164,9 @@ export function ClientsManager({
                       )}
                     </p>
                   </Link>
-                  <ClientStatusBadge status={client.status} />
+                  <div className="shrink-0">
+                    <ClientStatusBadge status={client.status} />
+                  </div>
                 </div>
 
                 {(client.tags ?? []).length > 0 && (
@@ -1229,14 +1235,16 @@ export function ClientsManager({
                         <button
                           type="button"
                           onClick={() => openEdit(client)}
-                          className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                          aria-label={`Editar ${client.full_name}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setTrashingClient(client)}
-                          className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:text-[var(--dd-danger)]"
+                          aria-label={`Enviar a papelera ${client.full_name}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1250,7 +1258,7 @@ export function ClientsManager({
 
           {/* Paginación (50 por página) */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[var(--dd-text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--dd-text-secondary)]">
               <span className="tabular-nums">
                 Mostrando {(safePage - 1) * PAGE_SIZE + 1}–
                 {Math.min(safePage * PAGE_SIZE, filtered.length)} de{" "}

@@ -59,7 +59,7 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px] max-w-[440px]">
+        <div className="relative w-full flex-1 sm:min-w-[240px] sm:max-w-[440px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
             aria-hidden="true"
@@ -73,8 +73,8 @@ export function PortalDocumentsView({ documents }: PortalDocumentsViewProps) {
           />
         </div>
 
-        <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
-          <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+        <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+          <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
             Categoría:
           </span>
           <select

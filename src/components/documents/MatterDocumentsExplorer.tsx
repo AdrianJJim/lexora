@@ -403,15 +403,31 @@ export function MatterDocumentsExplorer({
   return (
     <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
       {/* Cabecera de acciones */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] px-5 py-4">
-        <div className="space-y-0.5">
-          <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
-            Documentos y carpetas del expediente
-          </h2>
-          <p className="text-xs text-[var(--dd-text-muted)]">
-            Organiza en subcarpetas (hasta 8 niveles), arrastra archivos a una
-            carpeta o descarga en ZIP.
-          </p>
+      <div className="space-y-3 border-b border-[var(--dd-border-subtle)] px-5 py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
+              Documentos y carpetas del expediente
+            </h2>
+            <p className="text-xs text-[var(--dd-text-muted)]">
+              Organiza en subcarpetas (hasta 8 niveles), arrastra archivos a una
+              carpeta o descarga en ZIP.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              onOpenUpload({
+                folderId: currentFolderId,
+                folderLabel: currentFolderLabel,
+              })
+            }
+            className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+          >
+            <Upload className="h-3.5 w-3.5 shrink-0" />
+            <span>Subir aquí</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -419,9 +435,9 @@ export function MatterDocumentsExplorer({
             type="button"
             disabled={currentDepth >= MAX_FOLDER_DEPTH}
             onClick={() => setCreatingFolder((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] disabled:opacity-50 min-h-[34px]"
           >
-            <FolderPlus className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <FolderPlus className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
             <span>Nueva carpeta</span>
           </button>
 
@@ -429,13 +445,13 @@ export function MatterDocumentsExplorer({
             <button
               type="button"
               onClick={() => setStructureMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[34px]"
             >
-              <LayoutGrid className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
+              <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]" />
               <span>Aplicar estructura</span>
             </button>
             {structureMenuOpen && (
-              <div className="absolute right-0 z-20 mt-1.5 w-64 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 shadow-lg space-y-1">
+              <div className="absolute left-0 z-20 mt-1.5 w-64 max-w-[calc(100vw-2.5rem)] rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 shadow-lg space-y-1">
                 <button
                   type="button"
                   disabled={applyingStructure}
@@ -477,12 +493,12 @@ export function MatterDocumentsExplorer({
                   busyKey: "current-folder",
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[34px]"
             >
               {zipBusy === "current-folder" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : (
-                <Archive className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                <Archive className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
               )}
               <span>Descargar carpeta</span>
             </button>
@@ -497,31 +513,17 @@ export function MatterDocumentsExplorer({
                     busyKey: "all",
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[34px]"
               >
                 {zipBusy === "all" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <Archive className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                  <Archive className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
                 )}
                 <span>Descargar todo (ZIP)</span>
               </button>
             )
           )}
-
-          <button
-            type="button"
-            onClick={() =>
-              onOpenUpload({
-                folderId: currentFolderId,
-                folderLabel: currentFolderLabel,
-              })
-            }
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)]"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Subir aquí</span>
-          </button>
         </div>
       </div>
 

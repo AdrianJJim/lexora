@@ -167,8 +167,8 @@ export function ClientMessagesInbox({
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 max-w-2xl space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
               Mensajes de clientes
             </h1>
@@ -183,7 +183,7 @@ export function ClientMessagesInbox({
         </div>
 
         {/* Filtro Todos / Portal */}
-        <div className="inline-flex rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold">
+        <div className="inline-flex shrink-0 self-start sm:self-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setChannelFilter("all")}
@@ -237,7 +237,7 @@ export function ClientMessagesInbox({
               </p>
             </div>
           ) : (
-            <ul className="flex-1 divide-y divide-[var(--dd-border-subtle)] overflow-y-auto max-h-[520px]">
+            <ul className="flex-1 divide-y divide-[var(--dd-border-subtle)] overflow-y-auto max-h-[240px] lg:max-h-[520px]">
               {threads.map((thread) => {
                 const isSelected = activeThread?.client.id === thread.client.id;
                 return (
@@ -387,14 +387,14 @@ export function ClientMessagesInbox({
                 )}
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
-                    <span className="text-[var(--dd-text-muted)]">Canal:</span>
+                  <label className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
+                    <span className="shrink-0 text-[var(--dd-text-muted)]">Canal:</span>
                     <select
                       value={replyChannel}
                       onChange={(e) =>
                         setReplyChannel(e.target.value as MessageChannel)
                       }
-                      className="bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                      className="min-w-0 max-w-full bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
                     >
                       <option value="portal">
                         Responder por el portal del cliente
@@ -406,12 +406,12 @@ export function ClientMessagesInbox({
                   </label>
 
                   {activeClientMatters.length > 0 && (
-                    <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
-                      <span className="text-[var(--dd-text-muted)]">Asunto:</span>
+                    <label className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
+                      <span className="shrink-0 text-[var(--dd-text-muted)]">Asunto:</span>
                       <select
                         value={replyMatterId}
                         onChange={(e) => setReplyMatterId(e.target.value)}
-                        className="max-w-[240px] bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                        className="min-w-0 max-w-[220px] bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
                       >
                         <option value="">General del cliente</option>
                         {activeClientMatters.map((m) => (

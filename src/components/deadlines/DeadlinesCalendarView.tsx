@@ -782,7 +782,7 @@ export function DeadlinesCalendarView({
                 key={iso}
                 type="button"
                 onClick={() => setSelectedDate(iso)}
-                className={`min-h-[84px] sm:min-h-[96px] p-1.5 text-left align-top transition-colors flex flex-col gap-1 ${
+                className={`min-h-[58px] sm:min-h-[96px] min-w-0 overflow-hidden p-1 sm:p-1.5 text-left align-top transition-colors flex flex-col gap-1 ${
                   isSelected
                     ? "bg-[var(--dd-primary-soft)]/50 ring-1 ring-inset ring-[var(--dd-primary)]"
                     : inCurrentMonth
@@ -804,7 +804,35 @@ export function DeadlinesCalendarView({
                   </span>
                 </div>
 
-                <div className="space-y-1 w-full overflow-hidden">
+                {/* Móvil: puntos de estado compactos */}
+                {dayEvents.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 px-0.5 sm:hidden">
+                    {dayEvents.slice(0, 4).map((ev) => {
+                      const isDone = ev.item.status === "completado";
+                      const delta = daysUntilDate(ev.item.due_date, todayIso);
+                      let dotCls = "bg-[var(--dd-primary)]";
+                      if (isDone) dotCls = "bg-[var(--dd-success)]";
+                      else if (ev.kind === "grace") dotCls = "bg-[var(--dd-warning)]";
+                      else if (delta < 0) dotCls = "bg-[var(--dd-danger)]";
+                      else if (ev.item.item_type === "tarea") dotCls = "bg-[var(--dd-info)]";
+                      return (
+                        <span
+                          key={ev.id}
+                          className={`h-1.5 w-1.5 rounded-full ${dotCls}`}
+                          aria-hidden="true"
+                        />
+                      );
+                    })}
+                    {dayEvents.length > 4 && (
+                      <span className="text-[9px] font-semibold text-[var(--dd-text-muted)] leading-none">
+                        +{dayEvents.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Tablet / Escritorio: etiquetas detalladas */}
+                <div className="hidden sm:block space-y-1 w-full overflow-hidden">
                   {dayEvents.slice(0, 2).map((ev) => {
                     const isDone = ev.item.status === "completado";
                     const delta = daysUntilDate(ev.item.due_date, todayIso);

@@ -77,7 +77,7 @@ export function PortalInvoicesView({ items, firmName }: PortalInvoicesViewProps)
       </div>
 
       {/* Filtros */}
-      <div className="inline-flex rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold">
+      <div className="inline-flex max-w-full flex-wrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-1 text-xs font-semibold">
         {(
           [
             { id: "all", label: `Todo (${items.length})` },

@@ -248,7 +248,7 @@ export function PortalMatterDetailView({
               </p>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                   <div className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-3">
                     <p className="text-[var(--dd-text-muted)]">Total emitido</p>
                     <p className="mt-1 text-sm font-semibold text-[var(--dd-text-primary)] tabular-nums">
@@ -273,7 +273,7 @@ export function PortalMatterDetailView({
                   {invoices.map((inv) => (
                     <li
                       key={inv.key}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 text-sm"
+                      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 text-sm sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">

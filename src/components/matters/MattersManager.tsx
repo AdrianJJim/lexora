@@ -246,52 +246,56 @@ export function MattersManager({
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-            Expedientes
-          </h1>
-          <p className="text-sm text-[var(--dd-text-secondary)]">
-            Por defecto muestra asuntos en curso. Cada ficha reúne partes,
-            instancias, bitácora, plazos, documentos, economía y mensajes.
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 max-w-2xl space-y-1">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
+              Expedientes
+            </h1>
+            <p className="text-sm text-[var(--dd-text-secondary)]">
+              Por defecto muestra asuntos en curso. Cada ficha reúne partes,
+              instancias, bitácora, plazos, documentos, economía y mensajes.
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Abrir expediente</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <Download className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
             <span>Exportar a Excel</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCustomFieldsOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--dd-text-muted)]" />
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]" />
             <span>Campos propios</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCleanupOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
             <span>Limpiar expedientes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Abrir expediente</span>
           </button>
         </div>
       </div>
@@ -340,7 +344,7 @@ export function MattersManager({
 
       {/* Filtros */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:flex-wrap">
-        <div className="relative flex-1 min-w-[260px] max-w-[460px]">
+        <div className="relative w-full flex-1 lg:min-w-[260px] lg:max-w-[460px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dd-text-muted)]"
             aria-hidden="true"
@@ -357,7 +361,7 @@ export function MattersManager({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {primaryTab === "active" && (
-            <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+            <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
               <span className="text-xs font-medium text-[var(--dd-text-muted)]">
                 Estado:
               </span>
@@ -396,7 +400,7 @@ export function MattersManager({
             </label>
           )}
 
-          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
+          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[40px]">
             <span className="text-xs font-medium text-[var(--dd-text-muted)]">
               Jurisdicción:
             </span>
@@ -656,16 +660,18 @@ export function MattersManager({
                 <div className="flex items-start justify-between gap-2">
                   <Link
                     href={`/app/expedientes/${matter.id}`}
-                    className="min-w-0"
+                    className="min-w-0 flex-1"
                   >
                     <p className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums">
                       {matter.reference_number}
                     </p>
-                    <p className="font-semibold text-[var(--dd-text-primary)]">
+                    <p className="font-semibold text-[var(--dd-text-primary)] break-words">
                       {matter.title}
                     </p>
                   </Link>
-                  <MatterStatusBadge status={matter.status} />
+                  <div className="shrink-0">
+                    <MatterStatusBadge status={matter.status} />
+                  </div>
                 </div>
 
                 <p className="text-xs text-[var(--dd-text-secondary)]">

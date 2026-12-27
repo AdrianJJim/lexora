@@ -83,14 +83,19 @@ export default async function DashboardPage() {
     nonTrashedMatters.map((m) => [m.id, m.reference_number])
   );
 
-  const pendingDeadlines = (pendingDeadlinesRes.data ?? []) as Deadline[];
+  const pendingDeadlines = ((pendingDeadlinesRes.data ?? []) as Deadline[]).filter(
+    (d) => !d.deleted_at
+  );
   const overdueDeadlines = pendingDeadlines.filter(
     (d) => daysUntilDate(d.due_date, todayIso) < 0
   );
-  const nextWeekCount = pendingDeadlines.filter((d) => {
+  const weekDeadlines = pendingDeadlines.filter((d) => {
     const delta = daysUntilDate(d.due_date, todayIso);
     return delta >= 0 && delta <= 7;
-  }).length;
+  });
+  const nextWeekCount = weekDeadlines.length;
+  const dashboardDeadlines =
+    weekDeadlines.length > 0 ? weekDeadlines : pendingDeadlines;
 
   const nonTrashedDocs = ((allDocsRes.data ?? []) as DocumentRecord[]).filter(
     (d) => !d.deleted_at
@@ -153,7 +158,7 @@ export default async function DashboardPage() {
             </span>
           </div>
           <Link
-            href="/app/plazos"
+            href="/app/plazos?tab=overdue"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--dd-danger)] underline"
           >
             <span>Revísalos ahora</span>
@@ -164,7 +169,7 @@ export default async function DashboardPage() {
 
       {/* Cabecera de página */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
+        <div className="min-w-0 max-w-2xl space-y-1">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Hola, {firstName}
           </h1>
@@ -177,19 +182,19 @@ export default async function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
           <Link
             href="/app/plazos"
-            className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-sm font-medium text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
           >
             Calcular plazo
           </Link>
           <Link
             href="/app/expedientes"
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
             <span>Expedientes</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
         </div>
       </div>
@@ -225,7 +230,9 @@ export default async function DashboardPage() {
         <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] lg:col-span-6 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
             <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
-              Próximos vencimientos y tareas
+              {weekDeadlines.length > 0
+                ? "Plazos que vencen esta semana"
+                : "Próximos vencimientos y tareas"}
             </h2>
             <Link
               href="/app/plazos"
@@ -235,13 +242,13 @@ export default async function DashboardPage() {
             </Link>
           </div>
 
-          {pendingDeadlines.length === 0 ? (
+          {dashboardDeadlines.length === 0 ? (
             <div className="px-5 py-10 text-center space-y-2">
               <p className="text-sm font-medium text-[var(--dd-text-primary)]">
                 Sin plazos ni tareas pendientes
               </p>
               <p className="text-xs text-[var(--dd-text-secondary)]">
-                Calcula un plazo procesal LEC o crea una tarea para controlar vencimientos.
+                Calcula un plazo procesal o crea una tarea para controlar vencimientos.
               </p>
               <Link
                 href="/app/plazos"
@@ -253,7 +260,7 @@ export default async function DashboardPage() {
             </div>
           ) : (
             <div className="divide-y divide-[var(--dd-border-subtle)]">
-              {pendingDeadlines.slice(0, 5).map((item) => {
+              {dashboardDeadlines.slice(0, 5).map((item) => {
                 const delta = daysUntilDate(item.due_date, todayIso);
                 const matterRef = item.matter_id
                   ? matterRefMap.get(item.matter_id)
@@ -332,18 +339,18 @@ export default async function DashboardPage() {
                 <Link
                   key={matter.id}
                   href={`/app/expedientes/${matter.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="shrink-0 font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums">
                         {matter.reference_number}
                       </span>
                       <span className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
                         {matter.title}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--dd-text-muted)]">
+                    <p className="truncate text-xs text-[var(--dd-text-muted)]">
                       {clientMap.get(matter.client_id) ?? "Cliente"} ·{" "}
                       {JURISDICTION_LABELS[matter.jurisdiction]} · Act.{" "}
                       <span className="tabular-nums">
@@ -351,7 +358,9 @@ export default async function DashboardPage() {
                       </span>
                     </p>
                   </div>
-                  <MatterStatusBadge status={matter.status} />
+                  <div className="shrink-0">
+                    <MatterStatusBadge status={matter.status} />
+                  </div>
                 </Link>
               ))}
             </div>

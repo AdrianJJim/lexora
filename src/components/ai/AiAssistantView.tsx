@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   CheckCircle2,
+  History,
   Loader2,
   MessageSquare,
   Plus,
@@ -57,6 +58,7 @@ export function AiAssistantView({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [conversations, setConversations] = useState(initialConversations);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [showHistoryMobile, setShowHistoryMobile] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -214,9 +216,9 @@ export function AiAssistantView({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <LexorAvatar size="md" />
-          <div className="space-y-0.5">
+          <div className="min-w-0 space-y-0.5">
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
               Lexor
             </h1>
@@ -226,18 +228,30 @@ export function AiAssistantView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setActiveConvId(null);
-            setMessages([]);
-            setError(null);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Nueva consulta</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowHistoryMobile((v) => !v)}
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] lg:hidden"
+          >
+            <History className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <span>Historial ({conversations.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveConvId(null);
+              setMessages([]);
+              setError(null);
+              setShowHistoryMobile(false);
+            }}
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-sm font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Nueva consulta</span>
+          </button>
+        </div>
       </div>
 
       {!aiConfigured && (
@@ -252,7 +266,11 @@ export function AiAssistantView({
 
       <div className="grid gap-5 lg:grid-cols-12 min-h-[65dvh]">
         {/* Historial lateral */}
-        <aside className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-3 lg:col-span-3 flex flex-col max-h-[68dvh]">
+        <aside
+          className={`rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-3 lg:col-span-3 flex-col max-h-[300px] lg:max-h-[68dvh] ${
+            showHistoryMobile ? "flex" : "hidden lg:flex"
+          }`}
+        >
           <p className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
             Conversaciones recientes
           </p>
@@ -276,7 +294,10 @@ export function AiAssistantView({
                   >
                     <button
                       type="button"
-                      onClick={() => void loadConversation(conv.id)}
+                      onClick={() => {
+                        setShowHistoryMobile(false);
+                        void loadConversation(conv.id);
+                      }}
                       className="min-w-0 flex-1 text-left"
                     >
                       <p className="truncate text-xs font-semibold text-[var(--dd-text-primary)]">

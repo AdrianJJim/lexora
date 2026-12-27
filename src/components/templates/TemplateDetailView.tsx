@@ -412,7 +412,7 @@ export function TemplateDetailView({
   return (
     <div className="space-y-6">
       {/* Cabecera */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="space-y-2 min-w-0">
           <Link
             href="/app/plantillas"
@@ -437,13 +437,13 @@ export function TemplateDetailView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
           {isCommon ? (
             <button
               type="button"
               disabled={actionBusy}
               onClick={handleDuplicateCommon}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
             >
               {actionBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

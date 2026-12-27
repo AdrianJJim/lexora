@@ -211,8 +211,8 @@ export function PortalDashboardView({
   return (
     <div className="space-y-6">
       {/* Saludo con el nombre del despacho */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 max-w-2xl space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-primary)]">
             {firmName} · Letrado: {lawyerName}
           </p>
@@ -225,23 +225,23 @@ export function PortalDashboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           {client.rgpd_consent ? (
-            <span className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-full)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-success)]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-full)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-success)]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>RGPD firmado</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-danger)]">
-              <ShieldX className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-full)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-danger)]">
+              <ShieldX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>RGPD pendiente</span>
             </span>
           )}
           <Link
             href="/portal/mensajes"
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
             <span>Hablar con mi abogado</span>
           </Link>
         </div>

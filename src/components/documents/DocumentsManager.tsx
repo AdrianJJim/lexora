@@ -312,7 +312,7 @@ export function DocumentsManager({
     <div className="space-y-6">
       {/* Cabecera + cuota de almacenamiento (10 GB) */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1.5">
+        <div className="min-w-0 max-w-2xl space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
             Documentos
           </h1>
@@ -324,7 +324,7 @@ export function DocumentsManager({
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--dd-text-muted)] tabular-nums">
             <span className="inline-flex items-center gap-1.5">
-              <HardDrive className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+              <HardDrive className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
               <span>
                 {formatBytes(totalStorageBytes)} de 10 GB ({storagePercent}%) ·{" "}
                 {activeDocs.length} activos
@@ -342,21 +342,21 @@ export function DocumentsManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
           <Link
             href="/app/escaner"
-            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
           >
-            <ScanLine className="h-4 w-4 text-[var(--dd-primary)]" />
+            <ScanLine className="h-4 w-4 shrink-0 text-[var(--dd-primary)]" />
             <span>Escáner</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
           >
-            <Upload className="h-4 w-4" aria-hidden="true" />
+            <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Subir documento</span>
           </button>
         </div>
@@ -458,16 +458,16 @@ export function DocumentsManager({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Cliente:
             </span>
             <select
               value={clientFilter}
               onChange={(e) => setClientFilter(e.target.value)}
               aria-label="Filtrar por cliente"
-              className="max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="min-w-0 max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {clients.map((c) => (
@@ -478,15 +478,15 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <label className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
-            <span className="text-xs font-medium text-[var(--dd-text-muted)]">
+          <label className="inline-flex max-w-full items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 min-h-[38px]">
+            <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Expediente:
             </span>
             <select
               value={matterFilter}
               onChange={(e) => setMatterFilter(e.target.value)}
               aria-label="Filtrar por expediente"
-              className="max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="min-w-0 max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {matters.map((m) => (
@@ -764,7 +764,7 @@ export function DocumentsManager({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     {primaryTab === "trash" ? (
                       <>
                         <button

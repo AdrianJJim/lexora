@@ -157,7 +157,7 @@ export function ClientImportModal({ open, onClose }: ClientImportModalProps) {
                 NIF/CIF válido)
               </span>
             </div>
-            <div className="max-h-[220px] overflow-y-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)]">
+            <div className="max-h-[220px] overflow-auto rounded-[var(--dd-radius-md)] border border-[var(--dd-border)]">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)]">
                   <tr>

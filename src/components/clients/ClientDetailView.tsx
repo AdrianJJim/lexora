@@ -445,53 +445,86 @@ export function ClientDetailView({
           <span>Volver a clientes</span>
         </Link>
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
-              {client.client_type === "company" ? (
-                <Building2 className="h-6 w-6" aria-hidden="true" />
-              ) : (
-                <User className="h-6 w-6" aria-hidden="true" />
-              )}
-            </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">
-                  {client.full_name}
-                </h1>
-                <ClientStatusBadge status={client.status} />
-                {client.status === "potential" && (
-                  <button
-                    type="button"
-                    disabled={statusBusy}
-                    onClick={handlePromotePotential}
-                    className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90"
-                  >
-                    <UserCheck className="h-3 w-3" />
-                    <span>Pasar a cliente activo</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--dd-text-secondary)]">
-                <span>{CLIENT_TYPE_LABELS[client.client_type]}</span>
-                {client.tax_id && (
-                  <span className="font-mono tabular-nums">
-                    · {client.tax_id}
-                  </span>
-                )}
-                <span className="tabular-nums">
-                  · Alta {formatShortDate(client.created_at)}
-                </span>
-                {client.rgpd_consent ? (
-                  <span className="inline-flex items-center gap-1 text-[var(--dd-success)]">
-                    · <ShieldCheck className="h-3.5 w-3.5" /> RGPD firmado
-                  </span>
+        <div className="space-y-3">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
+                {client.client_type === "company" ? (
+                  <Building2 className="h-6 w-6" aria-hidden="true" />
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[var(--dd-danger)]">
-                    · <ShieldX className="h-3.5 w-3.5" /> RGPD pendiente
-                  </span>
+                  <User className="h-6 w-6" aria-hidden="true" />
                 )}
               </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)] break-words">
+                    {client.full_name}
+                  </h1>
+                  <ClientStatusBadge status={client.status} />
+                  {client.status === "potential" && (
+                    <button
+                      type="button"
+                      disabled={statusBusy}
+                      onClick={handlePromotePotential}
+                      className="inline-flex items-center gap-1 rounded-[var(--dd-radius-full)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90"
+                    >
+                      <UserCheck className="h-3 w-3" />
+                      <span>Pasar a cliente activo</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--dd-text-secondary)]">
+                  <span>{CLIENT_TYPE_LABELS[client.client_type]}</span>
+                  {client.tax_id && (
+                    <span className="font-mono tabular-nums">
+                      · {client.tax_id}
+                    </span>
+                  )}
+                  <span className="tabular-nums">
+                    · Alta {formatShortDate(client.created_at)}
+                  </span>
+                  {client.rgpd_consent ? (
+                    <span className="inline-flex items-center gap-1 text-[var(--dd-success)]">
+                      · <ShieldCheck className="h-3.5 w-3.5" /> RGPD firmado
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[var(--dd-danger)]">
+                      · <ShieldX className="h-3.5 w-3.5" /> RGPD pendiente
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+              <button
+                type="button"
+                onClick={() => setNewMatterOpen(true)}
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>Abrir expediente</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+              >
+                <Pencil className="h-3.5 w-3.5 shrink-0" />
+                <span>Editar</span>
+              </button>
+
+              {!isTrashed && (
+                <button
+                  type="button"
+                  onClick={() => setTrashConfirmOpen(true)}
+                  aria-label="Enviar cliente a la papelera"
+                  className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[40px] min-w-[40px]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -505,9 +538,9 @@ export function ClientDetailView({
                 }`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[38px]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[38px]"
               >
-                <MessageCircle className="h-3.5 w-3.5" />
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>WhatsApp</span>
               </a>
             )}
@@ -516,49 +549,20 @@ export function ClientDetailView({
               type="button"
               onClick={handleSaveVCard}
               title="Descargar tarjeta de contacto (.vcf) compatible con Google Contactos y móvil"
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
             >
-              <Contact2 className="h-3.5 w-3.5 text-[var(--dd-text-secondary)]" />
+              <Contact2 className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-secondary)]" />
               <span>Guardar contacto</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setNewMatterOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Abrir expediente</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-3.5 w-3.5 shrink-0" />
               <span>Subir archivo</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Editar</span>
-            </button>
-
-            {!isTrashed && (
-              <button
-                type="button"
-                onClick={() => setTrashConfirmOpen(true)}
-                aria-label="Enviar cliente a la papelera"
-                className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[38px]"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
           </div>
         </div>
       </div>

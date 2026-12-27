@@ -318,7 +318,7 @@ RESUMEN ECONÓMICO
                 key={t}
                 type="button"
                 onClick={() => setEntryType(t)}
-                className={`rounded-[var(--dd-radius-md)] border px-2 py-2 text-xs font-semibold transition-colors ${
+                className={`rounded-[var(--dd-radius-md)] border px-2 py-2 text-[11px] sm:text-xs font-semibold leading-tight min-h-[38px] transition-colors ${
                   entryType === t
                     ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
                     : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-secondary)]"

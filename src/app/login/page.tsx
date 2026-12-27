@@ -38,16 +38,21 @@ export default function LoginPage() {
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
       <header className="sticky top-0 z-[var(--dd-z-topbar)] border-b border-[var(--dd-border)] bg-[var(--dd-surface)]">
         <div className="mx-auto flex h-[var(--dd-topbar-height)] w-full max-w-[var(--dd-content-max-width)] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="Volver a la página principal de Lexora">
+          <Link
+            href="/"
+            aria-label="Volver a la página principal de Lexora"
+            className="shrink-0"
+          >
             <LexoraLogo />
           </Link>
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs sm:text-sm font-medium text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Volver al inicio</span>
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Volver al inicio</span>
+              <span className="sm:hidden">Inicio</span>
             </Link>
             <ThemeToggle compact />
           </div>
@@ -96,7 +101,7 @@ export default function LoginPage() {
           </section>
 
           {/* Tarjeta de acceso */}
-          <section className="lg:col-span-6">
+          <section className="order-first lg:order-last lg:col-span-6">
             <div className="rounded-[var(--dd-radius-xl)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 sm:p-8">
               <div className="mb-6 space-y-1">
                 <h2 className="text-xl font-semibold tracking-[-0.02em] text-[var(--dd-text-primary)]">

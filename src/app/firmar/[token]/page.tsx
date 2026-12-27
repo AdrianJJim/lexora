@@ -51,9 +51,9 @@ export default async function PublicSignaturePage({
   return (
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-[780px] space-y-6">
-        <header className="flex items-center justify-between gap-4 border-b border-[var(--dd-border)] pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border)] pb-4">
           <LexoraLogo />
-          <span className="rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
+          <span className="whitespace-nowrap rounded-[var(--dd-radius-full)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--dd-primary-text-on-soft)]">
             Firma electrónica segura
           </span>
         </header>
