@@ -675,7 +675,10 @@ export function MatterDetailView({
           onToggleExpanded={() => setHealthExpanded((prev) => !prev)}
           hasDocuments={documents.length > 0}
           hasClient={Boolean(client)}
-          onGoToTab={(targetTab) => setTab(targetTab)}
+          onGoToTab={(targetTab) => {
+            setHealthExpanded(false);
+            setTab(targetTab);
+          }}
           onCreateTask={(preset) => {
             setEditingDeadline(null);
             setDeadlinePreset(preset ?? null);
@@ -684,13 +687,22 @@ export function MatterDetailView({
           onRequestDocument={() => setRequestDocOpen(true)}
           onContactClient={(draft) => {
             if (draft) setMessageDraft(draft);
+            setHealthExpanded(false);
             setTab("mensajes");
+            setTimeout(() => {
+              const el = document.getElementById("matter-msg-body");
+              el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              el?.focus();
+            }, 60);
           }}
           onLogActivity={() => {
+            setHealthExpanded(false);
             setTab("actuaciones");
             setTimeout(() => {
-              document.getElementById("act-title")?.focus();
-            }, 50);
+              const el = document.getElementById("act-title");
+              el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              el?.focus();
+            }, 60);
           }}
           onConsultDeadline={(deadlineId) => {
             if (deadlineId) {
@@ -702,12 +714,14 @@ export function MatterDetailView({
                 return;
               }
             }
+            setHealthExpanded(false);
             setTab("plazos");
           }}
           onViewDocuments={() => {
             if (documents.length === 1) {
               setViewingDoc(documents[0]);
             } else {
+              setHealthExpanded(false);
               setTab("documentos");
             }
           }}

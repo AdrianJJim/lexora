@@ -747,6 +747,8 @@ export const MATTERS_DOCS_DEADLINES_EN_GB: Record<string, string> = {
   "Tareas propuestas (requieren tu confirmación)":
     "Proposed tasks (require your confirmation)",
   "Borrador sugerido para el cliente": "Suggested draft for the client",
+  "Borrador sugerido por Lexor IA cargado. Revísalo y edítalo si lo deseas antes de enviarlo.":
+    "Draft suggested by Lexor AI loaded. Review and edit it if you wish before sending.",
   "Revisar y enviar al cliente": "Review and send to client",
   "Motivos del estado": "Reasons for status",
   "Próximas actuaciones": "Upcoming actions",

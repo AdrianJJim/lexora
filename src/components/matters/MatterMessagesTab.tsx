@@ -31,13 +31,17 @@ export function MatterMessagesTab({
 }: MatterMessagesTabProps) {
   const router = useRouter();
   const [channel, setChannel] = useState<MessageChannel>("portal");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(() => draftBody?.trim() ?? "");
+  const [draftNotice, setDraftNotice] = useState(() =>
+    Boolean(draftBody?.trim())
+  );
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (draftBody && draftBody.trim()) {
-      setBody(draftBody);
+      setBody(draftBody.trim());
+      setDraftNotice(true);
       onDraftConsumed?.();
     }
   }, [draftBody, onDraftConsumed]);
@@ -67,6 +71,7 @@ export function MatterMessagesTab({
         return;
       }
       setBody("");
+      setDraftNotice(false);
       router.refresh();
     } finally {
       setSending(false);
@@ -149,6 +154,16 @@ export function MatterMessagesTab({
             historial de comunicaciones.
           </p>
         </div>
+
+        {draftNotice && (
+          <p
+            role="status"
+            className="rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 text-xs font-medium text-[var(--dd-primary-text-on-soft)]"
+          >
+            Borrador sugerido por Lexor IA cargado. Revísalo y edítalo si lo
+            deseas antes de enviarlo.
+          </p>
+        )}
 
         {error && (
           <p
