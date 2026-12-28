@@ -7,8 +7,9 @@ Aplicación web full-stack de gestión integral para pequeños despachos de abog
 > **Healthcheck:** `/api/health` · **Tests:** 21 suites / 142 tests (Vitest) · **Datos:** 100 % ficticios · **Secretos en repo:** 0
 
 > [!NOTE]
-> **Dos detalles importantes antes de probar la app:**
+> **Tres detalles importantes antes de probar la app:**
 > - **Registro abierto para abogados:** crear una cuenta de abogado en `/register` está completamente abierto y **no requiere código de invitación** (correo/contraseña o Google OAuth). El código de invitación (`LX-XXXX-XXXX`) aplica únicamente a los clientes que el abogado decida invitar al Portal del Cliente. Las credenciales de la cuenta demo precargada se entregan por separado.
+> - **Confirmación de correo obligatoria:** si creas una cuenta nueva desde cero con correo y contraseña, **es necesario confirmar el correo electrónico** desde el enlace que llega al buzón; sin verificarlo la aplicación no permitirá operar.
 > - **Idioma (ES / EN):** la aplicación incluye un selector español / inglés (UK), pero **la traducción al inglés no está completa del todo**; sirve como demostración funcional de cómo opera el cambio de idioma en la interfaz y en las respuestas de la IA.
 
 ---
