@@ -724,6 +724,9 @@ export const MATTERS_DOCS_DEADLINES_EN_GB: Record<string, string> = {
   "Exp. actual": "Current matter",
 
   // Salud de los expedientes (semáforo inteligente)
+  "Salud": "Health",
+  "Salud:": "Health:",
+  "Cerrados": "Closed",
   "Salud de los expedientes": "Matter health",
   "Atención urgente": "Urgent attention",
   "Requiere atención": "Needs attention",

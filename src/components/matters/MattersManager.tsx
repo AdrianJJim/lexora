@@ -30,7 +30,8 @@ import {
   normalizeSearchText,
 } from "@/lib/crm/constants";
 import { buildMattersExcelCsv, downloadCsvFile } from "@/lib/crm/csv";
-import { MatterStatusBadge } from "@/components/ui/StatusBadge";
+import type { MatterHealthStatus } from "@/lib/legal/matter-health";
+import { MatterHealthBadge, MatterStatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
@@ -48,6 +49,8 @@ import type { SimpleClientOption } from "@/components/documents/DocumentUploadMo
 
 export interface MatterListItem extends CleanupMatterSource {
   archived_cases_search?: string;
+  health_status?: MatterHealthStatus;
+  health_primary_reason?: string;
 }
 
 interface MattersManagerProps {
@@ -56,6 +59,7 @@ interface MattersManagerProps {
   customFieldDefs?: MatterCustomFieldDefinition[];
   defaultResponsibleName?: string;
   initialQuery?: string;
+  initialHealthFilter?: "all" | MatterHealthStatus;
 }
 
 export function MattersManager({
@@ -64,6 +68,7 @@ export function MattersManager({
   customFieldDefs = [],
   defaultResponsibleName = "",
   initialQuery = "",
+  initialHealthFilter = "all",
 }: MattersManagerProps) {
   const router = useRouter();
   const [primaryTab, setPrimaryTab] = useState<"active" | "trash">("active");
@@ -71,6 +76,9 @@ export function MattersManager({
   const [statusFilter, setStatusFilter] = useState<
     "in_progress" | "all" | MatterStatus
   >("in_progress");
+  const [healthFilter, setHealthFilter] = useState<"all" | MatterHealthStatus>(
+    initialHealthFilter
+  );
   const [jurisdictionFilter, setJurisdictionFilter] = useState<
     "all" | Jurisdiction
   >("all");
@@ -103,8 +111,32 @@ export function MattersManager({
   const hasCustomFilters =
     query.trim() !== "" ||
     statusFilter !== "in_progress" ||
+    healthFilter !== "all" ||
     jurisdictionFilter !== "all" ||
     (customFieldKey !== "" && customFieldValue.trim() !== "");
+
+  const healthCounts = useMemo(() => {
+    const counts = { all: 0, red: 0, yellow: 0, green: 0, neutral: 0 };
+    for (const m of activeMatters) {
+      if (
+        statusFilter === "in_progress" &&
+        !ACTIVE_MATTER_STATUSES.includes(m.status)
+      ) {
+        continue;
+      }
+      if (
+        statusFilter !== "in_progress" &&
+        statusFilter !== "all" &&
+        m.status !== statusFilter
+      ) {
+        continue;
+      }
+      counts.all++;
+      const hs = m.health_status ?? "neutral";
+      counts[hs]++;
+    }
+    return counts;
+  }, [activeMatters, statusFilter]);
 
   const filtered = useMemo(() => {
     const source = primaryTab === "trash" ? trashedMatters : activeMatters;
@@ -122,6 +154,12 @@ export function MattersManager({
           statusFilter !== "in_progress" &&
           statusFilter !== "all" &&
           m.status !== statusFilter
+        ) {
+          return false;
+        }
+        if (
+          healthFilter !== "all" &&
+          (m.health_status ?? "neutral") !== healthFilter
         ) {
           return false;
         }
@@ -164,6 +202,7 @@ export function MattersManager({
     trashedMatters,
     query,
     statusFilter,
+    healthFilter,
     jurisdictionFilter,
     customFieldKey,
     customFieldValue,
@@ -182,6 +221,7 @@ export function MattersManager({
   function resetFilters() {
     setQuery("");
     setStatusFilter("in_progress");
+    setHealthFilter("all");
     setJurisdictionFilter("all");
     setCustomFieldKey("");
     setCustomFieldValue("");
@@ -473,6 +513,82 @@ export function MattersManager({
         </div>
       </div>
 
+      {/* Filtro rápido por salud del expediente (semáforo) */}
+      {primaryTab === "active" && activeMatters.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Filtrar expedientes por salud"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="mr-1 text-xs font-medium text-[var(--dd-text-muted)]">
+            Salud:
+          </span>
+          {(
+            [
+              { id: "all", label: "Todos", count: healthCounts.all, dot: null },
+              {
+                id: "red",
+                label: "Urgentes",
+                count: healthCounts.red,
+                dot: "bg-[var(--dd-danger)]",
+              },
+              {
+                id: "yellow",
+                label: "Requieren atención",
+                count: healthCounts.yellow,
+                dot: "bg-[var(--dd-warning)]",
+              },
+              {
+                id: "green",
+                label: "En orden",
+                count: healthCounts.green,
+                dot: "bg-[var(--dd-success)]",
+              },
+              ...(healthCounts.neutral > 0
+                ? [
+                    {
+                      id: "neutral" as const,
+                      label: "Cerrados",
+                      count: healthCounts.neutral,
+                      dot: "bg-[var(--dd-text-muted)]",
+                    },
+                  ]
+                : []),
+            ] as Array<{
+              id: "all" | MatterHealthStatus;
+              label: string;
+              count: number;
+              dot: string | null;
+            }>
+          ).map((btn) => {
+            const active = healthFilter === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setHealthFilter(btn.id)}
+                className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-full)] border px-3 py-1.5 text-xs font-semibold transition-colors min-h-[34px] ${
+                  active
+                    ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+                    : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                }`}
+              >
+                {btn.dot && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${btn.dot}`}
+                  />
+                )}
+                <span>{btn.label}</span>
+                <span className="tabular-nums opacity-80">({btn.count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {actionError && (
         <div
           role="alert"
@@ -535,6 +651,7 @@ export function MattersManager({
                     <th className="px-4 py-3">Cliente</th>
                     <th className="px-4 py-3">Órgano y autos</th>
                     <th className="px-4 py-3">Responsable</th>
+                    <th className="px-4 py-3">Salud</th>
                     <th className="px-4 py-3">Estado</th>
                     <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
@@ -597,6 +714,24 @@ export function MattersManager({
                       </td>
                       <td className="px-4 py-3.5 text-xs text-[var(--dd-text-secondary)] whitespace-nowrap">
                         {matter.responsible_name || defaultResponsibleName || "—"}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div
+                          className="space-y-1 max-w-[200px]"
+                          title={matter.health_primary_reason || undefined}
+                        >
+                          <MatterHealthBadge
+                            status={matter.health_status ?? "neutral"}
+                            compact
+                          />
+                          {(matter.health_status === "red" ||
+                            matter.health_status === "yellow") &&
+                            matter.health_primary_reason && (
+                              <p className="truncate text-[11px] text-[var(--dd-text-muted)]">
+                                {matter.health_primary_reason}
+                              </p>
+                            )}
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <MatterStatusBadge status={matter.status} />
@@ -669,10 +804,28 @@ export function MattersManager({
                       {matter.title}
                     </p>
                   </Link>
-                  <div className="shrink-0">
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <MatterHealthBadge
+                      status={matter.health_status ?? "neutral"}
+                      compact
+                    />
                     <MatterStatusBadge status={matter.status} />
                   </div>
                 </div>
+
+                {(matter.health_status === "red" ||
+                  matter.health_status === "yellow") &&
+                  matter.health_primary_reason && (
+                    <p
+                      className={`text-xs ${
+                        matter.health_status === "red"
+                          ? "font-medium text-[var(--dd-danger)]"
+                          : "font-medium text-[var(--dd-warning)]"
+                      }`}
+                    >
+                      {matter.health_primary_reason}
+                    </p>
+                  )}
 
                 <p className="text-xs text-[var(--dd-text-secondary)]">
                   {matter.client_name} · {JURISDICTION_LABELS[matter.jurisdiction]}

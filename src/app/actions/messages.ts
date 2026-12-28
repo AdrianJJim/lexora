@@ -75,6 +75,7 @@ export async function sendLawyerClientMessageAction(
     .eq("read_by_lawyer", false);
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   if (parsed.data.matterId) {
     revalidatePath(`/app/expedientes/${parsed.data.matterId}`);
   }

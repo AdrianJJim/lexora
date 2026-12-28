@@ -298,6 +298,7 @@ export async function POST(request: Request) {
       revalidatePath(`/app/expedientes/${matterId}`);
     }
     revalidatePath("/app");
+    revalidatePath("/app/expedientes");
     revalidatePath("/app/documentos");
 
     return NextResponse.json({

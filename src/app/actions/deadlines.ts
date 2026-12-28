@@ -68,6 +68,7 @@ export async function createDeadlineAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   revalidatePath("/app/plazos");
   if (matterId) {
     revalidatePath(`/app/expedientes/${matterId}`);
@@ -132,6 +133,7 @@ export async function updateDeadlineAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   revalidatePath("/app/plazos");
   if (matterId) {
     revalidatePath(`/app/expedientes/${matterId}`);
@@ -177,6 +179,7 @@ export async function toggleDeadlineStatusAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   revalidatePath("/app/plazos");
   if (matterId) {
     revalidatePath(`/app/expedientes/${matterId}`);

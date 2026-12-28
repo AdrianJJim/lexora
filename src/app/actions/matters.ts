@@ -855,6 +855,7 @@ export async function addMatterActivityAction(
     .eq("user_id", user.id);
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   revalidatePath(`/app/expedientes/${parsed.data.matterId}`);
   return { ok: true };
 }
@@ -877,6 +878,7 @@ export async function deleteMatterActivityAction(
   }
 
   revalidatePath("/app");
+  revalidatePath("/app/expedientes");
   revalidatePath(`/app/expedientes/${matterId}`);
   return { ok: true };
 }
