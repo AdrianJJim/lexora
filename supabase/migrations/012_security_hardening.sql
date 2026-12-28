@@ -18,6 +18,25 @@
 
 create extension if not exists pgcrypto;
 
+-- Garantizar columnas base necesarias para que esta migración sea 100 % autónoma e idempotente
+-- incluso si alguna migración intermedia (p. ej. 010_plazos_complete.sql) aún no se ha aplicado.
+alter table public.clients
+  add column if not exists deleted_at timestamptz,
+  add column if not exists portal_connector_token text,
+  add column if not exists portal_connector_created_at timestamptz;
+
+alter table public.matters
+  add column if not exists deleted_at timestamptz;
+
+alter table public.documents
+  add column if not exists deleted_at timestamptz;
+
+alter table public.deadlines
+  add column if not exists deleted_at timestamptz;
+
+create index if not exists idx_deadlines_user_deleted
+  on public.deadlines (user_id, deleted_at, due_date asc);
+
 -- Asegurar helper is_lawyer_user()
 create or replace function public.is_lawyer_user()
 returns boolean
