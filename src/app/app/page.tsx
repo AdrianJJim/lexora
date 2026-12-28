@@ -17,11 +17,23 @@ import {
 } from "@/lib/crm/constants";
 import { daysUntilDate } from "@/lib/legal/deadlines";
 import {
+  evaluatePortfolioHealth,
+  type HealthActivityInput,
+  type HealthMessageInput,
+  type HealthSignatureRequestInput,
+} from "@/lib/legal/matter-health";
+import { DashboardHealthSection } from "@/components/matters/DashboardHealthSection";
+import {
   Badge,
   DocumentCategoryBadge,
   MatterStatusBadge,
 } from "@/components/ui/StatusBadge";
-import type { Deadline, DocumentRecord, Matter } from "@/types/database";
+import type {
+  Deadline,
+  DocumentRecord,
+  FirmHoliday,
+  Matter,
+} from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +54,11 @@ export default async function DashboardPage() {
     clientsListRes,
     allMattersRes,
     allDocsRes,
-    pendingDeadlinesRes,
+    allDeadlinesRes,
+    allActivitiesRes,
+    allSignaturesRes,
+    allMessagesRes,
+    firmHolidaysRes,
   ] = await Promise.all([
     supabase.from("clients").select("*"),
     supabase
@@ -56,8 +72,22 @@ export default async function DashboardPage() {
     supabase
       .from("deadlines")
       .select("*")
-      .eq("status", "pendiente")
       .order("due_date", { ascending: true }),
+    supabase
+      .from("matter_activities")
+      .select("id, user_id, matter_id, activity_type, title, occurred_at, created_at")
+      .order("occurred_at", { ascending: false }),
+    supabase
+      .from("signature_requests")
+      .select("id, user_id, matter_id, title, doc_type, status, created_at, signed_at"),
+    supabase
+      .from("client_messages")
+      .select("id, user_id, matter_id, sender_role, created_at")
+      .not("matter_id", "is", null),
+    supabase
+      .from("firm_holidays")
+      .select("id, holiday_date, name, scope")
+      .order("holiday_date", { ascending: true }),
   ]);
 
   const activeClients = ((clientsListRes.data ?? []) as Array<{
@@ -83,11 +113,15 @@ export default async function DashboardPage() {
     nonTrashedMatters.map((m) => [m.id, m.reference_number])
   );
 
-  const pendingDeadlines = (
-    (pendingDeadlinesRes.data ?? []) as Array<
+  const allNonTrashedDeadlines = (
+    (allDeadlinesRes.data ?? []) as Array<
       Deadline & { deleted_at?: string | null }
     >
   ).filter((d) => !d.deleted_at);
+
+  const pendingDeadlines = allNonTrashedDeadlines.filter(
+    (d) => d.status === "pendiente"
+  );
   const overdueDeadlines = pendingDeadlines.filter(
     (d) => daysUntilDate(d.due_date, todayIso) < 0
   );
@@ -102,6 +136,32 @@ export default async function DashboardPage() {
   const nonTrashedDocs = ((allDocsRes.data ?? []) as DocumentRecord[]).filter(
     (d) => !d.deleted_at
   );
+
+  const portfolioHealth = evaluatePortfolioHealth({
+    ownerUserId: user?.id ?? "",
+    matters: nonTrashedMatters,
+    clientsById: clientMap,
+    deadlines: allNonTrashedDeadlines,
+    activities: allActivitiesRes.error
+      ? []
+      : ((allActivitiesRes.data ?? []) as HealthActivityInput[]),
+    documents: nonTrashedDocs,
+    signatureRequests: allSignaturesRes.error
+      ? []
+      : ((allSignaturesRes.data ?? []) as HealthSignatureRequestInput[]),
+    messages: allMessagesRes.error
+      ? []
+      : ((allMessagesRes.data ?? []) as HealthMessageInput[]),
+    options: {
+      todayIso,
+      autonomousCommunity: profile?.autonomous_community ?? "",
+      firmHolidays: firmHolidaysRes.error
+        ? []
+        : ((firmHolidaysRes.data ?? []) as Array<
+            Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">
+          >),
+    },
+  });
   const recentMatters = nonTrashedMatters.slice(0, 5);
   const recentDocs = nonTrashedDocs.slice(0, 5);
 
@@ -226,6 +286,9 @@ export default async function DashboardPage() {
           })}
         </div>
       </section>
+
+      {/* Salud de los expedientes (semáforo inteligente) */}
+      <DashboardHealthSection portfolio={portfolioHealth} />
 
       {/* Próximos vencimientos + Expedientes recientes */}
       <section className="grid gap-6 lg:grid-cols-12">

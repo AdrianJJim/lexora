@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getUserRole } from "@/lib/supabase/auth-cache";
 import {
@@ -294,7 +295,10 @@ export async function POST(request: Request) {
         .update({ updated_at: new Date().toISOString() })
         .eq("id", matterId)
         .eq("user_id", user.id);
+      revalidatePath(`/app/expedientes/${matterId}`);
     }
+    revalidatePath("/app");
+    revalidatePath("/app/documentos");
 
     return NextResponse.json({
       ok: true,

@@ -20,6 +20,7 @@ import type {
   MatterInstance,
   MatterParty,
   MatterTeamNote,
+  SignatureRequest,
 } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +99,7 @@ export default async function ExpedienteDetailPage({
     foldersRes,
     templatesRes,
     holidaysRes,
+    signaturesRes,
   ] = await Promise.all([
     supabase
       .from("clients")
@@ -164,6 +166,11 @@ export default async function ExpedienteDetailPage({
       .from("firm_holidays")
       .select("*")
       .order("holiday_date", { ascending: true }),
+    supabase
+      .from("signature_requests")
+      .select("*")
+      .eq("matter_id", matter.id)
+      .order("created_at", { ascending: false }),
   ]);
 
   const selectableClients = (
@@ -220,6 +227,12 @@ export default async function ExpedienteDetailPage({
       deadlines={((deadlinesRes.data ?? []) as Deadline[]).filter(
         (d) => !d.deleted_at
       )}
+      signatureRequests={
+        signaturesRes.error
+          ? []
+          : ((signaturesRes.data ?? []) as SignatureRequest[])
+      }
+      todayIso={new Date().toISOString().slice(0, 10)}
       parties={partiesRes.error ? [] : ((partiesRes.data ?? []) as MatterParty[])}
       instances={
         instancesRes.error ? [] : ((instancesRes.data ?? []) as MatterInstance[])

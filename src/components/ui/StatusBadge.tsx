@@ -10,6 +10,11 @@ import {
   DOCUMENT_CATEGORY_LABELS,
   MATTER_STATUS_LABELS,
 } from "@/lib/crm/constants";
+import {
+  HEALTH_STATUS_LABELS,
+  HEALTH_STATUS_SHORT_LABELS,
+  type MatterHealthStatus,
+} from "@/lib/legal/matter-health";
 
 type Tone = "neutral" | "primary" | "success" | "warning" | "danger" | "info";
 
@@ -97,4 +102,41 @@ export function ActivityTypeBadge({ type }: { type: ActivityType }) {
       ? "success"
       : "neutral";
   return <Badge tone={tone}>{ACTIVITY_TYPE_LABELS[type] ?? type}</Badge>;
+}
+
+const HEALTH_DOT_CLASSES: Record<MatterHealthStatus, string> = {
+  red: "bg-[var(--dd-danger)]",
+  yellow: "bg-[var(--dd-warning)]",
+  green: "bg-[var(--dd-success)]",
+  neutral: "bg-[var(--dd-text-muted)]",
+};
+
+const HEALTH_TONE: Record<MatterHealthStatus, Tone> = {
+  red: "danger",
+  yellow: "warning",
+  green: "success",
+  neutral: "neutral",
+};
+
+export function MatterHealthBadge({
+  status,
+  compact = false,
+}: {
+  status: MatterHealthStatus;
+  compact?: boolean;
+}) {
+  const label = compact
+    ? HEALTH_STATUS_SHORT_LABELS[status]
+    : HEALTH_STATUS_LABELS[status];
+  return (
+    <Badge tone={HEALTH_TONE[status]}>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={`h-2 w-2 shrink-0 rounded-full ${HEALTH_DOT_CLASSES[status]}`}
+        />
+        <span>{label}</span>
+      </span>
+    </Badge>
+  );
 }

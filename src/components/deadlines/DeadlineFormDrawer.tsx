@@ -22,6 +22,9 @@ interface DeadlineFormDrawerProps {
   defaultMatterId?: string;
   defaultType?: DeadlineType;
   defaultDueDate?: string;
+  defaultTitle?: string;
+  defaultPriority?: Priority;
+  defaultNotes?: string;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -37,6 +40,9 @@ export function DeadlineFormDrawer({
   defaultMatterId = "",
   defaultType = "tarea",
   defaultDueDate,
+  defaultTitle = "",
+  defaultPriority = "media",
+  defaultNotes = "",
   onClose,
   onSaved,
 }: DeadlineFormDrawerProps) {
@@ -68,16 +74,25 @@ export function DeadlineFormDrawer({
       setNotes(deadline.notes);
       setVisibleToClient(Boolean(deadline.visible_to_client));
     } else {
-      setTitle("");
+      setTitle(defaultTitle);
       setItemType(defaultType);
       setMatterId(defaultMatterId);
       setDueDate(defaultDueDate || getTodayIso());
       setGraceDate("");
-      setPriority("media");
-      setNotes("");
+      setPriority(defaultPriority);
+      setNotes(defaultNotes);
       setVisibleToClient(defaultType === "plazo" && Boolean(defaultMatterId));
     }
-  }, [open, deadline, defaultMatterId, defaultType, defaultDueDate]);
+  }, [
+    open,
+    deadline,
+    defaultMatterId,
+    defaultType,
+    defaultDueDate,
+    defaultTitle,
+    defaultPriority,
+    defaultNotes,
+  ]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

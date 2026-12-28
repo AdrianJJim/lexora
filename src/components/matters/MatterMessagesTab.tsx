@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, MessageSquare, Send } from "lucide-react";
@@ -18,18 +18,29 @@ interface MatterMessagesTabProps {
   matter: Matter;
   client: Client | null;
   messages: ClientMessage[];
+  draftBody?: string | null;
+  onDraftConsumed?: () => void;
 }
 
 export function MatterMessagesTab({
   matter,
   client,
   messages,
+  draftBody,
+  onDraftConsumed,
 }: MatterMessagesTabProps) {
   const router = useRouter();
   const [channel, setChannel] = useState<MessageChannel>("portal");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (draftBody && draftBody.trim()) {
+      setBody(draftBody);
+      onDraftConsumed?.();
+    }
+  }, [draftBody, onDraftConsumed]);
 
   if (!client) {
     return (

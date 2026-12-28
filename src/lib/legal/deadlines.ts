@@ -667,7 +667,7 @@ export function calculateProceduralDeadline(
   };
 }
 
-/** Días de diferencia respecto a hoy (negativo = vencido, 0 = vence hoy, positivo = faltan días) */
+/** Días naturales de diferencia respecto a hoy (negativo = vencido, 0 = vence hoy, positivo = faltan días) */
 export function daysUntilDate(dueIso: string, todayIso?: string): number {
   const due = parseIsoDate(dueIso);
   const now = todayIso
@@ -675,4 +675,73 @@ export function daysUntilDate(dueIso: string, todayIso?: string): number {
     : parseIsoDate(new Date().toISOString().slice(0, 10));
   const diffMs = due.getTime() - now.getTime();
   return Math.round(diffMs / (1000 * 60 * 60 * 24));
+}
+
+export interface WorkingDaysCalendarOptions {
+  jurisdiction?: Jurisdiction;
+  urgentAugustEnabled?: boolean;
+  autonomousCommunity?: string;
+  firmHolidays?: Array<
+    Pick<FirmHoliday, "id" | "holiday_date" | "name" | "scope">
+  >;
+  localHolidays?: string[];
+}
+
+/**
+ * Calcula los días hábiles de diferencia entre `todayIso` y `dueIso` aplicando
+ * el calendario procesal de la jurisdicción y los festivos configurados.
+ * - `< 0`: la fecha ya está vencida (siempre `<= -1` cuando `dueIso < todayIso`).
+ * - `0`: vence hoy (o antes del siguiente día hábil).
+ * - `> 0`: número de días hábiles en `(todayIso, dueIso]`.
+ */
+export function workingDaysUntilDate(
+  dueIso: string,
+  todayIso?: string,
+  options?: WorkingDaysCalendarOptions
+): number {
+  const due = parseIsoDate(dueIso);
+  const today = todayIso
+    ? parseIsoDate(todayIso)
+    : parseIsoDate(new Date().toISOString().slice(0, 10));
+
+  const diffCalendar = Math.round(
+    (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (diffCalendar === 0) return 0;
+
+  // Salvaguarda para fechas muy lejanas (> 10 años)
+  if (Math.abs(diffCalendar) > 3650) {
+    return Math.round(diffCalendar * (5 / 7));
+  }
+
+  const rules = buildCalendarRules({
+    jurisdiction: options?.jurisdiction ?? "civil",
+    urgentAugustEnabled: options?.urgentAugustEnabled,
+    autonomousCommunity: options?.autonomousCommunity,
+    firmHolidays: options?.firmHolidays,
+    localHolidays: options?.localHolidays,
+  });
+
+  if (diffCalendar > 0) {
+    let cursor = addUtcDays(today, 1);
+    let working = 0;
+    while (cursor.getTime() <= due.getTime()) {
+      if (getNonWorkingDetail(cursor, rules) === null) {
+        working++;
+      }
+      cursor = addUtcDays(cursor, 1);
+    }
+    return working;
+  }
+
+  // Fecha vencida (due < today): siempre estrictamente negativa
+  let cursor = addUtcDays(due, 1);
+  let workingOverdue = 0;
+  while (cursor.getTime() <= today.getTime()) {
+    if (getNonWorkingDetail(cursor, rules) === null) {
+      workingOverdue++;
+    }
+    cursor = addUtcDays(cursor, 1);
+  }
+  return -Math.max(1, workingOverdue);
 }

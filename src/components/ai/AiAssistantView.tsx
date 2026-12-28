@@ -45,15 +45,15 @@ interface AiAssistantViewProps {
 }
 
 const STARTER_PROMPTS_ES = [
+  "¿Qué expedientes están en rojo o requieren atención prioritaria?",
   "¿Qué plazos tengo vencidos o que venzan en los próximos 7 días?",
-  "Resúmeme el estado actual de mis expedientes en curso.",
   "Calcula un plazo de 20 días hábiles desde hoy con día de gracia (LEC).",
   "¿Qué clientes tienen el RGPD pendiente de firmar?",
 ];
 
 const STARTER_PROMPTS_EN = [
+  "Which matters are in red or require priority attention?",
   "Which deadlines are overdue or due within the next 7 days?",
-  "Summarise the current status of my active matters.",
   "Calculate a 20 working-day deadline from today with grace day (LEC).",
   "Which clients still have GDPR consent pending?",
 ];

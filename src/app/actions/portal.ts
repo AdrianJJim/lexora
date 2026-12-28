@@ -443,6 +443,7 @@ export async function createSignatureRequestAction(input: {
       .eq("user_id", user.id);
   }
 
+  revalidatePath("/app");
   revalidatePath(`/app/clientes/${input.clientId}`);
   if (input.matterId) revalidatePath(`/app/expedientes/${input.matterId}`);
   revalidatePath("/portal");
@@ -479,6 +480,7 @@ export async function cancelSignatureRequestAction(
     };
   }
 
+  revalidatePath("/app");
   if (matterId) revalidatePath(`/app/expedientes/${matterId}`);
   if (clientId) revalidatePath(`/app/clientes/${clientId}`);
   revalidatePath("/portal/firmas");

@@ -59,25 +59,25 @@ export function FloatingAiAssistant() {
   const contextSuggestions = currentMatterId
     ? isEn
       ? [
+          "Analyse the health status of this matter and prioritise actions",
           "Summarise this matter so I can return a client call",
           "Which deadlines are pending on this matter?",
-          "Log an internal follow-up note on this matter",
         ]
       : [
+          "Analiza la salud de este expediente y prioriza qué hacer",
           "Resúmeme este expediente para devolver una llamada",
           "¿Qué plazos tengo pendientes en este asunto?",
-          "Anota una nota interna de seguimiento en este expediente",
         ]
     : isEn
     ? [
+        "Which matters are in red or require attention right now?",
         "Which deadlines are overdue or due this week?",
         "Summarise my active matters",
-        "Which clients have GDPR consent pending?",
       ]
     : [
+        "¿Qué expedientes están en rojo o requieren atención ahora?",
         "¿Qué plazos vencen esta semana o están vencidos?",
         "Resúmeme mis expedientes en curso",
-        "¿Qué clientes tienen el RGPD pendiente?",
       ];
 
   async function send(text: string) {

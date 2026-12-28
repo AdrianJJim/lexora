@@ -307,6 +307,22 @@ export function getHolidaysForYear(
   );
 }
 
+const boeHolidaysCache = new Map<string, Map<string, ResolvedHoliday>>();
+
+function getBoeHolidaysMap(
+  year: number,
+  autonomousCommunity: string
+): Map<string, ResolvedHoliday> {
+  const key = `${year}:${autonomousCommunity.trim()}`;
+  const cached = boeHolidaysCache.get(key);
+  if (cached) return cached;
+
+  const list = getHolidaysForYear(year, autonomousCommunity);
+  const map = new Map<string, ResolvedHoliday>(list.map((h) => [h.date, h]));
+  boeHolidaysCache.set(key, map);
+  return map;
+}
+
 /**
  * Busca si una fecha concreta (YYYY-MM-DD) es festivo nacional, autonómico o local del despacho.
  */
@@ -343,8 +359,7 @@ export function findHolidayOnDate(
     };
   }
 
-  const yearHolidays = getHolidaysForYear(year, autonomousCommunity);
-  return yearHolidays.find((h) => h.date === isoDate) ?? null;
+  return getBoeHolidaysMap(year, autonomousCommunity).get(isoDate) ?? null;
 }
 
 export function formatHolidayReason(holiday: ResolvedHoliday): string {

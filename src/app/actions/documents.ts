@@ -81,6 +81,7 @@ export async function trashDocumentAction(
     };
   }
 
+  revalidatePath("/app");
   revalidatePath("/app/documentos");
   if (matterId) revalidatePath(`/app/expedientes/${matterId}`);
   revalidatePath("/portal/documentos");
@@ -108,6 +109,7 @@ export async function restoreDocumentAction(
     };
   }
 
+  revalidatePath("/app");
   revalidatePath("/app/documentos");
   if (matterId) revalidatePath(`/app/expedientes/${matterId}`);
   revalidatePath("/portal/documentos");
@@ -147,6 +149,7 @@ export async function deleteDocumentPermanentlyAction(
     };
   }
 
+  revalidatePath("/app");
   revalidatePath("/app/documentos");
   if (matterId) revalidatePath(`/app/expedientes/${matterId}`);
   return { ok: true };

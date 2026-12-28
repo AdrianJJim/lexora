@@ -44,7 +44,9 @@ import type {
   MatterParty,
   MatterStatus,
   MatterTeamNote,
+  Priority,
   Profile,
+  SignatureRequest,
 } from "@/types/database";
 import {
   ACTIVITY_TYPE_LABELS,
@@ -57,12 +59,15 @@ import {
 import {
   ActivityTypeBadge,
   Badge,
+  MatterHealthBadge,
   MatterStatusBadge,
 } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { HorizontalTabStrip } from "@/components/ui/HorizontalTabStrip";
 import { MatterFormDrawer } from "@/components/matters/MatterFormDrawer";
 import { MatterSummaryTab } from "@/components/matters/MatterSummaryTab";
+import { MatterHealthPanel } from "@/components/matters/MatterHealthPanel";
+import { RequestDocumentModal } from "@/components/matters/RequestDocumentModal";
 import { MatterMemoryAndDraftsTab } from "@/components/matters/MatterMemoryAndDraftsTab";
 import { MatterBillingTab } from "@/components/matters/MatterBillingTab";
 import { MatterMessagesTab } from "@/components/matters/MatterMessagesTab";
@@ -93,6 +98,7 @@ import {
   toggleDocumentShareAction,
 } from "@/app/actions/portal";
 import { daysUntilDate } from "@/lib/legal/deadlines";
+import { evaluateMatterHealth } from "@/lib/legal/matter-health";
 import { buildDeadlinesCalendarIcs, downloadIcsContent } from "@/lib/legal/ics";
 
 interface MatterDetailViewProps {
@@ -119,6 +125,8 @@ interface MatterDetailViewProps {
   autonomousCommunity?: string;
   firmHolidays?: FirmHoliday[];
   deadlines: Deadline[];
+  signatureRequests?: SignatureRequest[];
+  todayIso?: string;
   parties: MatterParty[];
   instances: MatterInstance[];
   financeEntries: MatterFinanceEntry[];
@@ -162,6 +170,8 @@ export function MatterDetailView({
   autonomousCommunity = "",
   firmHolidays = [],
   deadlines,
+  signatureRequests = [],
+  todayIso,
   parties,
   instances,
   financeEntries,
@@ -189,6 +199,15 @@ export function MatterDetailView({
   const [restoringMatter, setRestoringMatter] = useState(false);
   const [deadlineDrawerOpen, setDeadlineDrawerOpen] = useState(false);
   const [editingDeadline, setEditingDeadline] = useState<Deadline | null>(null);
+  const [deadlinePreset, setDeadlinePreset] = useState<{
+    title?: string;
+    priority?: Priority;
+    dueDate?: string;
+    notes?: string;
+  } | null>(null);
+  const [requestDocOpen, setRequestDocOpen] = useState(false);
+  const [healthExpanded, setHealthExpanded] = useState(false);
+  const [messageDraft, setMessageDraft] = useState<string | null>(null);
   const [deletingDeadline, setDeletingDeadline] = useState<Deadline | null>(
     null
   );
@@ -221,6 +240,37 @@ export function MatterDetailView({
   const nextDeadline = useMemo(
     () => deadlines.find((d) => d.status === "pendiente") ?? null,
     [deadlines]
+  );
+
+  const healthDiagnosis = useMemo(
+    () =>
+      evaluateMatterHealth({
+        matter,
+        clientName: client?.full_name ?? "Cliente",
+        deadlines,
+        activities,
+        documents,
+        signatureRequests,
+        messages: messages.filter((m) => m.matter_id === matter.id),
+        options: {
+          ownerUserId: matter.user_id,
+          todayIso,
+          autonomousCommunity,
+          firmHolidays,
+        },
+      }),
+    [
+      matter,
+      client?.full_name,
+      deadlines,
+      activities,
+      documents,
+      signatureRequests,
+      messages,
+      todayIso,
+      autonomousCommunity,
+      firmHolidays,
+    ]
   );
 
   const additionalClients = useMemo(
@@ -450,6 +500,23 @@ export function MatterDetailView({
                 {matter.reference_number}
               </span>
               <MatterStatusBadge status={matter.status} />
+              {healthDiagnosis && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHealthExpanded((prev) => !prev);
+                    setTimeout(() => {
+                      document
+                        .getElementById("matter-health-diagnosis")
+                        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }, 30);
+                  }}
+                  title="Ver diagnóstico de salud del expediente"
+                  className="rounded-[var(--dd-radius-full)] transition-opacity hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dd-primary)]"
+                >
+                  <MatterHealthBadge status={healthDiagnosis.status} />
+                </button>
+              )}
               <Badge tone="neutral">
                 {JURISDICTION_LABELS[matter.jurisdiction]}
               </Badge>
@@ -598,6 +665,57 @@ export function MatterDetailView({
         >
           {portalToggleError}
         </div>
+      )}
+
+      {/* Semáforo y diagnóstico de salud del expediente */}
+      {healthDiagnosis && (tab === "resumen" || healthExpanded) && (
+        <MatterHealthPanel
+          diagnosis={healthDiagnosis}
+          expanded={healthExpanded}
+          onToggleExpanded={() => setHealthExpanded((prev) => !prev)}
+          hasDocuments={documents.length > 0}
+          hasClient={Boolean(client)}
+          onGoToTab={(targetTab) => setTab(targetTab)}
+          onCreateTask={(preset) => {
+            setEditingDeadline(null);
+            setDeadlinePreset(preset ?? null);
+            setDeadlineDrawerOpen(true);
+          }}
+          onRequestDocument={() => setRequestDocOpen(true)}
+          onContactClient={(draft) => {
+            if (draft) setMessageDraft(draft);
+            setTab("mensajes");
+          }}
+          onLogActivity={() => {
+            setTab("actuaciones");
+            setTimeout(() => {
+              document.getElementById("act-title")?.focus();
+            }, 50);
+          }}
+          onConsultDeadline={(deadlineId) => {
+            if (deadlineId) {
+              const found = deadlines.find((d) => d.id === deadlineId);
+              if (found) {
+                setEditingDeadline(found);
+                setDeadlinePreset(null);
+                setDeadlineDrawerOpen(true);
+                return;
+              }
+            }
+            setTab("plazos");
+          }}
+          onViewDocuments={() => {
+            if (documents.length === 1) {
+              setViewingDoc(documents[0]);
+            } else {
+              setTab("documentos");
+            }
+          }}
+          onCompleteDeadline={async (deadlineId) => {
+            await toggleDeadlineStatusAction(deadlineId, "completado", matter.id);
+            router.refresh();
+          }}
+        />
       )}
 
       {/* Pestañas */}
@@ -1221,6 +1339,8 @@ export function MatterDetailView({
           matter={matter}
           client={client}
           messages={messages}
+          draftBody={messageDraft}
+          onDraftConsumed={() => setMessageDraft(null)}
         />
       )}
 
@@ -1267,7 +1387,23 @@ export function MatterDetailView({
           },
         ]}
         defaultMatterId={matter.id}
-        onClose={() => setDeadlineDrawerOpen(false)}
+        defaultType="tarea"
+        defaultTitle={deadlinePreset?.title}
+        defaultPriority={deadlinePreset?.priority}
+        defaultDueDate={deadlinePreset?.dueDate}
+        defaultNotes={deadlinePreset?.notes}
+        onClose={() => {
+          setDeadlineDrawerOpen(false);
+          setDeadlinePreset(null);
+        }}
+        onSaved={() => router.refresh()}
+      />
+
+      <RequestDocumentModal
+        open={requestDocOpen}
+        matter={matter}
+        client={client}
+        onClose={() => setRequestDocOpen(false)}
         onSaved={() => router.refresh()}
       />
 

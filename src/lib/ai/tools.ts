@@ -6,6 +6,10 @@ import {
   type DeadlineUnit,
 } from "@/lib/legal/deadlines";
 import {
+  loadPortfolioHealth,
+  loadSingleMatterHealth,
+} from "@/lib/legal/matter-health-server";
+import {
   AUTONOMOUS_COMMUNITY_LABELS,
   getHolidaysForYear,
 } from "@/lib/legal/holidays";
@@ -118,6 +122,7 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   generar_escrito_expediente: "Generar escrito en Word en expediente",
   gestionar_portal_cliente: "Gestionar acceso al portal del cliente",
   compartir_en_portal: "Compartir documento o actuación en el portal",
+  consultar_salud_expedientes: "Diagnosticar salud de expedientes",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -1076,6 +1081,36 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ["target_type"],
+    },
+  },
+  {
+    name: "consultar_salud_expedientes",
+    description:
+      "Obtiene el diagnóstico determinista de «Salud de los expedientes» (semáforo rojo/amarillo/verde) del despacho completo o de un expediente concreto, incluyendo motivos exactos, plazos próximos, tareas vencidas, documentación pendiente, última actividad y recomendaciones. Solo lectura: no modifica ningún dato.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        matter_id: {
+          type: Type.STRING,
+          description:
+            "UUID de un expediente concreto si se quiere diagnosticar solo ese asunto.",
+        },
+        reference_number: {
+          type: Type.STRING,
+          description:
+            "Número de referencia de un expediente concreto (ej. 2026/0011).",
+        },
+        query: {
+          type: Type.STRING,
+          description:
+            "Nombre del asunto o cliente si se busca diagnosticar un expediente específico.",
+        },
+        status_filter: {
+          type: Type.STRING,
+          description:
+            "Filtro opcional para diagnóstico global: todos, urgentes (red), atencion (yellow) o en_orden (green).",
+        },
+      },
     },
   },
 ];
@@ -4455,6 +4490,166 @@ export async function executeLexoraTool(
             summary: visible
               ? `Documento compartido: ${matchedDoc.name}`
               : `Documento pasado a interno: ${matchedDoc.name}`,
+            ok: true,
+          },
+        };
+      }
+
+      case "consultar_salud_expedientes": {
+        const rawMatterId = String(args.matter_id ?? "").trim();
+        const rawRef = String(args.reference_number ?? "").trim();
+        const rawQuery = String(args.query ?? "").trim();
+        const statusFilter = normalizeSearchText(
+          String(args.status_filter ?? "todos")
+        );
+
+        const wantsSingleMatter =
+          Boolean(rawMatterId) ||
+          Boolean(rawRef) ||
+          Boolean(rawQuery);
+
+        if (wantsSingleMatter) {
+          const resolved = await resolveMatterId(
+            supabase,
+            userId,
+            rawMatterId || undefined,
+            rawRef || undefined,
+            currentMatterId,
+            rawQuery || undefined
+          );
+          if (!resolved) {
+            return {
+              result: {
+                error:
+                  "No encontré ese expediente en tu despacho para diagnosticar su salud.",
+              },
+              trace: {
+                name,
+                label,
+                summary: "Expediente no localizado",
+                ok: false,
+              },
+            };
+          }
+
+          const loaded = await loadSingleMatterHealth(
+            supabase,
+            userId,
+            resolved.id
+          );
+          if (!loaded) {
+            return {
+              result: {
+                error: "No se pudo evaluar la salud del expediente.",
+              },
+              trace: {
+                name,
+                label,
+                summary: "Sin acceso al expediente",
+                ok: false,
+              },
+            };
+          }
+
+          const d = loaded.diagnosis;
+          return {
+            result: {
+              mode: "single_matter",
+              matter: {
+                id: d.matterId,
+                reference_number: d.referenceNumber,
+                title: d.title,
+                client_name: d.clientName,
+                matter_status: d.matterStatus,
+                jurisdiction: d.jurisdiction,
+                court: loaded.matterCourt,
+                case_number: loaded.matterCaseNumber,
+                procedural_phase: loaded.matterProceduralPhase,
+              },
+              health: {
+                status: d.status,
+                status_label: d.statusLabel,
+                summary: d.summary,
+                primary_reason: d.primaryReason,
+                issues: d.issues,
+                upcoming_actions: d.upcomingActions,
+                last_activity: d.lastActivity,
+                inactivity_exception: d.inactivityExceptionReason,
+                next_due_date: d.nextDueDate,
+                next_due_working_days: d.nextDueWorkingDays,
+                recommendations: d.recommendations,
+                thresholds: d.thresholdsUsed,
+              },
+              note: "Diagnóstico 100% determinista de solo lectura. No modifiques el expediente ni envíes mensajes sin confirmación expresa del abogado.",
+            },
+            trace: {
+              name,
+              label,
+              summary: `${d.referenceNumber} · ${d.statusLabel} (${d.issues.length} ${
+                d.issues.length === 1 ? "incidencia" : "incidencias"
+              })`,
+              ok: true,
+            },
+          };
+        }
+
+        const portfolio = await loadPortfolioHealth(supabase, userId);
+        let filtered = portfolio.activeItems;
+        if (
+          statusFilter === "urgentes" ||
+          statusFilter === "rojo" ||
+          statusFilter === "red"
+        ) {
+          filtered = portfolio.activeItems.filter((i) => i.status === "red");
+        } else if (
+          statusFilter === "atencion" ||
+          statusFilter === "requieren atencion" ||
+          statusFilter === "amarillo" ||
+          statusFilter === "yellow"
+        ) {
+          filtered = portfolio.activeItems.filter((i) => i.status === "yellow");
+        } else if (
+          statusFilter === "en_orden" ||
+          statusFilter === "en orden" ||
+          statusFilter === "verde" ||
+          statusFilter === "green"
+        ) {
+          filtered = portfolio.activeItems.filter((i) => i.status === "green");
+        }
+
+        return {
+          result: {
+            mode: "portfolio",
+            evaluated_at: portfolio.evaluatedAt,
+            thresholds: portfolio.thresholdsUsed,
+            counts: {
+              active_total: portfolio.activeTotal,
+              red: portfolio.redCount,
+              yellow: portfolio.yellowCount,
+              green: portfolio.greenCount,
+              closed_excluded: portfolio.neutralCount,
+              healthy_percentage: portfolio.healthyPercentage,
+            },
+            matters: filtered.slice(0, 25).map((item) => ({
+              id: item.matterId,
+              reference_number: item.referenceNumber,
+              title: item.title,
+              client_name: item.clientName,
+              status: item.status,
+              status_label: item.statusLabel,
+              primary_reason: item.primaryReason,
+              next_due_date: item.nextDueDate,
+              next_due_working_days: item.nextDueWorkingDays,
+              last_activity_date: item.lastActivity.dateIso,
+              days_since_activity: item.lastActivity.daysAgo,
+              issues_count: item.issues.length,
+            })),
+            note: "Diagnóstico 100% determinista de solo lectura. Pide confirmación al abogado antes de crear tareas o enviar mensajes.",
+          },
+          trace: {
+            name,
+            label,
+            summary: `${portfolio.redCount} urgentes · ${portfolio.yellowCount} atención · ${portfolio.greenCount} en orden`,
             ok: true,
           },
         };

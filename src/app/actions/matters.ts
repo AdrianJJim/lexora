@@ -876,6 +876,7 @@ export async function deleteMatterActivityAction(
     return { ok: false, error: "No se pudo eliminar la entrada." };
   }
 
+  revalidatePath("/app");
   revalidatePath(`/app/expedientes/${matterId}`);
   return { ok: true };
 }
