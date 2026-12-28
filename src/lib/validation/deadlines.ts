@@ -23,6 +23,7 @@ export const deadlineSchema = z.object({
   jurisdiction: z.string().trim().max(40).optional().default("civil"),
   calculationBasis: z.string().trim().max(2500).optional().default(""),
   priority: z.enum(["baja", "media", "alta", "urgente"]).default("media"),
+  status: z.enum(["pendiente", "completado"]).optional(),
   notes: z.string().trim().max(2500).optional().default(""),
   visibleToClient: z.boolean().optional().default(false),
 });

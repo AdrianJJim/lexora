@@ -414,6 +414,10 @@ export const MATTERS_DOCS_DEADLINES_EN_GB: Record<string, string> = {
   "Ver vencidos sin cumplir": "View overdue uncompleted",
   "Cumplido": "Completed",
   "Cumplidos": "Completed",
+  "Desmárcala para volver a dejar este plazo o tarea como pendiente.":
+    "Uncheck to return this deadline or task to pending.",
+  "Márcala si este plazo o tarea ya se ha presentado o completado.":
+    "Check if this deadline or task has already been filed or completed.",
   "Pendientes": "Pending",
   "Festivos": "Holidays",
   "Ajustar recordatorios": "Reminder settings",

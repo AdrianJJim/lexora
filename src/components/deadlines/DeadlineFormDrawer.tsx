@@ -55,6 +55,7 @@ export function DeadlineFormDrawer({
   const [graceDate, setGraceDate] = useState("");
   const [priority, setPriority] = useState<Priority>("media");
   const [notes, setNotes] = useState("");
+  const [completed, setCompleted] = useState(false);
   const [visibleToClient, setVisibleToClient] = useState(
     defaultType === "plazo" && Boolean(defaultMatterId)
   );
@@ -72,6 +73,7 @@ export function DeadlineFormDrawer({
       setGraceDate(deadline.grace_date ?? "");
       setPriority(deadline.priority);
       setNotes(deadline.notes);
+      setCompleted(deadline.status === "completado");
       setVisibleToClient(Boolean(deadline.visible_to_client));
     } else {
       setTitle(defaultTitle);
@@ -81,6 +83,7 @@ export function DeadlineFormDrawer({
       setGraceDate("");
       setPriority(defaultPriority);
       setNotes(defaultNotes);
+      setCompleted(false);
       setVisibleToClient(defaultType === "plazo" && Boolean(defaultMatterId));
     }
   }, [
@@ -107,6 +110,9 @@ export function DeadlineFormDrawer({
       jurisdiction: deadline?.jurisdiction || "civil",
       calculationBasis: deadline?.calculation_basis || "",
       priority,
+      ...(deadline
+        ? { status: completed ? ("completado" as const) : ("pendiente" as const) }
+        : {}),
       notes,
       visibleToClient: Boolean(visibleToClient && matterId),
     };
@@ -287,6 +293,34 @@ export function DeadlineFormDrawer({
             className="w-full resize-none rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
           />
         </div>
+
+        {isEditing && (
+          <label
+            htmlFor="dl-completed"
+            className={`flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border px-3.5 py-3 text-xs transition-colors cursor-pointer select-none ${
+              completed
+                ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-text-secondary)]"
+                : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-secondary)]"
+            }`}
+          >
+            <input
+              id="dl-completed"
+              type="checkbox"
+              checked={completed}
+              onChange={(e) => setCompleted(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded accent-[var(--dd-success)]"
+            />
+            <span>
+              <strong className="text-[var(--dd-text-primary)]">
+                Cumplido
+              </strong>
+              <br />
+              {completed
+                ? "Desmárcala para volver a dejar este plazo o tarea como pendiente."
+                : "Márcala si este plazo o tarea ya se ha presentado o completado."}
+            </span>
+          </label>
+        )}
 
         <label className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-3 text-xs text-[var(--dd-text-secondary)] cursor-pointer select-none">
           <input

@@ -44,6 +44,7 @@ export async function createDeadlineAction(
 
   const matterId = parsed.data.matterId?.trim() || null;
   const graceDate = parsed.data.graceDate?.trim() || null;
+  const status: DeadlineStatus = parsed.data.status ?? "pendiente";
 
   const { data, error } = await supabase
     .from("deadlines")
@@ -57,7 +58,8 @@ export async function createDeadlineAction(
       jurisdiction: parsed.data.jurisdiction || "civil",
       calculation_basis: parsed.data.calculationBasis || "",
       priority: parsed.data.priority,
-      status: "pendiente",
+      status,
+      completed_at: status === "completado" ? new Date().toISOString() : null,
       notes: parsed.data.notes || "",
       visible_to_client: Boolean(parsed.data.visibleToClient && matterId),
     })
@@ -115,20 +117,54 @@ export async function updateDeadlineAction(
   const matterId = parsed.data.matterId?.trim() || null;
   const graceDate = parsed.data.graceDate?.trim() || null;
 
+  const { data: existing } = await supabase
+    .from("deadlines")
+    .select("matter_id, status, completed_at")
+    .eq("id", deadlineId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const updatePayload: {
+    matter_id: string | null;
+    title: string;
+    item_type: "plazo" | "tarea";
+    due_date: string;
+    grace_date: string | null;
+    jurisdiction: string;
+    calculation_basis: string;
+    priority: "baja" | "media" | "alta" | "urgente";
+    notes: string;
+    visible_to_client: boolean;
+    status?: DeadlineStatus;
+    completed_at?: string | null;
+  } = {
+    matter_id: matterId,
+    title: parsed.data.title,
+    item_type: parsed.data.itemType,
+    due_date: parsed.data.dueDate,
+    grace_date: graceDate,
+    jurisdiction: parsed.data.jurisdiction || "civil",
+    calculation_basis: parsed.data.calculationBasis || "",
+    priority: parsed.data.priority,
+    notes: parsed.data.notes || "",
+    visible_to_client: Boolean(parsed.data.visibleToClient && matterId),
+  };
+
+  if (parsed.data.status) {
+    updatePayload.status = parsed.data.status;
+    if (parsed.data.status === "completado") {
+      updatePayload.completed_at =
+        existing?.status === "completado" && existing.completed_at
+          ? existing.completed_at
+          : new Date().toISOString();
+    } else {
+      updatePayload.completed_at = null;
+    }
+  }
+
   const { error } = await supabase
     .from("deadlines")
-    .update({
-      matter_id: matterId,
-      title: parsed.data.title,
-      item_type: parsed.data.itemType,
-      due_date: parsed.data.dueDate,
-      grace_date: graceDate,
-      jurisdiction: parsed.data.jurisdiction || "civil",
-      calculation_basis: parsed.data.calculationBasis || "",
-      priority: parsed.data.priority,
-      notes: parsed.data.notes || "",
-      visible_to_client: Boolean(parsed.data.visibleToClient && matterId),
-    })
+    .update(updatePayload)
     .eq("id", deadlineId)
     .eq("user_id", user.id);
 
@@ -144,6 +180,9 @@ export async function updateDeadlineAction(
   revalidatePath("/app/plazos");
   if (matterId) {
     revalidatePath(`/app/expedientes/${matterId}`);
+  }
+  if (existing?.matter_id && existing.matter_id !== matterId) {
+    revalidatePath(`/app/expedientes/${existing.matter_id}`);
   }
   return { ok: true };
 }
