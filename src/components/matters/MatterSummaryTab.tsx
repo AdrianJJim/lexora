@@ -344,10 +344,10 @@ export function MatterSummaryTab({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Columna principal (8 cols) */}
-        <div className="space-y-6 lg:col-span-8">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           {/* 1. Datos del asunto */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-5">
-            <div className="flex items-center justify-between gap-2">
+          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
                 Datos del asunto
               </h2>
@@ -360,7 +360,7 @@ export function MatterSummaryTab({
               </button>
             </div>
 
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
               <div>
                 <dt className="text-xs text-[var(--dd-text-muted)]">
                   Jurisdicción
@@ -478,7 +478,7 @@ export function MatterSummaryTab({
           </section>
 
           {/* 2. Partes e intervinientes */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-4">
+          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-[var(--dd-primary)]" />
@@ -790,7 +790,7 @@ export function MatterSummaryTab({
           </section>
 
           {/* 3. Instancias */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-4">
+          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-[var(--dd-primary)]" />
@@ -894,7 +894,7 @@ export function MatterSummaryTab({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[11px] text-[var(--dd-text-muted)]">
                     La instancia anterior quedará archivada y sus autos seguirán
                     encontrando este expediente.
@@ -903,7 +903,7 @@ export function MatterSummaryTab({
                     type="submit"
                     disabled={advanceBusy || !newCourt.trim()}
                     aria-busy={advanceBusy}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[40px] sm:min-h-0"
                   >
                     {advanceBusy && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -996,15 +996,15 @@ export function MatterSummaryTab({
           </section>
 
           {/* 4. Conversación del equipo (100 % interna) */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MessageSquareLock className="h-4 w-4 text-[var(--dd-primary)]" />
+                <MessageSquareLock className="h-4 w-4 text-[var(--dd-primary)] shrink-0" />
                 <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
                   Conversación del equipo
                 </h2>
               </div>
-              <Badge tone="neutral">Solo interna · el cliente nunca la ve</Badge>
+              <Badge tone="neutral">Solo interna · no visible al cliente</Badge>
             </div>
 
             {teamNotes.length === 0 ? (
@@ -1045,19 +1045,22 @@ export function MatterSummaryTab({
               </ul>
             )}
 
-            <form onSubmit={handleAddTeamNote} className="flex gap-2">
+            <form
+              onSubmit={handleAddTeamNote}
+              className="flex flex-col gap-2 sm:flex-row"
+            >
               <input
                 type="text"
                 value={teamNoteBody}
                 onChange={(e) => setTeamNoteBody(e.target.value)}
                 placeholder="Escribe una nota interna para el equipo del despacho..."
-                className="flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none"
+                className="min-w-0 flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--dd-text-primary)] placeholder:text-[var(--dd-text-muted)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[42px]"
               />
               <button
                 type="submit"
                 disabled={teamNoteBusy || !teamNoteBody.trim()}
                 aria-busy={teamNoteBusy}
-                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)]"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--dd-text-on-primary)] transition-[background-color,opacity] enabled:hover:bg-[var(--dd-primary-hover)] min-h-[42px]"
               >
                 {teamNoteBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1071,7 +1074,7 @@ export function MatterSummaryTab({
         </div>
 
         {/* Columna lateral (4 cols): Próximos plazos, Economía, Hoja de encargo, Quién puede verlo */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           {/* Próximos plazos */}
           <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -1292,13 +1295,13 @@ export function MatterSummaryTab({
                   Los socios y el responsable ({matter.responsible_name || "titular"})
                   lo ven siempre. Sigue contando en los totales del despacho.
                 </p>
-                <div className="flex gap-1.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:gap-1.5">
                   <input
                     type="text"
                     value={newMemberName}
                     onChange={(e) => setNewMemberName(e.target.value)}
                     placeholder="Añadir persona autorizada..."
-                    className="flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-2 text-xs text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[38px]"
                   />
                   <button
                     type="button"
@@ -1308,7 +1311,7 @@ export function MatterSummaryTab({
                       setNewMemberName("");
                       void handleSaveAccess("reservado", next);
                     }}
-                    className="rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-text-on-primary)]"
+                    className="rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] min-h-[38px]"
                   >
                     Añadir
                   </button>

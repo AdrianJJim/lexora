@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Briefcase,
-  CalendarPlus,
+  CalendarArrowDown,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -594,8 +594,8 @@ export function DeadlinesCalendarView({
                 }
                 className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] transition-colors"
               >
-                <CalendarPlus className="h-3.5 w-3.5" />
-                <span>Exportar filtro (.ics)</span>
+                <CalendarArrowDown className="h-3.5 w-3.5" />
+                <span>Descargar filtro (.ics)</span>
               </button>
             )}
 
@@ -1017,8 +1017,8 @@ export function DeadlinesCalendarView({
                       }
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--dd-primary)] hover:underline"
                     >
-                      <CalendarPlus className="h-3.5 w-3.5" />
-                      <span>Exportar .ics</span>
+                      <CalendarArrowDown className="h-3.5 w-3.5" />
+                      <span>Descargar .ics</span>
                     </button>
                   </div>
                 </li>

@@ -7,7 +7,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Building2,
-  CalendarPlus,
+  CalendarArrowDown,
   Check,
   CheckCircle2,
   Clock,
@@ -603,13 +603,13 @@ export function MatterDetailView({
           </div>
 
           {/* Controles de cabecera */}
-          <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:shrink-0 xl:flex-nowrap">
             <select
               value={matter.status}
               disabled={statusBusy}
               onChange={(e) => handleStatusChange(e.target.value as MatterStatus)}
               aria-label="Cambiar estado del expediente"
-              className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
+              className="col-span-2 sm:col-span-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[42px] sm:min-h-[40px]"
             >
               {Object.entries(MATTER_STATUS_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -628,32 +628,34 @@ export function MatterDetailView({
                 });
                 setUploadOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[40px]"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[42px] sm:min-h-[40px]"
             >
               <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Subir archivo</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
-            >
-              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Editar</span>
-            </button>
-
-            {!isTrashed && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setTrashMatterOpen(true)}
-                aria-label="Enviar expediente a papelera"
-                title="Enviar a papelera (30 días)"
-                className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[40px] min-w-[40px]"
+                onClick={() => setEditOpen(true)}
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px] sm:min-h-[40px]"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Editar</span>
               </button>
-            )}
+
+              {!isTrashed && (
+                <button
+                  type="button"
+                  onClick={() => setTrashMatterOpen(true)}
+                  aria-label="Enviar expediente a papelera"
+                  title="Enviar a papelera (30 días)"
+                  className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[42px] min-w-[42px] sm:min-h-[40px] sm:min-w-[40px]"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -797,11 +799,11 @@ export function MatterDetailView({
       {tab === "plazos" && (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Izquierda: Plazos del expediente (pendientes y cumplidos con cómputo) */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border-subtle)] px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--dd-border-subtle)] px-4 py-4 sm:px-5">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[var(--dd-primary)]" />
+                  <Clock className="h-4 w-4 text-[var(--dd-primary)] shrink-0" />
                   <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
                     Plazos del expediente
                   </h2>
@@ -812,7 +814,7 @@ export function MatterDetailView({
                     setEditingDeadline(null);
                     setDeadlineDrawerOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] sm:min-h-0"
                 >
                   <Plus className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                   <span>Añadir tarea / plazo manual</span>
@@ -859,9 +861,9 @@ export function MatterDetailView({
                     return (
                       <li
                         key={item.id}
-                        className="flex items-start justify-between gap-3 px-5 py-3.5 hover:bg-[var(--dd-surface-hover)]/40"
+                        className="flex flex-col gap-3.5 px-4 py-4 sm:px-5 hover:bg-[var(--dd-surface-hover)]/40 xl:flex-row xl:items-start xl:justify-between"
                       >
-                        <div className="flex items-start gap-3 min-w-0">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
                           <button
                             type="button"
                             disabled={togglingDeadlineId === item.id}
@@ -890,10 +892,10 @@ export function MatterDetailView({
                             {isDone && <Check className="h-3.5 w-3.5" />}
                           </button>
 
-                          <div className="min-w-0 space-y-1">
+                          <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <p
-                                className={`text-sm font-semibold ${
+                                className={`text-sm font-semibold leading-snug break-words ${
                                   isDone
                                     ? "line-through text-[var(--dd-text-muted)]"
                                     : "text-[var(--dd-text-primary)]"
@@ -934,106 +936,112 @@ export function MatterDetailView({
                                 : ""}
                             </p>
                             {item.calculation_basis && (
-                              <p className="text-[11px] text-[var(--dd-text-muted)] leading-relaxed">
+                              <p className="text-[11px] text-[var(--dd-text-muted)] leading-relaxed break-words">
                                 {item.calculation_basis}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
-                          {!isDone && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 xl:border-t-0 xl:pt-0 xl:justify-end shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!isDone && (
+                              <button
+                                type="button"
+                                disabled={togglingDeadlineId === item.id}
+                                onClick={async () => {
+                                  setTogglingDeadlineId(item.id);
+                                  try {
+                                    await toggleDeadlineStatusAction(
+                                      item.id,
+                                      "completado",
+                                      matter.id
+                                    );
+                                    router.refresh();
+                                  } finally {
+                                    setTogglingDeadlineId(null);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[34px]"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Cumplido</span>
+                              </button>
+                            )}
                             <button
                               type="button"
-                              disabled={togglingDeadlineId === item.id}
-                              onClick={async () => {
-                                setTogglingDeadlineId(item.id);
-                                try {
-                                  await toggleDeadlineStatusAction(
-                                    item.id,
-                                    "completado",
-                                    matter.id
-                                  );
-                                  router.refresh();
-                                } finally {
-                                  setTogglingDeadlineId(null);
-                                }
-                              }}
-                              className="hidden sm:inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--dd-success)] hover:opacity-90"
+                              disabled={togglingPortalKey === `dl-${item.id}`}
+                              onClick={() => handleToggleDeadlineVisibility(item)}
+                              title={
+                                item.visible_to_client
+                                  ? "Visible en el portal del cliente (clic para pasar a interno)"
+                                  : "Solo interno del despacho (clic para compartir en el portal)"
+                              }
+                              className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[34px] ${
+                                item.visible_to_client
+                                  ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                                  : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                              }`}
                             >
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span>Cumplido</span>
+                              {item.visible_to_client ? (
+                                <>
+                                  <Eye className="h-3.5 w-3.5" />
+                                  <span>En portal</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-3.5 w-3.5" />
+                                  <span>Interno</span>
+                                </>
+                              )}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadIcsContent(
-                                `lexora-${matter.reference_number.replace(
-                                  "/",
-                                  "-"
-                                )}-${item.due_date}`,
-                                buildDeadlinesCalendarIcs([
-                                  {
-                                    ...item,
-                                    matter_ref: matter.reference_number,
-                                    matter_title: matter.title,
-                                  },
-                                ])
-                              )
-                            }
-                            title="Descargar evento para calendario (.ics)"
-                            aria-label={`Exportar ${item.title} (.ics)`}
-                            className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-primary)]"
-                          >
-                            <CalendarPlus className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={togglingPortalKey === `dl-${item.id}`}
-                            onClick={() => handleToggleDeadlineVisibility(item)}
-                            title={
-                              item.visible_to_client
-                                ? "Visible en el portal del cliente (clic para pasar a interno)"
-                                : "Solo interno del despacho (clic para compartir en el portal)"
-                            }
-                            className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border px-2 py-1 text-[11px] font-medium transition-colors ${
-                              item.visible_to_client
-                                ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
-                                : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
-                            }`}
-                          >
-                            {item.visible_to_client ? (
-                              <>
-                                <Eye className="h-3 w-3" />
-                                <span>En portal</span>
-                              </>
-                            ) : (
-                              <>
-                                <Lock className="h-3 w-3" />
-                                <span>Interno</span>
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingDeadline(item);
-                              setDeadlineDrawerOpen(true);
-                            }}
-                            aria-label={`Editar ${item.title}`}
-                            className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingDeadline(item)}
-                            aria-label={`Eliminar ${item.title}`}
-                            className="rounded-[var(--dd-radius-sm)] p-1.5 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadIcsContent(
+                                  `lexora-${matter.reference_number.replace(
+                                    "/",
+                                    "-"
+                                  )}-${item.due_date}`,
+                                  buildDeadlinesCalendarIcs([
+                                    {
+                                      ...item,
+                                      matter_ref: matter.reference_number,
+                                      matter_title: matter.title,
+                                    },
+                                  ])
+                                )
+                              }
+                              title="Descargar archivo de calendario (.ics)"
+                              aria-label={`Descargar calendario (.ics) de ${item.title}`}
+                              className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-text-secondary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[34px]"
+                            >
+                              <CalendarArrowDown className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+                              <span>.ics</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingDeadline(item);
+                                setDeadlineDrawerOpen(true);
+                              }}
+                              aria-label={`Editar ${item.title}`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-surface-raised)] hover:text-[var(--dd-text-primary)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingDeadline(item)}
+                              aria-label={`Eliminar ${item.title}`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </li>
                     );
@@ -1044,7 +1052,7 @@ export function MatterDetailView({
           </div>
 
           {/* Derecha: Notificación de LexNET + Nuevo plazo calculado */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="min-w-0 lg:col-span-5 space-y-5">
             <MatterLexnetNotificationCard
               matterId={matter.id}
               clientId={matter.client_id}

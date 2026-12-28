@@ -373,18 +373,18 @@ export function AppShell({
 
       {/* Columna principal */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-[var(--dd-z-topbar)] flex h-[var(--dd-topbar-height)] items-center justify-between gap-3 border-b border-[var(--dd-border)] bg-[var(--dd-surface)] px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-[var(--dd-z-topbar)] flex h-[64px] sm:h-[var(--dd-topbar-height)] items-center justify-between gap-2.5 sm:gap-3 border-b border-[var(--dd-border)] bg-[var(--dd-surface)] px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir menú de navegación"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] lg:hidden"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[var(--dd-text-primary)]">
+              <p className="truncate text-[15px] sm:text-sm font-semibold text-[var(--dd-text-primary)]">
                 {getSectionTitle(pathname)}
               </p>
               <p className="hidden truncate text-xs text-[var(--dd-text-muted)] sm:block">
@@ -393,18 +393,18 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Abrir buscador global (Ctrl+K)"
-              className="inline-flex items-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px]"
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 sm:px-3 py-1.5 text-xs text-[var(--dd-text-secondary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[38px] min-w-[38px]"
             >
-              <Search className="h-3.5 w-3.5 text-[var(--dd-primary)]" aria-hidden="true" />
+              <Search className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[var(--dd-primary)] shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">
                 Buscar cliente, expediente o documento...
               </span>
-              <span className="md:hidden">Buscar</span>
+              <span className="hidden sm:inline md:hidden">Buscar</span>
               <kbd className="hidden md:inline ml-2 rounded border border-[var(--dd-border)] bg-[var(--dd-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dd-text-muted)]">
                 Ctrl K
               </kbd>
@@ -418,7 +418,7 @@ export function AppShell({
           <EmailVerificationBanner email={userEmail} />
         )}
 
-        <main className="flex-1 overflow-x-clip px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1 overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8 lg:pb-10">
           <div className="mx-auto w-full min-w-0 max-w-[var(--dd-content-max-width)]">
             {children}
           </div>

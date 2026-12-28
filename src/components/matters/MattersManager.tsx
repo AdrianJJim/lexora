@@ -786,38 +786,48 @@ export function MattersManager({
           </div>
 
           {/* Tarjetas móvil */}
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3.5 md:hidden">
             {filtered.map((matter) => (
               <div
                 key={matter.id}
-                className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 space-y-2.5"
+                className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 space-y-3"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      href={`/app/expedientes/${matter.id}`}
+                      className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums"
+                    >
+                      <span>{matter.reference_number}</span>
+                      {matter.access_level === "reservado" && (
+                        <Lock className="h-3 w-3 text-[var(--dd-warning)]" />
+                      )}
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <MatterHealthBadge
+                        status={matter.health_status ?? "neutral"}
+                        compact
+                      />
+                      <MatterStatusBadge status={matter.status} />
+                    </div>
+                  </div>
                   <Link
                     href={`/app/expedientes/${matter.id}`}
-                    className="min-w-0 flex-1"
+                    className="block text-sm font-semibold leading-snug text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] break-words"
                   >
-                    <p className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums">
-                      {matter.reference_number}
-                    </p>
-                    <p className="font-semibold text-[var(--dd-text-primary)] break-words">
-                      {matter.title}
-                    </p>
+                    {matter.title}
                   </Link>
-                  <div className="flex flex-col items-end gap-1 shrink-0">
-                    <MatterHealthBadge
-                      status={matter.health_status ?? "neutral"}
-                      compact
-                    />
-                    <MatterStatusBadge status={matter.status} />
-                  </div>
                 </div>
 
                 {(matter.health_status === "red" ||
                   matter.health_status === "yellow") &&
                   matter.health_primary_reason && (
                     <p
-                      className={`text-xs ${
+                      className={`rounded-[var(--dd-radius-sm)] border px-2.5 py-1.5 text-xs leading-relaxed break-words ${
+                        matter.health_status === "red"
+                          ? "border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)]/60"
+                          : "border-[var(--dd-warning-border)] bg-[var(--dd-warning-soft)]/60"
+                      } ${
                         matter.health_status === "red"
                           ? "font-medium text-[var(--dd-danger)]"
                           : "font-medium text-[var(--dd-warning)]"

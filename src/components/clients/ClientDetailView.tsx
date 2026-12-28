@@ -510,7 +510,7 @@ export function ClientDetailView({
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
               >
                 <Pencil className="h-3.5 w-3.5 shrink-0" />
                 <span>Editar</span>
@@ -521,7 +521,7 @@ export function ClientDetailView({
                   type="button"
                   onClick={() => setTrashConfirmOpen(true)}
                   aria-label="Enviar cliente a la papelera"
-                  className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[40px] min-w-[40px]"
+                  className="inline-flex items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-2 text-[var(--dd-text-muted)] hover:border-[var(--dd-danger-border)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)] min-h-[42px] min-w-[42px]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -529,13 +529,13 @@ export function ClientDetailView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             {client.phone && (
               <a
                 href={`https://wa.me/${toWhatsAppDigits(client.phone)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[38px]"
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 text-xs font-semibold text-[var(--dd-success)] hover:opacity-90 min-h-[40px]"
               >
                 <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                 <span>WhatsApp</span>
@@ -546,7 +546,7 @@ export function ClientDetailView({
               type="button"
               onClick={handleSaveVCard}
               title="Descargar tarjeta de contacto (.vcf) compatible con Google Contactos y móvil"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
             >
               <Contact2 className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-secondary)]" />
               <span>Guardar contacto</span>
@@ -555,7 +555,7 @@ export function ClientDetailView({
             <button
               type="button"
               onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px]"
             >
               <Upload className="h-3.5 w-3.5 shrink-0" />
               <span>Subir archivo</span>
@@ -567,12 +567,12 @@ export function ClientDetailView({
       {/* Distribución tipo Despachator: Izquierda (Expedientes, Mensajes, Documentos) / Derecha (Datos, Etiquetas, Portal, Conflicto) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Columna izquierda principal */}
-        <div className="space-y-6 lg:col-span-8">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           {/* 1. Expedientes */}
           <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border-subtle)] px-4 py-4 sm:px-5">
               <div className="flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-[var(--dd-primary)]" />
+                <Briefcase className="h-4 w-4 text-[var(--dd-primary)] shrink-0" />
                 <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
                   Expedientes ({matters.length})
                 </h2>
@@ -587,7 +587,7 @@ export function ClientDetailView({
             </div>
 
             {matters.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-[var(--dd-text-muted)]">
+              <p className="px-4 py-8 sm:px-5 text-center text-sm text-[var(--dd-text-muted)]">
                 Este cliente aún no tiene expedientes vinculados.
               </p>
             ) : (
@@ -596,23 +596,25 @@ export function ClientDetailView({
                   <Link
                     key={matter.id}
                     href={`/app/expedientes/${matter.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
+                    className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/50"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums shrink-0">
                           {matter.reference_number}
                         </span>
-                        <span className="text-sm font-semibold text-[var(--dd-text-primary)]">
+                        <span className="text-sm font-semibold text-[var(--dd-text-primary)] break-words">
                           {matter.title}
                         </span>
                       </div>
-                      <p className="text-xs text-[var(--dd-text-muted)]">
+                      <p className="text-xs text-[var(--dd-text-muted)] break-words">
                         {JURISDICTION_LABELS[matter.jurisdiction]}
                         {matter.court ? ` · ${matter.court}` : ""}
                       </p>
                     </div>
-                    <MatterStatusBadge status={matter.status} />
+                    <div className="shrink-0">
+                      <MatterStatusBadge status={matter.status} />
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -621,11 +623,11 @@ export function ClientDetailView({
 
           {/* 2. Historial de mensajes y Conversación del portal */}
           <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] px-5 py-4">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[var(--dd-primary)]" />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] px-4 py-4 sm:px-5">
+              <div className="flex items-center gap-2 min-w-0">
+                <MessageSquare className="h-4 w-4 text-[var(--dd-primary)] shrink-0" />
                 <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
-                  Conversación e historial de mensajes ({messages.length})
+                  Mensajes ({messages.length})
                 </h2>
               </div>
 
@@ -655,7 +657,7 @@ export function ClientDetailView({
               </div>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-4 sm:p-5 space-y-4">
               {visibleMessages.length === 0 ? (
                 <p className="py-4 text-center text-sm text-[var(--dd-text-muted)]">
                   {messageFilter === "portal"
@@ -716,15 +718,17 @@ export function ClientDetailView({
                 onSubmit={handleSendMessage}
                 className="space-y-2.5 border-t border-[var(--dd-border-subtle)] pt-4"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
-                    <span className="text-[var(--dd-text-muted)]">Canal:</span>
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                  <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs sm:inline-flex sm:w-auto sm:py-1.5">
+                    <span className="shrink-0 text-[var(--dd-text-muted)]">
+                      Canal:
+                    </span>
                     <select
                       value={messageChannel}
                       onChange={(e) =>
                         setMessageChannel(e.target.value as MessageChannel)
                       }
-                      className="bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                      className="min-w-0 flex-1 bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
                     >
                       <option value="portal">
                         Enviar al Portal del cliente
@@ -736,14 +740,14 @@ export function ClientDetailView({
                   </label>
 
                   {matters.length > 0 && (
-                    <label className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-xs">
-                      <span className="text-[var(--dd-text-muted)]">
+                    <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs sm:inline-flex sm:w-auto sm:py-1.5">
+                      <span className="shrink-0 text-[var(--dd-text-muted)]">
                         Asunto:
                       </span>
                       <select
                         value={messageMatterId}
                         onChange={(e) => setMessageMatterId(e.target.value)}
-                        className="max-w-[220px] bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
+                        className="min-w-0 flex-1 sm:max-w-[220px] bg-transparent font-medium text-[var(--dd-text-primary)] focus:outline-none"
                       >
                         <option value="">General del cliente</option>
                         {matters.map((m) => (
@@ -790,9 +794,9 @@ export function ClientDetailView({
 
           {/* 3. Documentos */}
           <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[var(--dd-border-subtle)] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dd-border-subtle)] px-4 py-4 sm:px-5">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-[var(--dd-primary)]" />
+                <FileText className="h-4 w-4 text-[var(--dd-primary)] shrink-0" />
                 <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
                   Documentos ({documents.length})
                 </h2>
@@ -807,7 +811,7 @@ export function ClientDetailView({
             </div>
 
             {documents.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-[var(--dd-text-muted)]">
+              <p className="px-4 py-8 sm:px-5 text-center text-sm text-[var(--dd-text-muted)]">
                 Este cliente aún no tiene documentos archivados.
               </p>
             ) : (
@@ -815,14 +819,14 @@ export function ClientDetailView({
                 {documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--dd-surface-hover)]/50"
+                    className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5 hover:bg-[var(--dd-surface-hover)]/50"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setViewingDoc(doc)}
-                          className="text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] truncate"
+                          className="text-left text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] break-words"
                         >
                           {doc.name}
                         </button>
@@ -833,7 +837,7 @@ export function ClientDetailView({
                         {formatBytes(doc.size_bytes)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 sm:border-t-0 sm:pt-0 sm:justify-end shrink-0">
                       <button
                         type="button"
                         disabled={togglingDocId === doc.id}
@@ -843,7 +847,7 @@ export function ClientDetailView({
                             ? "Visible en el portal del cliente (clic para pasar a interno)"
                             : "Solo visible para el despacho (clic para compartir con el cliente)"
                         }
-                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[38px] sm:min-h-[34px] ${
                           doc.shared_with_client
                             ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
                             : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
@@ -865,7 +869,7 @@ export function ClientDetailView({
                       <button
                         type="button"
                         onClick={() => setViewingDoc(doc)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px] sm:min-h-[34px]"
                       >
                         <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                         <span>Abrir</span>
@@ -879,9 +883,9 @@ export function ClientDetailView({
         </div>
 
         {/* Columna derecha: Datos + Campos propios, Etiquetas, Portal del cliente y Conflicto de intereses */}
-        <div className="space-y-5 lg:col-span-4">
+        <div className="min-w-0 space-y-5 lg:col-span-4">
           {/* 1. Tarjeta Datos */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-4">
+          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-muted)]">
                 Datos
@@ -902,9 +906,11 @@ export function ClientDetailView({
                   {client.phone || "Sin teléfono"}
                 </span>
               </li>
-              <li className="flex items-center gap-2.5">
+              <li className="flex items-center gap-2.5 min-w-0">
                 <Mail className="h-4 w-4 shrink-0 text-[var(--dd-text-muted)]" />
-                <span className="truncate">{client.email || "Sin correo"}</span>
+                <span className="break-all">
+                  {client.email || "Sin correo"}
+                </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dd-text-muted)]" />
@@ -1126,8 +1132,8 @@ export function ClientDetailView({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <code className="font-mono text-sm font-semibold tracking-wider text-[var(--dd-primary-text-on-soft)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <code className="font-mono text-sm font-semibold tracking-wider text-[var(--dd-primary-text-on-soft)] break-all">
                     {client.portal_invite_code}
                   </code>
                   <button

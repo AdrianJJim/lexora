@@ -90,14 +90,18 @@ export function PhoneInput({
         disabled={disabled}
         value={activePrefix}
         onChange={(e) => handlePrefixChange(e.target.value)}
-        className="w-[102px] shrink-0 rounded-l-[var(--dd-radius-md)] border-r border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] tabular-nums focus:outline-none"
+        className="w-[94px] shrink-0 rounded-l-[var(--dd-radius-md)] border-r border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] tabular-nums focus:outline-none"
       >
         {hasCustomPrefix && (
           <option value={activePrefix}>{activePrefix}</option>
         )}
         {PHONE_PREFIX_OPTIONS.map((opt) => (
-          <option key={`${opt.iso}-${opt.code}`} value={opt.code}>
-            {opt.iso} {opt.code} · {isEn ? opt.nameEn : opt.nameEs}
+          <option
+            key={`${opt.iso}-${opt.code}`}
+            value={opt.code}
+            title={isEn ? opt.nameEn : opt.nameEs}
+          >
+            {opt.code} {opt.iso}
           </option>
         ))}
       </select>

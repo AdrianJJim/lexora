@@ -473,8 +473,8 @@ export function DocumentsManager({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 lg:inline-flex lg:w-auto min-h-[42px]">
             <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Cliente:
             </span>
@@ -482,7 +482,7 @@ export function DocumentsManager({
               value={clientFilter}
               onChange={(e) => setClientFilter(e.target.value)}
               aria-label="Filtrar por cliente"
-              className="w-full min-w-0 flex-1 sm:max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 lg:max-w-[190px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {clients.map((c) => (
@@ -493,7 +493,7 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 lg:inline-flex lg:w-auto min-h-[42px]">
             <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Exp.:
             </span>
@@ -501,7 +501,7 @@ export function DocumentsManager({
               value={matterFilter}
               onChange={(e) => setMatterFilter(e.target.value)}
               aria-label="Filtrar por expediente"
-              className="w-full min-w-0 flex-1 sm:max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
+              className="w-full min-w-0 flex-1 lg:max-w-[210px] bg-transparent py-1.5 text-xs font-medium text-[var(--dd-text-primary)] focus:outline-none"
             >
               <option value="all">Todos</option>
               {matters.map((m) => (
@@ -512,7 +512,7 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+          <label className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 lg:inline-flex lg:w-auto min-h-[42px]">
             <span className="shrink-0 text-xs font-medium text-[var(--dd-text-muted)]">
               Tipo:
             </span>
@@ -533,7 +533,7 @@ export function DocumentsManager({
             </select>
           </label>
 
-          <div className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 sm:inline-flex sm:w-auto min-h-[40px]">
+          <div className="flex w-full min-w-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 lg:inline-flex lg:w-auto min-h-[42px]">
             <ArrowUpDown
               className="h-3.5 w-3.5 shrink-0 text-[var(--dd-text-muted)]"
               aria-hidden="true"
@@ -554,7 +554,7 @@ export function DocumentsManager({
             <button
               type="button"
               onClick={resetFilters}
-              className="col-span-2 sm:col-span-1 inline-flex w-full sm:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[40px]"
+              className="sm:col-span-2 lg:col-span-1 inline-flex w-full lg:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] px-3 py-1.5 text-xs font-medium text-[var(--dd-text-secondary)] hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)] min-h-[42px]"
             >
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Quitar filtros</span>
@@ -690,7 +690,7 @@ export function DocumentsManager({
               return (
                 <div
                   key={doc.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[var(--dd-surface-hover)]/50 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3.5 px-4 py-4 sm:px-5 transition-colors hover:bg-[var(--dd-surface-hover)]/50 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     {primaryTab === "active" && (
@@ -699,40 +699,15 @@ export function DocumentsManager({
                         checked={selectedIds.includes(doc.id)}
                         onChange={() => toggleSelect(doc.id)}
                         aria-label={`Seleccionar ${doc.name}`}
-                        className="mt-1 h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer"
+                        className="mt-1 h-4 w-4 shrink-0 rounded accent-[var(--dd-primary)] cursor-pointer"
                       />
                     )}
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        {(doc.mime_type === "application/pdf" ||
-                          doc.mime_type ===
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-                          doc.name.toLowerCase().endsWith(".pdf") ||
-                          doc.name.toLowerCase().endsWith(".docx")) && (
-                          <Link
-                            href={`/app/revisor?documentId=${encodeURIComponent(
-                              doc.id
-                            )}${
-                              doc.matter_id
-                                ? `&matterId=${encodeURIComponent(doc.matter_id)}`
-                                : ""
-                            }`}
-                            title={
-                              doc.matter_id
-                                ? "Revisar escrito con IA usando el contexto del expediente"
-                                : "Iniciar revisión individual con IA"
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[34px]"
-                          >
-                            <FileSearch className="h-3.5 w-3.5" />
-                            <span>Revisar con IA</span>
-                          </Link>
-                        )}
-
                         <button
                           type="button"
                           onClick={() => setViewingDoc(doc)}
-                          className="text-left text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] transition-colors truncate max-w-full"
+                          className="text-left text-sm font-semibold leading-snug text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] transition-colors break-words"
                         >
                           {doc.name}
                         </button>
@@ -741,8 +716,8 @@ export function DocumentsManager({
                           <Badge tone="warning">Ya estaba subido</Badge>
                         )}
                         {doc.extracted_text.length > 0 && (
-                          <span className="text-[11px] text-[var(--dd-success)]">
-                            · Texto indexado
+                          <span className="text-[11px] font-medium text-[var(--dd-success)]">
+                            Texto indexado
                           </span>
                         )}
                       </div>
@@ -759,7 +734,7 @@ export function DocumentsManager({
                         {matterDocsHref && doc.matter_ref && (
                           <Link
                             href={matterDocsHref}
-                            className="inline-flex items-center gap-1 text-[var(--dd-text-secondary)] hover:text-[var(--dd-primary)]"
+                            className="inline-flex flex-wrap items-center gap-1 text-[var(--dd-text-secondary)] hover:text-[var(--dd-primary)] break-words"
                           >
                             <span className="font-mono font-semibold text-[var(--dd-primary)]">
                               {doc.matter_ref}
@@ -769,7 +744,7 @@ export function DocumentsManager({
                             ) : null}
                             {doc.folder && (
                               <span className="inline-flex items-center gap-1 text-[var(--dd-text-muted)]">
-                                <Folder className="h-3 w-3" />
+                                <Folder className="h-3 w-3 shrink-0" />
                                 {doc.folder}
                               </span>
                             )}
@@ -804,7 +779,7 @@ export function DocumentsManager({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 lg:border-t-0 lg:pt-0 lg:justify-end shrink-0">
                     {primaryTab === "trash" ? (
                       <>
                         <button
@@ -912,7 +887,7 @@ export function DocumentsManager({
                           onClick={() => setTrashingDoc(doc)}
                           title="Borrar documento (enviar a la papelera)"
                           aria-label={`Borrar ${doc.name}`}
-                          className="rounded-[var(--dd-radius-md)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>

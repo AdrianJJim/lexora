@@ -174,23 +174,23 @@ export function MatterHealthPanel({
       className={`rounded-[var(--dd-radius-lg)] border overflow-hidden transition-colors ${BANNER_CLASSES[diagnosis.status]}`}
     >
       {/* Cabecera siempre visible */}
-      <div className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3.5 px-4 py-4 sm:px-5 sm:py-4 md:flex-row md:items-center md:justify-between">
         <button
           type="button"
           onClick={onToggleExpanded}
           aria-expanded={expanded}
-          className="flex flex-1 items-start gap-3 text-left min-w-0"
+          className="flex flex-1 flex-col gap-2 text-left min-w-0 sm:flex-row sm:items-start sm:gap-3"
         >
-          <div className="pt-0.5 shrink-0">
+          <div className="shrink-0 sm:pt-0.5">
             <MatterHealthBadge status={diagnosis.status} />
           </div>
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0 space-y-1">
             <p
-              className={`text-sm font-semibold leading-snug ${TITLE_ACCENT[diagnosis.status]}`}
+              className={`text-sm font-semibold leading-snug break-words ${TITLE_ACCENT[diagnosis.status]}`}
             >
               {diagnosis.summary}
             </p>
-            <p className="text-xs text-[var(--dd-text-secondary)] tabular-nums">
+            <p className="text-xs leading-relaxed text-[var(--dd-text-secondary)] tabular-nums break-words">
               Última actividad:{" "}
               {formatShortDate(diagnosis.lastActivity.dateIso)}
               {diagnosis.lastActivity.daysAgo > 0
@@ -212,7 +212,7 @@ export function MatterHealthPanel({
           </div>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center shrink-0">
           {diagnosis.isActive && (
             <button
               type="button"
@@ -222,7 +222,7 @@ export function MatterHealthPanel({
                 void handleAnalyzeWithLexor();
               }}
               aria-busy={aiLoading}
-              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] transition-colors hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] min-h-[36px]"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] transition-colors hover:bg-[var(--dd-primary)] hover:text-[var(--dd-text-on-primary)] min-h-[40px] sm:min-h-[36px]"
             >
               {aiLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -240,7 +240,7 @@ export function MatterHealthPanel({
           <button
             type="button"
             onClick={onToggleExpanded}
-            className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[36px]"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] sm:min-h-[36px]"
           >
             <span>{expanded ? "Ocultar diagnóstico" : "Ver diagnóstico"}</span>
             {expanded ? (
@@ -254,7 +254,7 @@ export function MatterHealthPanel({
 
       {/* Cuerpo desplegable detallado */}
       {expanded && (
-        <div className="border-t border-[var(--dd-border-subtle)] bg-[var(--dd-surface)] p-5 space-y-5">
+        <div className="border-t border-[var(--dd-border-subtle)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-5">
           {/* Bloque Lexor IA (si está cargando, error o disponible) */}
           {aiError && (
             <div
@@ -410,7 +410,7 @@ export function MatterHealthPanel({
           {/* Grid principal: Motivos + Próximas actuaciones / Última actividad */}
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Motivos del estado */}
-            <div className="space-y-2.5 lg:col-span-6">
+            <div className="min-w-0 space-y-2.5 lg:col-span-6">
               <div className="flex items-center gap-2">
                 <AlertTriangle
                   className="h-4 w-4 text-[var(--dd-primary)]"
@@ -439,11 +439,11 @@ export function MatterHealthPanel({
                   </div>
                 </div>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {diagnosis.issues.map((issue) => (
                     <li
                       key={issue.id}
-                      className="flex flex-col gap-2 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-3 rounded-[var(--dd-radius-md)] border border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span
@@ -453,10 +453,10 @@ export function MatterHealthPanel({
                           )}`}
                         />
                         <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs font-semibold text-[var(--dd-text-primary)]">
+                          <p className="text-xs font-semibold text-[var(--dd-text-primary)] break-words">
                             {issue.title}
                           </p>
-                          <p className="text-xs text-[var(--dd-text-secondary)]">
+                          <p className="text-xs text-[var(--dd-text-secondary)] leading-relaxed break-words">
                             {issue.detail}
                           </p>
                         </div>
@@ -470,7 +470,7 @@ export function MatterHealthPanel({
                             issue.recordId
                           )
                         }
-                        className="inline-flex shrink-0 items-center gap-1 self-end sm:self-center rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)]"
+                        className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3 py-2 sm:py-1.5 text-xs sm:text-[11px] font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[38px] sm:min-h-0"
                       >
                         <span>{issue.actionLabel}</span>
                         <ArrowRight className="h-3 w-3" />
@@ -482,7 +482,7 @@ export function MatterHealthPanel({
             </div>
 
             {/* Próximas actuaciones + Última actividad */}
-            <div className="space-y-4 lg:col-span-6">
+            <div className="min-w-0 space-y-4 lg:col-span-6">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -518,9 +518,9 @@ export function MatterHealthPanel({
                       return (
                         <li
                           key={item.id}
-                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                          className="flex flex-col gap-2.5 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                         >
-                          <div className="min-w-0 space-y-0.5">
+                          <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Badge
                                 tone={
@@ -545,7 +545,7 @@ export function MatterHealthPanel({
                                     ? onGoToTab("documentos")
                                     : onConsultDeadline(item.recordId)
                                 }
-                                className="truncate font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] text-left"
+                                className="font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] text-left break-words"
                               >
                                 {item.title}
                               </button>
@@ -674,11 +674,11 @@ export function MatterHealthPanel({
               )}
 
               {/* Barra compacta de acciones rápidas reutilizando herramientas de Lexora */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="grid grid-cols-1 gap-2 pt-1 sm:flex sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={() => onCreateTask()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                  className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                 >
                   <Plus className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                   <span>Crear tarea</span>
@@ -687,7 +687,7 @@ export function MatterHealthPanel({
                 <button
                   type="button"
                   onClick={onRequestDocument}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                  className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                 >
                   <FilePlus2 className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                   <span>Solicitar documentación</span>
@@ -697,7 +697,7 @@ export function MatterHealthPanel({
                   <button
                     type="button"
                     onClick={() => onContactClient()}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                    className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                   >
                     <MessageSquare className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                     <span>Contactar con el cliente</span>
@@ -707,7 +707,7 @@ export function MatterHealthPanel({
                 <button
                   type="button"
                   onClick={onLogActivity}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                  className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                 >
                   <History className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                   <span>Registrar actuación</span>
@@ -716,7 +716,7 @@ export function MatterHealthPanel({
                 <button
                   type="button"
                   onClick={() => onConsultDeadline()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                  className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                 >
                   <CalendarClock className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                   <span>Consultar plazo</span>
@@ -726,7 +726,7 @@ export function MatterHealthPanel({
                   <button
                     type="button"
                     onClick={onViewDocuments}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                    className="inline-flex w-full sm:w-auto items-center justify-center sm:justify-start gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                   >
                     <FileText className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
                     <span>Ver documento</span>

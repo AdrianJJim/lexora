@@ -107,7 +107,7 @@ export function DashboardHealthSection({
       className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] overflow-hidden"
     >
       {/* Cabecera compacta + métricas del semáforo */}
-      <div className="border-b border-[var(--dd-border-subtle)] px-5 py-4 space-y-4">
+      <div className="border-b border-[var(--dd-border-subtle)] px-4 py-4 sm:px-5 sm:py-4 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <Activity
@@ -338,21 +338,23 @@ export function DashboardHealthSection({
             {visibleItems.map((item) => (
               <li
                 key={item.matterId}
-                className="flex flex-col gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--dd-surface-hover)]/45 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 px-4 py-4 sm:px-5 transition-colors hover:bg-[var(--dd-surface-hover)]/45 md:flex-row md:items-center md:justify-between"
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  {/* Línea 1: Semáforo + Ref + Título + Cliente */}
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <MatterHealthBadge status={item.status} compact />
+                <div className="min-w-0 flex-1 space-y-2">
+                  {/* Línea 1: Semáforo + Ref (arriba) y Título completo */}
+                  <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MatterHealthBadge status={item.status} compact />
+                      <Link
+                        href={`/app/expedientes/${item.matterId}`}
+                        className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums hover:underline shrink-0"
+                      >
+                        {item.referenceNumber}
+                      </Link>
+                    </div>
                     <Link
                       href={`/app/expedientes/${item.matterId}`}
-                      className="font-mono text-xs font-semibold text-[var(--dd-primary)] tabular-nums hover:underline shrink-0"
-                    >
-                      {item.referenceNumber}
-                    </Link>
-                    <Link
-                      href={`/app/expedientes/${item.matterId}`}
-                      className="truncate text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)]"
+                      className="text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] break-words"
                     >
                       {item.title}
                     </Link>
@@ -360,7 +362,7 @@ export function DashboardHealthSection({
 
                   {/* Línea 2: Motivo principal */}
                   <p
-                    className={`text-xs leading-snug ${
+                    className={`text-xs leading-relaxed break-words ${
                       item.status === "red"
                         ? "font-medium text-[var(--dd-danger)]"
                         : item.status === "yellow"
@@ -378,10 +380,10 @@ export function DashboardHealthSection({
                   </p>
 
                   {/* Línea 3: Metadatos compactos (cliente, próximo vencimiento, última actividad) */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--dd-text-muted)]">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-[var(--dd-text-muted)]">
+                    <span className="inline-flex items-center gap-1 min-w-0">
                       <User className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate max-w-[200px]">
+                      <span className="truncate max-w-[220px]">
                         {item.clientName}
                       </span>
                     </span>
@@ -414,10 +416,10 @@ export function DashboardHealthSection({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end shrink-0">
+                <div className="flex items-center sm:justify-end pt-1 md:pt-0 shrink-0">
                   <Link
                     href={`/app/expedientes/${item.matterId}`}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[36px]"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-primary-border)] hover:text-[var(--dd-primary)] min-h-[40px] sm:min-h-[36px]"
                   >
                     <span>Ver expediente</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

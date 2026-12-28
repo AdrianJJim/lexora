@@ -538,8 +538,8 @@ export function MatterDocumentsExplorer({
       </div>
 
       {/* Barra de búsqueda dentro del asunto + Orden */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)]/40 px-5 py-3">
-        <div className="relative flex-1 min-w-[240px] max-w-[440px]">
+      <div className="flex flex-col gap-2.5 border-b border-[var(--dd-border-subtle)] bg-[var(--dd-surface-raised)]/40 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-[220px] sm:max-w-[440px]">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dd-text-muted)]"
             aria-hidden="true"
@@ -1040,7 +1040,7 @@ export function MatterDocumentsExplorer({
                   setDragDocId(null);
                   setDragOverFolderKey(null);
                 }}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--dd-surface-hover)]/50"
+                className="flex flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between hover:bg-[var(--dd-surface-hover)]/50"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <input
@@ -1048,14 +1048,14 @@ export function MatterDocumentsExplorer({
                     checked={checked}
                     onChange={() => toggleDocSelection(doc.id)}
                     aria-label={`Seleccionar ${doc.name}`}
-                    className="mt-1 h-4 w-4 rounded accent-[var(--dd-primary)] cursor-pointer"
+                    className="mt-1 h-4 w-4 shrink-0 rounded accent-[var(--dd-primary)] cursor-pointer"
                   />
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onOpenViewer(doc)}
-                        className="text-left text-sm font-semibold text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)]"
+                        className="text-left text-sm font-semibold leading-snug text-[var(--dd-text-primary)] hover:text-[var(--dd-primary)] break-words"
                       >
                         {doc.name}
                       </button>
@@ -1093,7 +1093,7 @@ export function MatterDocumentsExplorer({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 lg:border-t-0 lg:pt-0 lg:justify-end shrink-0">
                   <button
                     type="button"
                     disabled={togglingPortalKey === `doc-${doc.id}`}

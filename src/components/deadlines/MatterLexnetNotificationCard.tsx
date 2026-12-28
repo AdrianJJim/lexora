@@ -230,7 +230,7 @@ export function MatterLexnetNotificationCard({
   }
 
   return (
-    <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-4">
+    <section className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-4">
       <div className="flex items-start gap-2.5 border-b border-[var(--dd-border-subtle)] pb-3.5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary)]">
           <FileSearch className="h-4 w-4" aria-hidden="true" />
