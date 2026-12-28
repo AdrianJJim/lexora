@@ -837,7 +837,7 @@ export function ClientDetailView({
                         {formatBytes(doc.size_bytes)}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 sm:border-t-0 sm:pt-0 sm:justify-end shrink-0">
+                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--dd-border-subtle)] pt-3 sm:flex sm:items-center sm:justify-end sm:border-t-0 sm:pt-0 shrink-0">
                       <button
                         type="button"
                         disabled={togglingDocId === doc.id}
@@ -847,7 +847,7 @@ export function ClientDetailView({
                             ? "Visible en el portal del cliente (clic para pasar a interno)"
                             : "Solo visible para el despacho (clic para compartir con el cliente)"
                         }
-                        className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors min-h-[38px] sm:min-h-[34px] ${
+                        className={`inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border px-2.5 py-2 sm:py-1.5 text-xs font-medium whitespace-nowrap transition-colors min-h-[40px] sm:min-h-[34px] sm:min-w-[108px] ${
                           doc.shared_with_client
                             ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
                             : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
@@ -855,12 +855,12 @@ export function ClientDetailView({
                       >
                         {doc.shared_with_client ? (
                           <>
-                            <Eye className="h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5 shrink-0" />
                             <span>Compartido</span>
                           </>
                         ) : (
                           <>
-                            <Lock className="h-3.5 w-3.5" />
+                            <Lock className="h-3.5 w-3.5 shrink-0" />
                             <span>Interno</span>
                           </>
                         )}
@@ -869,9 +869,9 @@ export function ClientDetailView({
                       <button
                         type="button"
                         onClick={() => setViewingDoc(doc)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[38px] sm:min-h-[34px]"
+                        className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] sm:min-h-[34px]"
                       >
-                        <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                        <Eye className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
                         <span>Abrir</span>
                       </button>
                     </div>

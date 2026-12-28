@@ -779,121 +779,134 @@ export function DocumentsManager({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 lg:border-t-0 lg:pt-0 lg:justify-end shrink-0">
-                    {primaryTab === "trash" ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyId === doc.id}
-                          onClick={() => handleRestoreDoc(doc)}
-                          className="inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-success)] hover:bg-[var(--dd-success)] hover:text-white min-h-[34px]"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          <span>Recuperar</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPermanentDeletingDoc(doc)}
-                          aria-label={`Borrar definitivamente ${doc.name}`}
-                          className="rounded-[var(--dd-radius-md)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        {/* En la lista general se muestra la etiqueta Interno / Compartido (se cambia en el explorador del expediente) */}
-                        {matterDocsHref ? (
-                          <Link
-                            href={matterDocsHref}
-                            title="Abrir en el explorador del expediente para cambiar visibilidad"
-                            className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium min-h-[34px] ${
-                              doc.shared_with_client
-                                ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
-                                : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)]"
-                            }`}
-                          >
-                            {doc.shared_with_client ? (
-                              <>
-                                <Eye className="h-3.5 w-3.5" />
-                                <span>Compartido</span>
-                              </>
-                            ) : (
-                              <>
-                                <Lock className="h-3.5 w-3.5" />
-                                <span>Interno</span>
-                              </>
-                            )}
-                          </Link>
-                        ) : (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium min-h-[34px] ${
-                              doc.shared_with_client
-                                ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
-                                : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)]"
-                            }`}
-                          >
-                            {doc.shared_with_client ? (
-                              <>
-                                <Eye className="h-3.5 w-3.5" />
-                                <span>Compartido</span>
-                              </>
-                            ) : (
-                              <>
-                                <Lock className="h-3.5 w-3.5" />
-                                <span>Interno</span>
-                              </>
-                            )}
-                          </span>
-                        )}
+                  {primaryTab === "trash" ? (
+                    <div className="flex items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 lg:border-t-0 lg:pt-0 lg:justify-end shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === doc.id}
+                        onClick={() => handleRestoreDoc(doc)}
+                        className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-success)] hover:bg-[var(--dd-success)] hover:text-white min-h-[40px] sm:min-h-[34px]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Recuperar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPermanentDeletingDoc(doc)}
+                        aria-label={`Borrar definitivamente ${doc.name}`}
+                        className="inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (() => {
+                    const canReview =
+                      doc.mime_type === "application/pdf" ||
+                      doc.mime_type ===
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                      doc.name.toLowerCase().endsWith(".pdf") ||
+                      doc.name.toLowerCase().endsWith(".docx");
 
-                        {(doc.mime_type === "application/pdf" ||
-                          doc.mime_type ===
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-                          doc.name.toLowerCase().endsWith(".pdf") ||
-                          doc.name.toLowerCase().endsWith(".docx")) && (
-                          <Link
-                            href={`/app/revisor?documentId=${encodeURIComponent(
-                              doc.id
-                            )}${
-                              doc.matter_id
-                                ? `&matterId=${encodeURIComponent(doc.matter_id)}`
-                                : ""
-                            }`}
-                            title={
-                              doc.matter_id
-                                ? "Revisar escrito con IA usando el contexto del expediente"
-                                : "Iniciar revisión individual con IA"
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[34px]"
+                    const visibilityClasses = `inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap min-h-[36px] sm:min-h-[34px] sm:min-w-[108px] ${
+                      doc.shared_with_client
+                        ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                        : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)]"
+                    }`;
+
+                    return (
+                      <div className="grid grid-cols-[1fr_auto] items-center gap-2.5 border-t border-[var(--dd-border-subtle)] pt-3 sm:flex sm:items-center sm:justify-end sm:gap-2 lg:border-t-0 lg:pt-0 shrink-0">
+                        {/* Visibilidad: izquierda en fila 1 (móvil), 1º con ancho fijo en escritorio */}
+                        <div className="order-1 sm:order-1">
+                          {matterDocsHref ? (
+                            <Link
+                              href={matterDocsHref}
+                              title="Abrir en el explorador del expediente para cambiar visibilidad"
+                              className={visibilityClasses}
+                            >
+                              {doc.shared_with_client ? (
+                                <>
+                                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Compartido</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Interno</span>
+                                </>
+                              )}
+                            </Link>
+                          ) : (
+                            <span className={visibilityClasses}>
+                              {doc.shared_with_client ? (
+                                <>
+                                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Compartido</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Interno</span>
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Borrar: derecha en fila 1 (móvil), último en escritorio */}
+                        <div className="order-2 justify-self-end sm:order-3">
+                          <button
+                            type="button"
+                            disabled={busyId === doc.id}
+                            onClick={() => setTrashingDoc(doc)}
+                            title="Borrar documento (enviar a la papelera)"
+                            aria-label={`Borrar ${doc.name}`}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
                           >
-                            <FileSearch className="h-3.5 w-3.5" />
-                            <span>Revisar con IA</span>
-                          </Link>
-                        )}
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setViewingDoc(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[34px]"
+                        {/* Acciones principales: fila 2 simétrica en móvil, en línea en escritorio */}
+                        <div
+                          className={`order-3 col-span-2 grid gap-2 sm:order-2 sm:flex sm:items-center ${
+                            canReview ? "grid-cols-2" : "grid-cols-1"
+                          }`}
                         >
-                          <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                          <span>Abrir</span>
-                        </button>
+                          {canReview && (
+                            <Link
+                              href={`/app/revisor?documentId=${encodeURIComponent(
+                                doc.id
+                              )}${
+                                doc.matter_id
+                                  ? `&matterId=${encodeURIComponent(
+                                      doc.matter_id
+                                    )}`
+                                  : ""
+                              }`}
+                              title={
+                                doc.matter_id
+                                  ? "Revisar escrito con IA usando el contexto del expediente"
+                                  : "Iniciar revisión individual con IA"
+                              }
+                              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[40px] sm:min-h-[34px]"
+                            >
+                              <FileSearch className="h-3.5 w-3.5 shrink-0" />
+                              <span>Revisar con IA</span>
+                            </Link>
+                          )}
 
-                        <button
-                          type="button"
-                          disabled={busyId === doc.id}
-                          onClick={() => setTrashingDoc(doc)}
-                          title="Borrar documento (enviar a la papelera)"
-                          aria-label={`Borrar ${doc.name}`}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </>
-                    )}
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => setViewingDoc(doc)}
+                            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] sm:min-h-[34px]"
+                          >
+                            <Eye className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+                            <span>Abrir</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

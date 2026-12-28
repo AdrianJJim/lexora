@@ -1093,71 +1093,88 @@ export function MatterDocumentsExplorer({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-3 lg:border-t-0 lg:pt-0 lg:justify-end shrink-0">
-                  <button
-                    type="button"
-                    disabled={togglingPortalKey === `doc-${doc.id}`}
-                    onClick={() => onToggleShare(doc)}
-                    title={
-                      doc.shared_with_client
-                        ? "Compartido en el portal del cliente (clic para pasar a Interno)"
-                        : "Interno del despacho (clic para compartir con el cliente)"
-                    }
-                    className={`inline-flex items-center gap-1 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      doc.shared_with_client
-                        ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
-                        : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
-                    }`}
-                  >
-                    {doc.shared_with_client ? (
-                      <>
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Compartido</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="h-3.5 w-3.5" />
-                        <span>Interno</span>
-                      </>
-                    )}
-                  </button>
-
-                  {(doc.mime_type === "application/pdf" ||
+                {(() => {
+                  const canReview =
+                    doc.mime_type === "application/pdf" ||
                     doc.mime_type ===
                       "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
                     doc.name.toLowerCase().endsWith(".pdf") ||
-                    doc.name.toLowerCase().endsWith(".docx")) && (
-                    <Link
-                      href={`/app/revisor?documentId=${encodeURIComponent(
-                        doc.id
-                      )}&matterId=${encodeURIComponent(matterId)}`}
-                      title="Revisar escrito con IA contrastando con este expediente"
-                      className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90"
-                    >
-                      <FileSearch className="h-3.5 w-3.5" />
-                      <span>Revisar con IA</span>
-                    </Link>
-                  )}
+                    doc.name.toLowerCase().endsWith(".docx");
 
-                  <button
-                    type="button"
-                    onClick={() => onOpenViewer(doc)}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
-                  >
-                    <Eye className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                    <span>Abrir</span>
-                  </button>
+                  return (
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-2.5 border-t border-[var(--dd-border-subtle)] pt-3 sm:flex sm:items-center sm:justify-end sm:gap-2 lg:border-t-0 lg:pt-0 shrink-0">
+                      <div className="order-1 sm:order-1">
+                        <button
+                          type="button"
+                          disabled={togglingPortalKey === `doc-${doc.id}`}
+                          onClick={() => onToggleShare(doc)}
+                          title={
+                            doc.shared_with_client
+                              ? "Compartido en el portal del cliente (clic para pasar a Interno)"
+                              : "Interno del despacho (clic para compartir con el cliente)"
+                          }
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--dd-radius-md)] border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors min-h-[36px] sm:min-h-[34px] sm:min-w-[108px] ${
+                            doc.shared_with_client
+                              ? "border-[var(--dd-success-border)] bg-[var(--dd-success-soft)] text-[var(--dd-success)]"
+                              : "border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-muted)] hover:text-[var(--dd-text-primary)]"
+                          }`}
+                        >
+                          {doc.shared_with_client ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5 shrink-0" />
+                              <span>Compartido</span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="h-3.5 w-3.5 shrink-0" />
+                              <span>Interno</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setTrashingDoc(doc)}
-                    title="Borrar documento (enviar a la papelera)"
-                    aria-label={`Borrar ${doc.name}`}
-                    className="rounded-[var(--dd-radius-md)] p-2 text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                      <div className="order-2 justify-self-end sm:order-3">
+                        <button
+                          type="button"
+                          onClick={() => setTrashingDoc(doc)}
+                          title="Borrar documento (enviar a la papelera)"
+                          aria-label={`Borrar ${doc.name}`}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dd-radius-md)] text-[var(--dd-text-muted)] hover:bg-[var(--dd-danger-soft)] hover:text-[var(--dd-danger)]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div
+                        className={`order-3 col-span-2 grid gap-2 sm:order-2 sm:flex sm:items-center ${
+                          canReview ? "grid-cols-2" : "grid-cols-1"
+                        }`}
+                      >
+                        {canReview && (
+                          <Link
+                            href={`/app/revisor?documentId=${encodeURIComponent(
+                              doc.id
+                            )}&matterId=${encodeURIComponent(matterId)}`}
+                            title="Revisar escrito con IA contrastando con este expediente"
+                            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[40px] sm:min-h-[34px]"
+                          >
+                            <FileSearch className="h-3.5 w-3.5 shrink-0" />
+                            <span>Revisar con IA</span>
+                          </Link>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenViewer(doc)}
+                          className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 sm:py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[40px] sm:min-h-[34px]"
+                        >
+                          <Eye className="h-3.5 w-3.5 shrink-0 text-[var(--dd-primary)]" />
+                          <span>Abrir</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
