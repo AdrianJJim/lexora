@@ -17,6 +17,7 @@ import {
 } from "@/lib/ai/gemini";
 import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
 import { calculateProceduralDeadline } from "@/lib/legal/deadlines";
+import { validateUploadedFileSignature } from "@/lib/security/magic-bytes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -144,6 +145,23 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const signatureCheck = validateUploadedFileSignature(
+      buffer,
+      mimeType,
+      file.name
+    );
+    if (!signatureCheck.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            signatureCheck.error ??
+            "El contenido del archivo escaneado no coincide con el formato declarado.",
+        },
+        { status: 400 }
+      );
+    }
+
     const contentHash = computeSha256Hex(buffer);
     const safeName = sanitizeStorageFileName(file.name);
     const storagePath = `${user.id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeName}`;

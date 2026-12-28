@@ -26,12 +26,18 @@ import {
 
 function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const str =
+  let str =
     typeof value === "boolean"
       ? value
         ? "Sí"
         : "No"
       : String(value).replace(/\r?\n/g, " ");
+
+  // Prevención de CSV Formula Injection (CWE-1236) al abrir en Excel/LibreOffice
+  if (/^[\t\r ]*[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
+
   if (/[;"\n,]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

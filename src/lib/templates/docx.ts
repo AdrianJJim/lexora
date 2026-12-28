@@ -2,6 +2,7 @@ import { inflateRawSync } from "node:zlib";
 import { buildZipArchive, type ZipEntryInput } from "@/lib/documents/zip";
 import type { LetterheadConfig, Profile } from "@/types/database";
 import { normalizeLetterheadConfig } from "@/lib/crm/constants";
+import { fetchSafeRemoteImage } from "@/lib/security/remote-fetch-guard";
 import {
   buildTemplateVariableMap,
   extractTemplateVariables,
@@ -11,6 +12,11 @@ import {
 
 /** Tamaño máximo permitido para plantillas Word propias (.docx): 3,5 MB */
 export const MAX_TEMPLATE_DOCX_BYTES = Math.floor(3.5 * 1024 * 1024);
+
+/** Límites anti-ZIP bomb al descomprimir archivos OOXML (.docx) */
+const MAX_ZIP_ENTRIES = 250;
+const MAX_SINGLE_ENTRY_UNCOMPRESSED_BYTES = 10 * 1024 * 1024; // 10 MB por entrada
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 18 * 1024 * 1024; // 18 MB acumulados por archivo
 
 export interface ZipFileEntry {
   path: string;
@@ -43,12 +49,17 @@ export function readZipEntries(buffer: Buffer): ZipFileEntry[] {
   const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
   const centralDirOffset = buffer.readUInt32LE(eocdOffset + 16);
 
+  if (totalEntries > MAX_ZIP_ENTRIES) {
+    throw new Error("El archivo .docx contiene demasiadas entradas internas.");
+  }
+
   if (centralDirOffset >= buffer.length) {
     throw new Error("Estructura ZIP inválida en el archivo .docx.");
   }
 
   const entries: ZipFileEntry[] = [];
   let cursor = centralDirOffset;
+  let totalUncompressedBytes = 0;
 
   for (let i = 0; i < totalEntries; i++) {
     if (cursor + 46 > buffer.length) break;
@@ -58,6 +69,7 @@ export function readZipEntries(buffer: Buffer): ZipFileEntry[] {
 
     const compressionMethod = buffer.readUInt16LE(cursor + 10);
     const compressedSize = buffer.readUInt32LE(cursor + 20);
+    const declaredUncompressedSize = buffer.readUInt32LE(cursor + 24);
     const nameLen = buffer.readUInt16LE(cursor + 28);
     const extraLen = buffer.readUInt16LE(cursor + 30);
     const commentLen = buffer.readUInt16LE(cursor + 32);
@@ -71,6 +83,10 @@ export function readZipEntries(buffer: Buffer): ZipFileEntry[] {
 
     // Ignorar entradas de directorio vacías
     if (path.endsWith("/")) continue;
+
+    if (declaredUncompressedSize > MAX_SINGLE_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new Error("El archivo .docx supera el tamaño descomprimido seguro permitido.");
+    }
 
     if (
       localHeaderOffset + 30 > buffer.length ||
@@ -91,13 +107,27 @@ export function readZipEntries(buffer: Buffer): ZipFileEntry[] {
     const compressedData = buffer.subarray(dataStart, dataEnd);
     let data: Buffer;
     if (compressionMethod === 0) {
+      if (compressedData.length > MAX_SINGLE_ENTRY_UNCOMPRESSED_BYTES) {
+        throw new Error("El archivo .docx supera el tamaño descomprimido seguro permitido.");
+      }
       data = Buffer.from(compressedData);
     } else if (compressionMethod === 8) {
-      data = inflateRawSync(compressedData);
+      try {
+        data = inflateRawSync(compressedData, {
+          maxOutputLength: MAX_SINGLE_ENTRY_UNCOMPRESSED_BYTES,
+        });
+      } catch {
+        throw new Error("El archivo .docx supera el límite de descompresión seguro.");
+      }
     } else {
       throw new Error(
         `Método de compresión ZIP no soportado (${compressionMethod}) en ${path}.`
       );
+    }
+
+    totalUncompressedBytes += data.length;
+    if (totalUncompressedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error("El archivo .docx supera el límite total descomprimido permitido.");
     }
 
     entries.push({ path, data });
@@ -571,16 +601,13 @@ async function resolveLogoBuffer(
       };
     }
 
-    if (/^https?:\/\//i.test(clean)) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(clean, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) return null;
-      const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
-      const arr = await res.arrayBuffer();
-      const data = Buffer.from(arr);
-      if (data.length === 0 || data.length > 2 * 1024 * 1024) return null;
+    if (/^https:\/\//i.test(clean)) {
+      const fetched = await fetchSafeRemoteImage(clean, {
+        maxBytes: 2 * 1024 * 1024,
+        timeoutMs: 5000,
+      });
+      if (!fetched) return null;
+      const { data, contentType } = fetched;
       const isPng =
         contentType.includes("png") ||
         (data.length >= 4 && data.readUInt32BE(0) === 0x89504e47);

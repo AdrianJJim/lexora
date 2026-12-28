@@ -5,41 +5,30 @@ import {
   mapInviteReasonMessage,
   normalizeInviteCode,
 } from "@/lib/validation/portal";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS = 25;
-const rateBucket = new Map<string, { count: number; resetAt: number }>();
-
-function allowAttempt(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBucket.get(ip);
-  if (!entry || now > entry.resetAt) {
-    rateBucket.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= MAX_ATTEMPTS) return false;
-  entry.count += 1;
-  return true;
-}
-
 export async function POST(request: Request) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "anonymous";
+    const ip = extractClientIp(request);
+    const limit = checkRateLimit("verify-invite", ip, {
+      windowMs: 10 * 60 * 1000,
+      maxRequests: 25,
+    });
 
-    if (!allowAttempt(ip)) {
+    if (!limit.allowed) {
       return NextResponse.json(
         {
           ok: false,
           error:
             "Demasiados intentos seguidos comprobando códigos. Espera unos minutos antes de volver a intentarlo.",
         },
-        { status: 429 }
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
       );
     }
 

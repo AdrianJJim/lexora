@@ -17,12 +17,14 @@ export async function POST(request: Request) {
         ? normalizeInviteCode(body.inviteCode)
         : "";
 
+    const isProd = process.env.NODE_ENV === "production";
     const response = NextResponse.json({ ok: true });
 
     response.cookies.set("lexora-oauth-role", role, {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
+      secure: isProd,
       maxAge: 600,
     });
 
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
         path: "/",
         httpOnly: true,
         sameSite: "lax",
+        secure: isProd,
         maxAge: 600,
       });
     } else {
@@ -38,6 +41,7 @@ export async function POST(request: Request) {
         path: "/",
         httpOnly: true,
         sameSite: "lax",
+        secure: isProd,
         maxAge: 0,
       });
     }

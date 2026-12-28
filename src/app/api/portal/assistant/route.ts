@@ -422,7 +422,7 @@ export async function POST(request: Request) {
           const [{ data: dlData }, { data: mattersData }] = await Promise.all([
             supabase
               .from("deadlines")
-              .select("id, matter_id, title, item_type, due_date, status, notes")
+              .select("id, matter_id, title, item_type, due_date, status, notes, deleted_at")
               .order("due_date", { ascending: true }),
             supabase.from("matters").select("id, reference_number, title"),
           ]);
@@ -432,8 +432,8 @@ export async function POST(request: Request) {
               (m) => [m.id, `${m.reference_number} · ${m.title}`]
             )
           );
-          const items = ((dlData ?? []) as Deadline[]).filter((d) =>
-            onlyPending ? d.status === "pendiente" : true
+          const items = ((dlData ?? []) as Deadline[]).filter(
+            (d) => !d.deleted_at && (onlyPending ? d.status === "pendiente" : true)
           );
 
           return {

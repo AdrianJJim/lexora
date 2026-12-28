@@ -52,17 +52,161 @@ function escHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+const ALLOWED_PREVIEW_TAGS = new Set([
+  "p",
+  "br",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "sup",
+  "sub",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "li",
+  "blockquote",
+  "pre",
+  "code",
+  "hr",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "span",
+  "div",
+  "a",
+  "img",
+]);
+
+const VOID_PREVIEW_TAGS = new Set(["br", "hr", "img"]);
+
+function decodeHtmlEntitiesForSchemeCheck(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : "";
+    })
+    .replace(/&#(\d+);?/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : "";
+    })
+    .replace(/&colon;/gi, ":")
+    .replace(/&tab;/gi, "\t")
+    .replace(/&newline;/gi, "\n")
+    .replace(/&amp;/gi, "&");
+}
+
+function sanitizePreviewHref(rawValue: string): string {
+  const decoded = decodeHtmlEntitiesForSchemeCheck(rawValue)
+    .replace(/[\u0000-\u0020\u007F]+/g, "")
+    .trim();
+  if (!decoded) return "#";
+  if (decoded.startsWith("#")) return decoded;
+  if (/^(https?:|mailto:)/i.test(decoded)) {
+    return rawValue.trim();
+  }
+  return "#";
+}
+
+function sanitizePreviewImgSrc(rawValue: string): string {
+  const trimmed = rawValue.trim();
+  if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+    return trimmed.replace(/\s+/g, "");
+  }
+  return "";
+}
+
 /**
- * Saneado defensivo sobre HTML generado por mammoth antes de servirlo como preview.
+ * Saneado estricto por lista blanca sobre HTML generado por mammoth antes de
+ * servirlo como vista previa (inmune a bypasses de regex como <img/onerror>,
+ * <svg onload>, data:text/html, vbscript: o entidades HTML en esquemas).
  */
 export function sanitizePreviewHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<(iframe|object|embed|form|input|button)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(iframe|object|embed|input|link|meta|base)[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+  if (!html) return "";
+
+  // 1. Eliminar completamente bloques peligrosos junto con su contenido
+  let cleaned = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(
+      /<(script|style|iframe|object|embed|svg|math|form|noscript|template|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+      ""
+    );
+
+  // 2. Reescribir cada etiqueta manteniendo exclusivamente tags y atributos en lista blanca
+  cleaned = cleaned.replace(
+    /<\s*(\/?)\s*([a-zA-Z0-9-]+)([^>]*)>/g,
+    (_full, closingSlash: string, rawTag: string, rawAttrs: string) => {
+      const tag = rawTag.toLowerCase();
+      if (!ALLOWED_PREVIEW_TAGS.has(tag)) {
+        return "";
+      }
+
+      if (closingSlash === "/") {
+        return VOID_PREVIEW_TAGS.has(tag) ? "" : `</${tag}>`;
+      }
+
+      const safeAttrs: string[] = [];
+      const attrRegex =
+        /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+      let match: RegExpExecArray | null;
+
+      while ((match = attrRegex.exec(rawAttrs)) !== null) {
+        const attrName = match[1].toLowerCase();
+        const attrVal = match[2] ?? match[3] ?? match[4] ?? "";
+
+        // Jamás permitir manejadores de eventos ni estilos inline
+        if (attrName.startsWith("on") || attrName === "style") continue;
+
+        if (tag === "a" && attrName === "href") {
+          const safeHref = sanitizePreviewHref(attrVal);
+          safeAttrs.push(`href="${escHtml(safeHref)}"`);
+        } else if (tag === "img" && attrName === "src") {
+          const safeSrc = sanitizePreviewImgSrc(attrVal);
+          if (safeSrc) safeAttrs.push(`src="${escHtml(safeSrc)}"`);
+        } else if (tag === "img" && attrName === "alt") {
+          safeAttrs.push(`alt="${escHtml(attrVal.slice(0, 200))}"`);
+        } else if (
+          (tag === "td" || tag === "th") &&
+          (attrName === "colspan" || attrName === "rowspan")
+        ) {
+          const span = Number.parseInt(attrVal, 10);
+          if (Number.isInteger(span) && span >= 1 && span <= 50) {
+            safeAttrs.push(`${attrName}="${span}"`);
+          }
+        }
+      }
+
+      if (tag === "a") {
+        safeAttrs.push('rel="noopener noreferrer"', 'target="_blank"');
+      }
+
+      if (tag === "img" && !safeAttrs.some((a) => a.startsWith("src="))) {
+        return "";
+      }
+
+      const attrSuffix = safeAttrs.length > 0 ? ` ${safeAttrs.join(" ")}` : "";
+      return VOID_PREVIEW_TAGS.has(tag)
+        ? `<${tag}${attrSuffix} />`
+        : `<${tag}${attrSuffix}>`;
+    }
+  );
+
+  return cleaned;
 }
 
 export function buildDocumentPreviewHtml(params: {
@@ -252,7 +396,6 @@ export function buildDocumentPreviewHtml(params: {
       : `<header class="topbar">
     <h1 class="topbar-title">${safeTitle}</h1>
     <div class="topbar-actions">
-      <button type="button" class="btn" onclick="window.print()">Imprimir / PDF</button>
       <a class="btn-primary" href="${safeDownloadUrl}">Descargar archivo</a>
     </div>
   </header>`

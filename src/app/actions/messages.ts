@@ -98,6 +98,9 @@ export async function markLawyerMessagesReadAction(
   } = await supabase.auth.getUser();
 
   if (!user) return { ok: false, error: "Sesión expirada." };
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
 
   const { error } = await supabase
     .from("client_messages")

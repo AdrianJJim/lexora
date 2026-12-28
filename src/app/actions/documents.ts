@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import { formatDbError } from "@/lib/supabase/db-errors";
 import {
   NUMBERED_MATTER_FOLDERS,
@@ -47,6 +48,9 @@ async function requireVerifiedLawyer() {
   } = await supabase.auth.getUser();
 
   if (!user) return { supabase, user: null, error: "Tu sesión ha expirado." };
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { supabase, user: null, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       supabase,

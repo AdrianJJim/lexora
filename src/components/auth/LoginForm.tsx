@@ -28,6 +28,7 @@ import {
   clientInviteRegisterSchema,
   formatInviteCodeDisplay,
 } from "@/lib/validation/portal";
+import { sanitizeInternalRedirectPath } from "@/lib/security/url-guard";
 import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 
@@ -238,12 +239,16 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
         return;
       }
 
+      const secureSuffix =
+        typeof window !== "undefined" && window.location.protocol === "https:"
+          ? "; secure"
+          : "";
       if (parsed.data.rememberMe) {
-        document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
-        document.cookie = "lexora-session-alive=; path=/; max-age=0; samesite=lax";
+        document.cookie = `lexora-remember=1; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax${secureSuffix}`;
+        document.cookie = `lexora-session-alive=; path=/; max-age=0; samesite=lax${secureSuffix}`;
       } else {
-        document.cookie = `lexora-remember=0; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
-        document.cookie = "lexora-session-alive=1; path=/; samesite=lax";
+        document.cookie = `lexora-remember=0; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax${secureSuffix}`;
+        document.cookie = `lexora-session-alive=1; path=/; samesite=lax${secureSuffix}`;
       }
 
       // Resolver el rol real desde el perfil para dirigir al espacio correcto
@@ -302,13 +307,11 @@ export function LoginForm({ supabaseConfigured }: LoginFormProps) {
 
       if (actualRole === "client") {
         setStatusLabel("Abriendo tu portal...");
-        const safeClientNext = nextPath.startsWith("/portal")
-          ? nextPath
-          : "/portal";
+        const safeClientNext = sanitizeInternalRedirectPath(nextPath, "/portal");
         router.replace(safeClientNext);
       } else {
         setStatusLabel("Entrando al despacho...");
-        const safeLawyerNext = nextPath.startsWith("/app") ? nextPath : "/app";
+        const safeLawyerNext = sanitizeInternalRedirectPath(nextPath, "/app");
         router.replace(safeLawyerNext);
       }
     } catch {

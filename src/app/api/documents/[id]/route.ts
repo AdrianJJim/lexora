@@ -11,6 +11,11 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const PREVIEW_HTML_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+const PREVIEW_BINARY_CSP =
+  "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -86,6 +91,7 @@ export async function GET(
         "Content-Type": docMime,
         "Content-Disposition": buildContentDisposition("attachment", docName),
         "Content-Length": String(buffer.byteLength),
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },
     });
@@ -121,6 +127,8 @@ export async function GET(
             status: 200,
             headers: {
               "Content-Type": "text/html; charset=utf-8",
+              "Content-Security-Policy": PREVIEW_HTML_CSP,
+              "X-Content-Type-Options": "nosniff",
               "Cache-Control": "no-store",
             },
           }
@@ -134,6 +142,8 @@ export async function GET(
           "Content-Type": isPdf ? "application/pdf" : docMime,
           "Content-Disposition": buildContentDisposition("inline", docName),
           "Content-Length": String(buffer.byteLength),
+          "Content-Security-Policy": PREVIEW_BINARY_CSP,
+          "X-Content-Type-Options": "nosniff",
           "Cache-Control": "no-store",
         },
       });
@@ -172,6 +182,8 @@ export async function GET(
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": PREVIEW_HTML_CSP,
+          "X-Content-Type-Options": "nosniff",
           "Cache-Control": "no-store",
         },
       });
@@ -189,6 +201,8 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": PREVIEW_HTML_CSP,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },
     });

@@ -1,12 +1,32 @@
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    const clientIp = extractClientIp(request);
+    const limit = checkRateLimit("portal-sign", clientIp, {
+      windowMs: 10 * 60 * 1000,
+      maxRequests: 15,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Demasiados intentos de firma seguidos. Espera unos minutos antes de intentarlo de nuevo.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = (await request.json()) as {
       token?: string;
       signerName?: string;
@@ -112,11 +132,8 @@ export async function POST(request: Request) {
       .update(canonicalPayload, "utf8")
       .digest("hex");
 
-    const forwarded = request.headers.get("x-forwarded-for");
     const signerIp =
-      forwarded?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip")?.trim() ||
-      "ip-no-disponible";
+      clientIp !== "anonymous" ? clientIp : "ip-no-disponible";
     const signerUserAgent = (
       request.headers.get("user-agent") || "navegador-desconocido"
     ).slice(0, 400);

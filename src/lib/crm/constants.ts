@@ -1,3 +1,4 @@
+import { sanitizeSafeImageUrl } from "@/lib/security/url-guard";
 import type {
   ActivityType,
   ClientStatus,
@@ -269,11 +270,10 @@ export function normalizeLetterheadConfig(
       : DEFAULT_LETTERHEAD_CONFIG.line_spacing;
 
   return {
-    logo_url: typeof raw?.logo_url === "string" ? raw.logo_url.trim() : "",
-    secondary_logo_url:
-      typeof raw?.secondary_logo_url === "string"
-        ? raw.secondary_logo_url.trim()
-        : "",
+    logo_url: sanitizeSafeImageUrl(raw?.logo_url, { allowDataUri: true }),
+    secondary_logo_url: sanitizeSafeImageUrl(raw?.secondary_logo_url, {
+      allowDataUri: true,
+    }),
     logo_position: position,
     logo_width_px: logoWidth,
     header_text:

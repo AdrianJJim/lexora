@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,8 +9,23 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  const ip = extractClientIp(request);
+  const limit = checkRateLimit("portal-connector", ip, {
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 60,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Demasiadas consultas seguidas al conector." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
   const { token } = await context.params;
-  if (!token || token.length < 16) {
+  if (!token || token.length < 24) {
     return NextResponse.json(
       { ok: false, error: "Token de conector no válido." },
       { status: 404 }

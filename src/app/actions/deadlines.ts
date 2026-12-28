@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import { formatDbError } from "@/lib/supabase/db-errors";
 import {
   deadlineSchema,
@@ -29,6 +30,9 @@ export async function createDeadlineAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
   if (!user.email_confirmed_at) {
     return {
@@ -97,6 +101,9 @@ export async function updateDeadlineAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       ok: false,
@@ -154,6 +161,9 @@ export async function toggleDeadlineStatusAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       ok: false,
@@ -198,6 +208,9 @@ export async function deleteDeadlineAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
   if (!user.email_confirmed_at) {
     return {
@@ -262,6 +275,9 @@ export async function restoreDeadlineAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       ok: false,
@@ -302,6 +318,9 @@ export async function permanentlyDeleteDeadlineAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       ok: false,
@@ -338,6 +357,9 @@ export async function emptyDeadlinesTrashAction(): Promise<CrmActionResult> {
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
   if (!user.email_confirmed_at) {
     return {

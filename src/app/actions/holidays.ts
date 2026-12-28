@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getUserRole } from "@/lib/supabase/auth-cache";
 import { formatDbError } from "@/lib/supabase/db-errors";
 import {
   deadlineReminderConfigSchema,
@@ -32,6 +33,9 @@ export async function addFirmHolidayAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
   if (!user.email_confirmed_at) {
     return {
@@ -83,6 +87,9 @@ export async function deleteFirmHolidayAction(
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
   }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
+  }
   if (!user.email_confirmed_at) {
     return {
       ok: false,
@@ -123,6 +130,9 @@ export async function updateFirmCommunityAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
 
   const { error } = await supabase
@@ -168,6 +178,9 @@ export async function updateDeadlineRemindersAction(
 
   if (!user) {
     return { ok: false, error: "Tu sesión ha expirado." };
+  }
+  if ((await getUserRole(supabase, user.id)) !== "lawyer") {
+    return { ok: false, error: "Acción reservada al despacho." };
   }
 
   const { error } = await supabase

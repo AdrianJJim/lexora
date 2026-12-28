@@ -5,15 +5,31 @@ import {
   generateSimplePdfBuffer,
   SIGNATURE_DOC_TYPE_LABELS,
 } from "@/lib/portal/portal-tools";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import type { SignatureDocType } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  const ip = extractClientIp(request);
+  const limit = checkRateLimit("portal-sign-pdf", ip, {
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 30,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Demasiadas peticiones seguidas." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
   const { token } = await context.params;
   const supabase = await createServerSupabaseClient();
 

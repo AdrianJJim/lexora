@@ -15,6 +15,7 @@ import {
   isAiConfigured,
 } from "@/lib/ai/gemini";
 import { documentCategorySchema } from "@/lib/validation/crm";
+import { validateUploadedFileSignature } from "@/lib/security/magic-bytes";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -154,6 +155,24 @@ export async function POST(request: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+
+    const signatureCheck = validateUploadedFileSignature(
+      buffer,
+      mimeType,
+      file.name
+    );
+    if (!signatureCheck.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            signatureCheck.error ??
+            "El contenido del archivo no coincide con el formato declarado.",
+        },
+        { status: 400 }
+      );
+    }
+
     const contentHash = computeSha256Hex(buffer);
 
     // Detectar si ese mismo archivo ya estaba subido (hash SHA-256 idéntico)

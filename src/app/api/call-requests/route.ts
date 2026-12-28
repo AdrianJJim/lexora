@@ -2,9 +2,29 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { callRequestSchema } from "@/lib/validation/auth";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const ip = extractClientIp(request);
+    const limit = checkRateLimit("call-requests", ip, {
+      windowMs: 15 * 60 * 1000,
+      maxRequests: 10,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Has enviado demasiadas solicitudes seguidas. Espera unos minutos antes de volver a intentarlo.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parsed = callRequestSchema.safeParse(body);
 

@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getUserRole } from "@/lib/supabase/auth-cache";
+import { sanitizeInternalRedirectPath } from "@/lib/security/url-guard";
+
+const IS_PROD = process.env.NODE_ENV === "production";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -13,8 +16,31 @@ export async function GET(request: Request) {
   const isRecovery = next === "/reset-password" || type === "recovery";
 
   const clearOauthCookies = (res: NextResponse) => {
-    res.cookies.set("lexora-oauth-role", "", { path: "/", maxAge: 0 });
-    res.cookies.set("lexora-oauth-invite", "", { path: "/", maxAge: 0 });
+    res.cookies.set("lexora-oauth-role", "", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: IS_PROD,
+      maxAge: 0,
+    });
+    res.cookies.set("lexora-oauth-invite", "", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: IS_PROD,
+      maxAge: 0,
+    });
+    return res;
+  };
+
+  const setRememberCookie = (res: NextResponse) => {
+    res.cookies.set("lexora-remember", "1", {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      secure: IS_PROD,
+      maxAge: 60 * 60 * 24 * 30,
+    });
     return res;
   };
 
@@ -55,13 +81,9 @@ export async function GET(request: Request) {
 
   // Flujo de recuperación de contraseña (válido tanto para abogados como para clientes)
   if (isRecovery) {
-    const recoveryRes = NextResponse.redirect(`${origin}/reset-password`);
-    recoveryRes.cookies.set("lexora-remember", "1", {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    const recoveryRes = setRememberCookie(
+      NextResponse.redirect(`${origin}/reset-password`)
+    );
     return clearOauthCookies(recoveryRes);
   }
 
@@ -91,26 +113,18 @@ export async function GET(request: Request) {
 
       // Si es cliente nuevo sin vincular todavía, fijar rol cliente y mandarlo a /portal para que reintroduzca el código
       await supabase.rpc("ensure_pending_client_role");
-      const portalFallback = NextResponse.redirect(
-        `${origin}/portal?invite_error=${encodeURIComponent(reason)}`
+      const portalFallback = setRememberCookie(
+        NextResponse.redirect(
+          `${origin}/portal?invite_error=${encodeURIComponent(reason)}`
+        )
       );
-      portalFallback.cookies.set("lexora-remember", "1", {
-        path: "/",
-        httpOnly: false,
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 30,
-      });
       return clearOauthCookies(portalFallback);
     }
 
     await supabase.auth.updateUser({ data: { role: "client" } });
-    const okClientRes = NextResponse.redirect(`${origin}/portal`);
-    okClientRes.cookies.set("lexora-remember", "1", {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    const okClientRes = setRememberCookie(
+      NextResponse.redirect(`${origin}/portal`)
+    );
     return clearOauthCookies(okClientRes);
   }
 
@@ -134,13 +148,9 @@ export async function GET(request: Request) {
     }
 
     await supabase.auth.updateUser({ data: { role: "client" } });
-    const clientPortalRes = NextResponse.redirect(`${origin}/portal`);
-    clientPortalRes.cookies.set("lexora-remember", "1", {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    const clientPortalRes = setRememberCookie(
+      NextResponse.redirect(`${origin}/portal`)
+    );
     return clearOauthCookies(clientPortalRes);
   }
 
@@ -154,17 +164,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const defaultDest = role === "client" ? "/portal" : "/app";
   const allowedPrefix = role === "client" ? "/portal" : "/app";
-  const safeNext =
-    next && next.startsWith(allowedPrefix) ? next : defaultDest;
+  const safeNext = sanitizeInternalRedirectPath(next, allowedPrefix);
 
-  const response = NextResponse.redirect(`${origin}${safeNext}`);
-  response.cookies.set("lexora-remember", "1", {
-    path: "/",
-    httpOnly: false,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  const response = setRememberCookie(
+    NextResponse.redirect(`${origin}${safeNext}`)
+  );
   return clearOauthCookies(response);
 }

@@ -7,29 +7,11 @@ import {
   mapAiError,
 } from "@/lib/ai/gemini";
 import { getAiLanguageDirective, getRequestLocale } from "@/lib/i18n/locale";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
-
-// Límite ligero en memoria por IP para proteger la cuota pública en la landing
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_REQUESTS = 25;
-const rateBucket = new Map<string, { count: number; resetAt: number }>();
-
-function checkPublicRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBucket.get(ip);
-  if (!entry || now > entry.resetAt) {
-    rateBucket.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= RATE_MAX_REQUESTS) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
-}
 
 const PUBLIC_LEXOR_INSTRUCTION = `Eres Lexor, el asistente IA de bienvenida en la página pública de Lexora (CRM jurídico inteligente para pequeños despachos de abogados en España).
 El visitante TODAVÍA NO ha iniciado sesión.
@@ -56,19 +38,23 @@ interface PublicHistoryItem {
 
 export async function POST(request: Request) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "anonymous";
+    const ip = extractClientIp(request);
+    const limit = checkRateLimit("public-chat", ip, {
+      windowMs: 10 * 60 * 1000,
+      maxRequests: 25,
+    });
 
-    if (!checkPublicRateLimit(ip)) {
+    if (!limit.allowed) {
       return NextResponse.json(
         {
           ok: false,
           error:
             "Has realizado varias consultas seguidas. Espera unos minutos o crea tu cuenta para usar Lexor dentro de tu despacho.",
         },
-        { status: 429 }
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
       );
     }
 

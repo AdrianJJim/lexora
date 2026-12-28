@@ -7,6 +7,7 @@ import {
   changePasswordSchema,
   profileUpdateSchema,
 } from "@/lib/validation/auth";
+import { sanitizeSafeImageUrl } from "@/lib/security/url-guard";
 
 export interface ActionResult {
   ok: boolean;
@@ -146,6 +147,18 @@ export async function updateProfileAction(input: {
 export async function updateAvatarUrlAction(
   avatarUrl: string
 ): Promise<ActionResult> {
+  const rawAvatar = typeof avatarUrl === "string" ? avatarUrl.trim() : "";
+  const safeAvatarUrl = rawAvatar
+    ? sanitizeSafeImageUrl(rawAvatar, { allowDataUri: false, maxUrlLength: 2048 })
+    : "";
+
+  if (rawAvatar && !safeAvatarUrl) {
+    return {
+      ok: false,
+      error: "La URL de la foto de perfil no es válida o utiliza un protocolo no seguro.",
+    };
+  }
+
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -157,7 +170,7 @@ export async function updateAvatarUrlAction(
 
   const { error } = await supabase
     .from("profiles")
-    .update({ avatar_url: avatarUrl })
+    .update({ avatar_url: safeAvatarUrl })
     .eq("id", user.id);
 
   if (error) {
@@ -168,14 +181,16 @@ export async function updateAvatarUrlAction(
   }
 
   await supabase.auth.updateUser({
-    data: { avatar_url: avatarUrl },
+    data: { avatar_url: safeAvatarUrl },
   });
 
   revalidatePath("/app", "layout");
   revalidatePath("/app/perfil");
+  revalidatePath("/portal", "layout");
+  revalidatePath("/portal/perfil");
   return {
     ok: true,
-    message: avatarUrl
+    message: safeAvatarUrl
       ? "Foto de perfil actualizada."
       : "Foto de perfil eliminada.",
   };
