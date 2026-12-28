@@ -532,3 +532,89 @@ export interface Deadline {
   created_at: string;
   updated_at: string;
 }
+
+export type DocumentReviewType =
+  | "completa"
+  | "datos_coherencia"
+  | "redaccion_ortografia"
+  | "anexos_documentacion";
+
+export type DocumentReviewSeverity = "critico" | "advertencia" | "info";
+
+export type DocumentReviewCategory =
+  | "datos_identificativos"
+  | "coherencia_contenido"
+  | "cronologia_fechas"
+  | "cantidades_economicas"
+  | "anexos_documentacion"
+  | "redaccion_ortografia"
+  | "referencias_juridicas";
+
+export type DocumentReviewIssueStatus =
+  | "pendiente"
+  | "revisada"
+  | "resuelta"
+  | "descartada";
+
+export type DocumentReviewOverallStatus =
+  | "sin_incidencias"
+  | "listo_con_reservas"
+  | "requiere_revision"
+  | "critico"
+  | "error";
+
+export interface DocumentReviewIssue {
+  id: string;
+  severity: DocumentReviewSeverity;
+  category: DocumentReviewCategory;
+  title: string;
+  description: string;
+  excerpt: string;
+  page: number;
+  location_hint: string;
+  detection_reason: string;
+  source_reference: string | null;
+  suggested_fix: string;
+  status: DocumentReviewIssueStatus;
+  proposed_correction?: string | null;
+  accepted_correction?: string | null;
+  engine: "determinista" | "ia" | "mixto";
+  legal_verification_pending?: boolean;
+}
+
+export interface DocumentReviewStats {
+  total: number;
+  critical: number;
+  warning: number;
+  info: number;
+  pending: number;
+  reviewed: number;
+  resolved: number;
+  dismissed: number;
+}
+
+export interface DocumentReviewRecord {
+  id: string;
+  user_id: string;
+  document_id: string;
+  matter_id: string | null;
+  document_name: string;
+  document_version_hash: string;
+  review_type: DocumentReviewType;
+  status: "completed" | "failed";
+  overall_status: DocumentReviewOverallStatus;
+  context_used: boolean;
+  source_document_ids: string[];
+  page_count: number;
+  ocr_used: boolean;
+  privacy_mode: string;
+  privacy_summary: string;
+  model_used: string;
+  summary: string;
+  stats: DocumentReviewStats;
+  issues: DocumentReviewIssue[];
+  error_message: string;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+}

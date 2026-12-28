@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   FileCheck2,
+  FileSearch,
   FileText,
   Loader2,
   Printer,
@@ -231,6 +232,28 @@ export function MatterMemoryAndDraftsTab({
 
   return (
     <div className="space-y-8">
+      {/* Acceso rápido al Revisor inteligente de escritos con contexto del expediente */}
+      <div className="flex flex-col gap-3 rounded-[var(--dd-radius-lg)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)]/50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <FileSearch className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dd-primary)]" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[var(--dd-text-primary)]">
+              Revisor inteligente de escritos
+            </p>
+            <p className="text-xs text-[var(--dd-text-secondary)]">
+              Contrasta demandas, contestaciones o recursos de {matter.reference_number} con la memoria del expediente, partes, fechas, cuantías y anexos antes de presentarlos.
+            </p>
+          </div>
+        </div>
+        <Link
+          href={`/app/revisor?matterId=${encodeURIComponent(matter.id)}`}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--dd-text-on-primary)] hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+        >
+          <FileSearch className="h-3.5 w-3.5" />
+          <span>Revisar escrito con IA</span>
+        </Link>
+      </div>
+
       {/* Bloque superior: Memoria del expediente (izq) + Escritos desde plantilla (der) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Memoria del expediente */}
@@ -502,6 +525,15 @@ export function MatterMemoryAndDraftsTab({
                     <span>Abrir</span>
                   </button>
                 )}
+                <Link
+                  href={`/app/revisor?documentId=${encodeURIComponent(
+                    generatedDoc.document.id
+                  )}&matterId=${encodeURIComponent(matter.id)}`}
+                  className="inline-flex items-center gap-1 rounded-[var(--dd-radius-sm)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90"
+                >
+                  <FileSearch className="h-3.5 w-3.5" />
+                  <span>Revisar escrito con IA</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => {

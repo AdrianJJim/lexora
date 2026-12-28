@@ -117,7 +117,7 @@ describe("mapAiError y resiliencia de modelos Gemini", () => {
 });
 
 describe("herramientas del Asistente IA de Lexora", () => {
-  it("declara las 29 herramientas con etiqueta legible en español", () => {
+  it("declara las 30 herramientas con etiqueta legible en español", () => {
     const names = LEXORA_TOOL_DECLARATIONS.map((d) => d.name);
     expect(names).toEqual([
       "listar_clientes",
@@ -149,6 +149,7 @@ describe("herramientas del Asistente IA de Lexora", () => {
       "gestionar_portal_cliente",
       "compartir_en_portal",
       "consultar_salud_expedientes",
+      "consultar_revisiones_escritos",
     ]);
 
     for (const name of names) {

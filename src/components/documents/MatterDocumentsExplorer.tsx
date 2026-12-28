@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Download,
   Eye,
+  FileSearch,
   Folder,
   FolderInput,
   FolderPlus,
@@ -431,6 +433,14 @@ export function MatterDocumentsExplorer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/app/revisor?matterId=${encodeURIComponent(matterId)}`}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[34px]"
+          >
+            <FileSearch className="h-3.5 w-3.5 shrink-0" />
+            <span>Revisar escrito con IA</span>
+          </Link>
+
           <button
             type="button"
             disabled={currentDepth >= MAX_FOLDER_DEPTH}
@@ -1111,6 +1121,23 @@ export function MatterDocumentsExplorer({
                       </>
                     )}
                   </button>
+
+                  {(doc.mime_type === "application/pdf" ||
+                    doc.mime_type ===
+                      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                    doc.name.toLowerCase().endsWith(".pdf") ||
+                    doc.name.toLowerCase().endsWith(".docx")) && (
+                    <Link
+                      href={`/app/revisor?documentId=${encodeURIComponent(
+                        doc.id
+                      )}&matterId=${encodeURIComponent(matterId)}`}
+                      title="Revisar escrito con IA contrastando con este expediente"
+                      className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90"
+                    >
+                      <FileSearch className="h-3.5 w-3.5" />
+                      <span>Revisar con IA</span>
+                    </Link>
+                  )}
 
                   <button
                     type="button"

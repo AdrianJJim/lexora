@@ -8,6 +8,7 @@ import {
   Clock,
   Contact2,
   FileCode2,
+  FileSearch,
   FileText,
   Home,
   Loader2,
@@ -67,6 +68,7 @@ const NAV_GROUPS: NavGroup[] = [
         indent: true,
       },
       { label: "Documentos", href: "/app/documentos", icon: FileText },
+      { label: "Revisor de escritos", href: "/app/revisor", icon: FileSearch, indent: true },
       { label: "Escáner", href: "/app/escaner", icon: ScanLine, indent: true },
     ],
   },
@@ -106,6 +108,7 @@ function getSectionTitle(pathname: string): string {
   if (pathname.startsWith("/app/expedientes")) return "Expedientes";
   if (pathname.startsWith("/app/plantillas")) return "Plantillas de escritos";
   if (pathname.startsWith("/app/documentos")) return "Documentos";
+  if (pathname.startsWith("/app/revisor")) return "Revisor de escritos";
   if (pathname.startsWith("/app/escaner")) return "Escáner";
   if (pathname.startsWith("/app/plazos")) return "Plazos y tareas";
   if (pathname.startsWith("/app/mensajes")) return "Mensajes de clientes";

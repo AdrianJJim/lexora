@@ -7,6 +7,7 @@ import {
   Archive,
   ArrowUpDown,
   Eye,
+  FileSearch,
   FileText,
   Folder,
   HardDrive,
@@ -344,6 +345,14 @@ export function DocumentsManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+          <Link
+            href="/app/revisor"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[42px]"
+          >
+            <FileSearch className="h-4 w-4 shrink-0" />
+            <span>Revisar escrito con IA</span>
+          </Link>
+
           <Link
             href="/app/escaner"
             className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[42px]"
@@ -695,6 +704,31 @@ export function DocumentsManager({
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        {(doc.mime_type === "application/pdf" ||
+                          doc.mime_type ===
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                          doc.name.toLowerCase().endsWith(".pdf") ||
+                          doc.name.toLowerCase().endsWith(".docx")) && (
+                          <Link
+                            href={`/app/revisor?documentId=${encodeURIComponent(
+                              doc.id
+                            )}${
+                              doc.matter_id
+                                ? `&matterId=${encodeURIComponent(doc.matter_id)}`
+                                : ""
+                            }`}
+                            title={
+                              doc.matter_id
+                                ? "Revisar escrito con IA usando el contexto del expediente"
+                                : "Iniciar revisión individual con IA"
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[34px]"
+                          >
+                            <FileSearch className="h-3.5 w-3.5" />
+                            <span>Revisar con IA</span>
+                          </Link>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => setViewingDoc(doc)}
@@ -836,6 +870,31 @@ export function DocumentsManager({
                               </>
                             )}
                           </span>
+                        )}
+
+                        {(doc.mime_type === "application/pdf" ||
+                          doc.mime_type ===
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                          doc.name.toLowerCase().endsWith(".pdf") ||
+                          doc.name.toLowerCase().endsWith(".docx")) && (
+                          <Link
+                            href={`/app/revisor?documentId=${encodeURIComponent(
+                              doc.id
+                            )}${
+                              doc.matter_id
+                                ? `&matterId=${encodeURIComponent(doc.matter_id)}`
+                                : ""
+                            }`}
+                            title={
+                              doc.matter_id
+                                ? "Revisar escrito con IA usando el contexto del expediente"
+                                : "Iniciar revisión individual con IA"
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[34px]"
+                          >
+                            <FileSearch className="h-3.5 w-3.5" />
+                            <span>Revisar con IA</span>
+                          </Link>
                         )}
 
                         <button

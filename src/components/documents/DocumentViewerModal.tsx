@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -9,6 +10,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileSearch,
   FileText,
   Loader2,
   Printer,
@@ -339,6 +341,21 @@ export function DocumentViewerModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {allowAiAnalysis && (isPdf || isDocx) && (
+              <Link
+                href={`/app/revisor?documentId=${encodeURIComponent(doc.id)}${
+                  doc.matter_id
+                    ? `&matterId=${encodeURIComponent(doc.matter_id)}`
+                    : ""
+                }`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--dd-primary-text-on-soft)] hover:opacity-90 min-h-[36px]"
+              >
+                <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Revisar escrito con IA</span>
+              </Link>
+            )}
+
             {allowAiAnalysis && (
               <button
                 type="button"

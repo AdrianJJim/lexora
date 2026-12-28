@@ -123,6 +123,7 @@ export const LEXORA_TOOL_LABELS: Record<string, string> = {
   gestionar_portal_cliente: "Gestionar acceso al portal del cliente",
   compartir_en_portal: "Compartir documento o actuación en el portal",
   consultar_salud_expedientes: "Diagnosticar salud de expedientes",
+  consultar_revisiones_escritos: "Consultar revisiones de escritos",
 };
 
 export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -1109,6 +1110,32 @@ export const LEXORA_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           type: Type.STRING,
           description:
             "Filtro opcional para diagnóstico global: todos, urgentes (red), atencion (yellow) o en_orden (green).",
+        },
+      },
+    },
+  },
+  {
+    name: "consultar_revisiones_escritos",
+    description:
+      "Consulta el historial y detalle de informes del «Revisor inteligente de escritos» de un expediente, documento o revisión concreta. Permite explicar incidencias, citar los fragmentos detectados y fuentes de contraste, y resumir problemas críticos. Solo lectura.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        review_id: {
+          type: Type.STRING,
+          description: "UUID de una revisión concreta para obtener sus incidencias completas.",
+        },
+        matter_id: {
+          type: Type.STRING,
+          description: "UUID del expediente para consultar sus revisiones de escritos.",
+        },
+        reference_number: {
+          type: Type.STRING,
+          description: "Número de referencia del expediente (ej. 2026/0011).",
+        },
+        document_id: {
+          type: Type.STRING,
+          description: "UUID de un documento específico para ver sus revisiones.",
         },
       },
     },
@@ -4650,6 +4677,128 @@ export async function executeLexoraTool(
             name,
             label,
             summary: `${portfolio.redCount} urgentes · ${portfolio.yellowCount} atención · ${portfolio.greenCount} en orden`,
+            ok: true,
+          },
+        };
+      }
+
+      case "consultar_revisiones_escritos": {
+        const reviewId = String(args.review_id ?? "").trim();
+        const rawMatterId = String(args.matter_id ?? "").trim();
+        const rawRef = String(args.reference_number ?? "").trim();
+        const rawDocId = String(args.document_id ?? "").trim();
+
+        if (reviewId) {
+          const { data: rev, error: revErr } = await supabase
+            .from("document_reviews")
+            .select("*")
+            .eq("id", reviewId)
+            .eq("user_id", userId)
+            .maybeSingle();
+
+          if (revErr || !rev) {
+            return {
+              result: {
+                error: "Revisión de escrito no encontrada o sin acceso autorizado.",
+              },
+              trace: { name, label, summary: "No encontrada", ok: false },
+            };
+          }
+
+          return {
+            result: {
+              mode: "single_review",
+              review: {
+                id: rev.id,
+                document_name: rev.document_name,
+                review_type: rev.review_type,
+                overall_status: rev.overall_status,
+                summary: rev.summary,
+                stats: rev.stats,
+                created_at: rev.created_at,
+                issues: Array.isArray(rev.issues) ? rev.issues.slice(0, 30) : [],
+              },
+              note: "Informe de solo lectura. No inventes citas ni afirmes errores confirmados cuando solo sean discrepancias pendientes de revisión profesional.",
+            },
+            trace: {
+              name,
+              label,
+              summary: `Informe de ${rev.document_name}`,
+              ok: true,
+            },
+          };
+        }
+
+        let targetMatterId = rawMatterId || null;
+        if (!targetMatterId && rawRef) {
+          const resolved = await resolveMatterId(
+            supabase,
+            userId,
+            undefined,
+            rawRef,
+            currentMatterId
+          );
+          targetMatterId = resolved?.id ?? null;
+        }
+
+        let revQuery = supabase
+          .from("document_reviews")
+          .select(
+            "id, document_id, matter_id, document_name, review_type, overall_status, summary, stats, issues, created_at"
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(10);
+
+        if (targetMatterId) revQuery = revQuery.eq("matter_id", targetMatterId);
+        if (rawDocId) revQuery = revQuery.eq("document_id", rawDocId);
+
+        const { data: revList, error: listErr } = await revQuery;
+        if (listErr) {
+          return {
+            result: {
+              error:
+                "No se pudieron consultar las revisiones (verifica que la migración 011_document_reviews.sql esté aplicada).",
+            },
+            trace: { name, label, summary: "Sin acceso a tabla", ok: false },
+          };
+        }
+
+        const items = (revList ?? []).map((r) => ({
+          id: r.id,
+          document_name: r.document_name,
+          review_type: r.review_type,
+          overall_status: r.overall_status,
+          summary: r.summary,
+          stats: r.stats,
+          created_at: r.created_at,
+          top_issues: Array.isArray(r.issues)
+            ? r.issues.slice(0, 6).map((i: Record<string, unknown>) => ({
+                id: i.id,
+                severity: i.severity,
+                category: i.category,
+                title: i.title,
+                page: i.page,
+                excerpt: i.excerpt,
+                source_reference: i.source_reference,
+                status: i.status,
+              }))
+            : [],
+        }));
+
+        return {
+          result: {
+            mode: "review_list",
+            count: items.length,
+            reviews: items,
+            note: "Herramienta de asistencia: recuerda siempre al abogado que debe verificar las fuentes y el contenido jurídico final.",
+          },
+          trace: {
+            name,
+            label,
+            summary: `${items.length} ${
+              items.length === 1 ? "revisión encontrada" : "revisiones encontradas"
+            }`,
             ok: true,
           },
         };
