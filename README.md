@@ -1,7 +1,7 @@
 # ⚖️ Lexora — CRM Jurídico Inteligente
 
 **Aplicación en producción:** https://lexora-delta-eight.vercel.app  
-**Healthcheck:** `/api/health` · **Stack:** Next.js 15 · React 19 · TypeScript · Supabase · Gemini API · **Tests:** 21 suites / 142 tests (Vitest)
+**Healthcheck:** `/api/health` · **Stack:** Next.js 15 · React 19 · TypeScript · Supabase · Gemini API · **Tests:** 23 suites / 168 tests (Vitest)
 
 Lexora es una aplicación web full-stack de gestión integral pensada para pequeños y medianos despachos de abogados. Centraliza en un único entorno la relación con clientes, el seguimiento de expedientes, la documentación, el cálculo de plazos procesales, la comunicación con el cliente y herramientas de inteligencia artificial adaptadas al trabajo jurídico diario.
 
@@ -57,7 +57,7 @@ Lexora resuelve esa fragmentación con una única fuente de verdad para el despa
 - **Base de datos, Auth y Storage:** Supabase (PostgreSQL con **Row Level Security** por `auth.uid()` y rol, Supabase Auth + Google OAuth, buckets privados `documents` y `avatars`, funciones RPC `SECURITY DEFINER`).
 - **IA solo en servidor:** SDK `@google/genai` (modelos **Gemini Flash / Flash-Lite** con autodescubrimiento y *fallback* automático entre modelos en `generateContentWithFallback`), invocada exclusivamente desde rutas `/api/*` para no exponer `GEMINI_API_KEY` al navegador.
 - **Reglas críticas deterministas:** el cálculo de días hábiles LEC, la validación de DNI/NIE/CIF, el cruce de conflictos, el semáforo de salud y las comprobaciones base del revisor se ejecutan en código TypeScript tipado y validado con **Zod**, nunca confiados al azar de un prompt.
-- **Testing:** **21 suites con 142 tests unitarios e integración en Vitest** cubriendo motor LEC, conflictos, escudo PII, semáforo de salud, revisor de escritos, plantillas, portal, CSV/vCard, `.ics`, i18n, prefijos telefónicos y validaciones de acceso/NIF.
+- **Testing:** **23 suites con 168 tests unitarios e integración en Vitest** cubriendo motor LEC, conflictos, escudo PII, semáforo de salud, revisor de escritos, seguridad (anti-SSRF, sanitización HTML, magic bytes, rate limiting), plantillas, portal, CSV/vCard, `.ics`, i18n, prefijos telefónicos y validaciones de acceso/NIF/plazos.
 
 ### 📂 Organización del repositorio
 
@@ -81,12 +81,13 @@ src/
 │   ├── documents/                # Extracción de texto (unpdf / mammoth), vista previa HTML y empaquetado ZIP
 │   ├── templates/                # Motor de variables, papel membretado y generación DOCX/PDF
 │   ├── i18n/                     # Proveedor de idioma y diccionario parcial ES / EN (UK)
+│   ├── security/                 # Defensas anti-SSRF/Open Redirect, magic bytes y rate limiting
 │   ├── supabase/                 # Clientes SSR/browser, caché de rol y middleware de aislamiento
-│   └── validation/               # Esquemas Zod, validación DNI/NIE/CIF y códigos de invitación
+│   └── validation/               # Esquemas Zod, validación DNI/NIE/CIF, plazos y códigos de invitación
 └── styles/design-tokens.css      # Tokens de diseño Graphite & Copper (Dark + Light WCAG 2.2 AA)
 
 supabase/
-├── migrations/                   # 001_initial_schema.sql .. 011_document_reviews.sql (tablas, RLS y RPCs)
+├── migrations/                   # 001_initial_schema.sql .. 012_security_hardening.sql (tablas, RLS endurecido y RPCs)
 └── seeds/                        # Scripts SQL idempotentes y PDFs ficticios para entorno de pruebas
 ```
 
@@ -120,13 +121,13 @@ supabase/
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `NEXT_PUBLIC_APP_URL` *(ej. `http://localhost:3000`)*
    - `GEMINI_API_KEY` *(solo servidor, necesaria para las funciones de IA; opcional: `GEMINI_MODEL`)*
-3. **Aplica el esquema en Supabase:** ejecuta en el **SQL Editor** de tu proyecto Supabase todas las migraciones en orden desde `supabase/migrations/001_initial_schema.sql` hasta `011_document_reviews.sql`.
+3. **Aplica el esquema en Supabase:** ejecuta en el **SQL Editor** de tu proyecto Supabase todas las migraciones en orden desde `supabase/migrations/001_initial_schema.sql` hasta `012_security_hardening.sql`.
 4. ***(Opcional)* Carga datos ficticios de demostración:** sigue las instrucciones de [supabase/seeds/README_SEED.md](supabase/seeds/README_SEED.md).
 5. **Arranca en desarrollo o verifica el proyecto:**
    ```bash
    npm run dev        # Servidor local en http://localhost:3000
    npm run typecheck  # Comprobación estricta de TypeScript
    npm run lint       # ESLint
-   npm test           # 21 suites / 142 tests en Vitest
+   npm test           # 23 suites / 168 tests en Vitest
    npm run build      # Build de producción
    ```
