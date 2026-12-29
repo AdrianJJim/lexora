@@ -24,6 +24,7 @@ import {
   Info,
   Loader2,
   MessageSquare,
+  RefreshCw,
   Scale,
   ShieldCheck,
   Sparkles,
@@ -61,7 +62,11 @@ import {
 } from "@/lib/crm/constants";
 import { Badge } from "@/components/ui/StatusBadge";
 import { DocumentReviewViewerPane } from "@/components/review/DocumentReviewViewerPane";
-import { DocumentReviewLexorDrawer } from "@/components/review/DocumentReviewLexorDrawer";
+import {
+  DocumentReviewLexorDrawer,
+  FormattedAiText,
+  type LexorExplanationExchange,
+} from "@/components/review/DocumentReviewLexorDrawer";
 import { DocumentReviewExportModal } from "@/components/review/DocumentReviewExportModal";
 
 export interface ReviewableDocumentOption {
@@ -208,7 +213,24 @@ export function DocumentReviewerWorkspace({
     Record<string, { rationale: string; caution: string }>
   >({});
   const [copiedIssueId, setCopiedIssueId] = useState<string | null>(null);
+  const [copiedExplanationIssueId, setCopiedExplanationIssueId] = useState<
+    string | null
+  >(null);
   const [issueActionError, setIssueActionError] = useState<string | null>(null);
+
+  // Explicaciones IA en línea por incidencia
+  const [explainingIssueId, setExplainingIssueId] = useState<string | null>(
+    null
+  );
+  const [issueExplanations, setIssueExplanations] = useState<
+    Record<string, LexorExplanationExchange>
+  >({});
+  const [openExplanations, setOpenExplanations] = useState<
+    Record<string, boolean>
+  >({});
+  const [issueExplanationErrors, setIssueExplanationErrors] = useState<
+    Record<string, string | null>
+  >({});
 
   // Lexor IA y exportación DOCX
   const [lexorOpen, setLexorOpen] = useState(false);
@@ -216,9 +238,7 @@ export function DocumentReviewerWorkspace({
     null
   );
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const [mobilePane, setMobilePane] = useState<
-    "document" | "issues" | "lexor"
-  >("issues");
+  const [mobilePane, setMobilePane] = useState<"document" | "issues">("issues");
 
   // Comparador de revisiones
   const [compareMode, setCompareMode] = useState(false);
@@ -484,11 +504,16 @@ export function DocumentReviewerWorkspace({
       );
       setSelectedIssueId(data.review.issues[0]?.id ?? null);
       setIssueFilter("all");
+      setIssueExplanations({});
+      setOpenExplanations({});
+      setIssueExplanationErrors({});
+      setExplainingIssueId(null);
       setReviewsHistory((prev) => [
         data.review!,
         ...prev.filter((r) => r.id !== data.review!.id),
       ]);
       setLexorOpen(false);
+      setLexorFocusedIssueId(null);
       router.refresh();
     } catch {
       setRunError(
@@ -530,7 +555,12 @@ export function DocumentReviewerWorkspace({
       );
       setSelectedIssueId(data.review.issues[0]?.id ?? null);
       setIssueFilter("all");
+      setIssueExplanations({});
+      setOpenExplanations({});
+      setIssueExplanationErrors({});
+      setExplainingIssueId(null);
       setLexorOpen(false);
+      setLexorFocusedIssueId(null);
       if (data.relatedReviews && data.relatedReviews.length > 0) {
         setReviewsHistory((prev) => {
           const map = new Map(prev.map((r) => [r.id, r]));
@@ -649,6 +679,84 @@ export function DocumentReviewerWorkspace({
     }
   }
 
+  async function handleCopyExplanation(issueId: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedExplanationIssueId(issueId);
+      setTimeout(() => {
+        setCopiedExplanationIssueId((cur) => (cur === issueId ? null : cur));
+      }, 1800);
+    } catch {
+      setIssueActionError("No se pudo copiar la explicación al portapapeles.");
+    }
+  }
+
+  async function handleExplainIssue(
+    issue: DocumentReviewIssue,
+    options?: { force?: boolean }
+  ) {
+    if (!activeReview) return;
+    const force = Boolean(options?.force);
+    const existing = issueExplanations[issue.id];
+
+    // Si ya existe explicación y no se pidió regenerar, alternar su visibilidad
+    if (existing && !force) {
+      setOpenExplanations((prev) => ({
+        ...prev,
+        [issue.id]: !prev[issue.id],
+      }));
+      return;
+    }
+
+    if (explainingIssueId) return;
+
+    const question = `Explica de forma clara y práctica por qué se ha señalado esta incidencia («${issue.title}»), cuál es su impacto en el escrito y cómo conviene resolverla.`;
+
+    setExplainingIssueId(issue.id);
+    setOpenExplanations((prev) => ({ ...prev, [issue.id]: true }));
+    setIssueExplanationErrors((prev) => ({ ...prev, [issue.id]: null }));
+
+    try {
+      const res = await fetch(
+        `/api/reviews/${encodeURIComponent(activeReview.id)}/ask`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question,
+            issueId: issue.id,
+            history: [],
+            saveToLexorHistory: false,
+          }),
+        }
+      );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        answer?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.answer) {
+        setIssueExplanationErrors((prev) => ({
+          ...prev,
+          [issue.id]:
+            data.error ?? "No se pudo generar la explicación de Lexor IA.",
+        }));
+        return;
+      }
+      setIssueExplanations((prev) => ({
+        ...prev,
+        [issue.id]: { question, answer: data.answer! },
+      }));
+    } catch {
+      setIssueExplanationErrors((prev) => ({
+        ...prev,
+        [issue.id]: "Error de conexión al solicitar explicación a Lexor IA.",
+      }));
+    } finally {
+      setExplainingIssueId(null);
+    }
+  }
+
   function navigateIssue(delta: -1 | 1) {
     if (filteredIssues.length === 0) return;
     const nextIdx =
@@ -732,7 +840,6 @@ export function DocumentReviewerWorkspace({
               onClick={() => {
                 setLexorFocusedIssueId(selectedIssue?.id ?? null);
                 setLexorOpen((prev) => !prev);
-                setMobilePane("lexor");
               }}
               className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-md)] border px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] ${
                 lexorOpen
@@ -790,11 +897,11 @@ export function DocumentReviewerWorkspace({
           <button
             type="button"
             onClick={() => {
+              setLexorFocusedIssueId(selectedIssue?.id ?? null);
               setLexorOpen(true);
-              setMobilePane("lexor");
             }}
             className={`rounded-[var(--dd-radius-sm)] py-2 text-xs font-semibold min-h-[40px] ${
-              mobilePane === "lexor"
+              lexorOpen
                 ? "bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
                 : "text-[var(--dd-text-secondary)]"
             }`}
@@ -830,41 +937,14 @@ export function DocumentReviewerWorkspace({
             />
           </div>
 
-          {/* ZONA DERECHA: Panel de revisión o Drawer Lexor IA */}
+          {/* ZONA DERECHA: Panel de revisión */}
           <div
             className={`lg:col-span-6 space-y-4 ${
               mobilePane === "document" ? "hidden lg:block" : "block"
             }`}
           >
-            {/* Panel Lexor IA embebido cuando está abierto */}
-            {lexorOpen && (
-              <div
-                className={`${
-                  mobilePane === "lexor" ? "h-[72dvh]" : "h-[460px]"
-                } lg:block`}
-              >
-                <DocumentReviewLexorDrawer
-                  reviewId={activeReview.id}
-                  documentName={activeReview.document_name}
-                  focusedIssue={
-                    activeIssues.find((i) => i.id === lexorFocusedIssueId) ??
-                    null
-                  }
-                  onClearFocus={() => setLexorFocusedIssueId(null)}
-                  onClose={() => {
-                    setLexorOpen(false);
-                    setMobilePane("issues");
-                  }}
-                />
-              </div>
-            )}
-
             {/* Resumen + Filtros + Incidencias */}
-            <div
-              className={`space-y-4 ${
-                mobilePane === "lexor" ? "hidden lg:block" : "block"
-              }`}
-            >
+            <div className="space-y-4">
               {/* Tarjeta de resumen */}
               <div className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-4">
                 <div className="grid grid-cols-3 gap-2.5">
@@ -1059,6 +1139,16 @@ export function DocumentReviewerWorkspace({
                           const rationaleInfo = correctionRationales[issue.id];
                           const isCorrecting = correctingIssueId === issue.id;
                           const isUpdating = updatingIssueId === issue.id;
+                          const isExplaining = explainingIssueId === issue.id;
+                          const explanationEntry = issueExplanations[issue.id];
+                          const explanationError =
+                            issueExplanationErrors[issue.id];
+                          const isExplanationOpen = Boolean(
+                            openExplanations[issue.id] &&
+                              (isExplaining ||
+                                explanationEntry ||
+                                explanationError)
+                          );
 
                           return (
                             <article
@@ -1281,6 +1371,133 @@ export function DocumentReviewerWorkspace({
                                     </div>
                                   )}
 
+                                  {/* Explicación IA en línea */}
+                                  {isExplanationOpen && (
+                                    <div
+                                      aria-live="polite"
+                                      className="rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-3.5 space-y-2.5"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dd-text-primary)]">
+                                          <Sparkles className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                                          <span>Explicación de Lexor IA</span>
+                                        </span>
+                                        <div className="flex items-center gap-2">
+                                          {explanationEntry && !isExplaining && (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  void handleCopyExplanation(
+                                                    issue.id,
+                                                    explanationEntry.answer
+                                                  )
+                                                }
+                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dd-text-secondary)] transition-colors hover:text-[var(--dd-primary)]"
+                                              >
+                                                {copiedExplanationIssueId ===
+                                                issue.id ? (
+                                                  <>
+                                                    <Check className="h-3 w-3 text-[var(--dd-success)]" />
+                                                    <span>Copiado</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Copy className="h-3 w-3" />
+                                                    <span>Copiar</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={Boolean(
+                                                  explainingIssueId
+                                                )}
+                                                onClick={() =>
+                                                  void handleExplainIssue(
+                                                    issue,
+                                                    { force: true }
+                                                  )
+                                                }
+                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dd-text-secondary)] transition-colors hover:text-[var(--dd-text-primary)] disabled:opacity-50"
+                                              >
+                                                <RefreshCw className="h-3 w-3" />
+                                                <span>Regenerar</span>
+                                              </button>
+                                            </>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setOpenExplanations((prev) => ({
+                                                ...prev,
+                                                [issue.id]: false,
+                                              }))
+                                            }
+                                            aria-label="Ocultar explicación de Lexor IA"
+                                            className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--dd-radius-sm)] text-[var(--dd-text-muted)] transition-colors hover:bg-[var(--dd-surface-hover)] hover:text-[var(--dd-text-primary)]"
+                                          >
+                                            <X className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      {isExplaining ? (
+                                        <div className="flex items-center gap-2 py-1 text-xs text-[var(--dd-text-secondary)]">
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
+                                          <span>
+                                            Analizando el fragmento y las fuentes del expediente…
+                                          </span>
+                                        </div>
+                                      ) : explanationError ? (
+                                        <div
+                                          role="alert"
+                                          className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--dd-radius-sm)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3 py-2 text-xs text-[var(--dd-danger)]"
+                                        >
+                                          <span className="flex items-center gap-1.5">
+                                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                            <span>{explanationError}</span>
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleExplainIssue(issue, {
+                                                force: true,
+                                              })
+                                            }
+                                            className="rounded-[var(--dd-radius-sm)] border border-[var(--dd-danger-border)] bg-[var(--dd-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dd-danger)] hover:bg-[var(--dd-surface-hover)]"
+                                          >
+                                            Reintentar
+                                          </button>
+                                        </div>
+                                      ) : explanationEntry ? (
+                                        <>
+                                          <FormattedAiText
+                                            text={explanationEntry.answer}
+                                          />
+                                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--dd-border-subtle)] pt-2.5">
+                                            <span className="text-[11px] text-[var(--dd-text-muted)]">
+                                              ¿Necesitas profundizar o pedir otra redacción?
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setLexorFocusedIssueId(issue.id);
+                                                setLexorOpen(true);
+                                              }}
+                                              className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-primary-border)] hover:bg-[var(--dd-surface-hover)]"
+                                            >
+                                              <MessageSquare className="h-3 w-3 text-[var(--dd-primary)]" />
+                                              <span>
+                                                Seguir preguntando a Lexor IA
+                                              </span>
+                                            </button>
+                                          </div>
+                                        </>
+                                      ) : null}
+                                    </div>
+                                  )}
+
                                   {/* Barra de acciones de la incidencia */}
                                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--dd-border-subtle)]">
                                     <button
@@ -1301,15 +1518,35 @@ export function DocumentReviewerWorkspace({
 
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setLexorFocusedIssueId(issue.id);
-                                        setLexorOpen(true);
-                                        setMobilePane("lexor");
-                                      }}
-                                      className="inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)] min-h-[34px]"
+                                      disabled={
+                                        Boolean(explainingIssueId) &&
+                                        !explanationEntry
+                                      }
+                                      aria-expanded={isExplanationOpen}
+                                      onClick={() =>
+                                        void handleExplainIssue(issue)
+                                      }
+                                      className={`inline-flex items-center gap-1.5 rounded-[var(--dd-radius-sm)] border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 min-h-[34px] ${
+                                        isExplanationOpen && explanationEntry
+                                          ? "border-[var(--dd-primary-border)] bg-[var(--dd-primary-soft)] text-[var(--dd-primary-text-on-soft)]"
+                                          : "border-[var(--dd-border)] bg-[var(--dd-surface)] text-[var(--dd-text-primary)] hover:bg-[var(--dd-surface-hover)]"
+                                      }`}
                                     >
-                                      <MessageSquare className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
-                                      <span>Explicación IA</span>
+                                      {isExplaining ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--dd-primary)]" />
+                                      ) : (
+                                        <MessageSquare className="h-3.5 w-3.5 text-[var(--dd-primary)]" />
+                                      )}
+                                      <span>
+                                        {isExplaining
+                                          ? "Explicando…"
+                                          : isExplanationOpen &&
+                                            explanationEntry
+                                          ? "Ocultar explicación"
+                                          : explanationEntry
+                                          ? "Ver explicación IA"
+                                          : "Explicación IA"}
+                                      </span>
                                     </button>
 
                                     <button
@@ -1379,6 +1616,23 @@ export function DocumentReviewerWorkspace({
             </div>
           </div>
         </div>
+
+        <DocumentReviewLexorDrawer
+          key={activeReview.id}
+          open={lexorOpen}
+          reviewId={activeReview.id}
+          documentName={activeReview.document_name}
+          focusedIssue={
+            activeIssues.find((i) => i.id === lexorFocusedIssueId) ?? null
+          }
+          initialExchange={
+            lexorFocusedIssueId
+              ? issueExplanations[lexorFocusedIssueId] ?? null
+              : null
+          }
+          onClearFocus={() => setLexorFocusedIssueId(null)}
+          onClose={() => setLexorOpen(false)}
+        />
 
         <DocumentReviewExportModal
           open={exportModalOpen}
