@@ -30,12 +30,16 @@ import { syncMatterPartiesToContacts } from "./contacts";
 import type {
   ContactType,
   EngagementStatus,
+  Matter,
   MatterAccessLevel,
   MatterFinanceEntry,
   MatterPartyRole,
   MatterStatus,
 } from "@/types/database";
-import { computeEntryEffectiveAmount } from "@/lib/legal/matter-tools";
+import {
+  computeEntryEffectiveAmount,
+  resolveMatterDefaultHourlyRate,
+} from "@/lib/legal/matter-tools";
 
 const MISSING_006_MSG =
   "Ejecuta primero la migración supabase/migrations/006_matters_complete.sql en Supabase SQL Editor para habilitar esta función.";
@@ -1496,11 +1500,9 @@ export async function billPendingMatterEntriesAction(
   const rate =
     defaultHourlyRate > 0
       ? defaultHourlyRate
-      : (matterRow as { fee_type?: string; fee_amount?: number | null } | null)
-          ?.fee_type === "horas" &&
-        Number((matterRow as { fee_amount?: number | null })?.fee_amount ?? 0) > 0
-      ? Number((matterRow as { fee_amount?: number | null }).fee_amount)
-      : 0;
+      : resolveMatterDefaultHourlyRate(
+          matterRow as Pick<Matter, "fee_type" | "fee_amount"> | null
+        );
 
   const year = new Date().getFullYear();
   const invoiceRef = `BORR-${year}-${String(Date.now()).slice(-4)}`;

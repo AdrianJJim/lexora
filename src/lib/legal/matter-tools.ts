@@ -25,6 +25,21 @@ export interface MatterEconomySummary {
   pendingCount: number;
 }
 
+export const DEFAULT_HOURLY_RATE_EUR = 120;
+
+export function resolveMatterDefaultHourlyRate(
+  matter?: Pick<Matter, "fee_type" | "fee_amount"> | null
+): number {
+  if (
+    matter?.fee_type === "horas" &&
+    matter.fee_amount &&
+    Number(matter.fee_amount) > 0
+  ) {
+    return Number(matter.fee_amount);
+  }
+  return DEFAULT_HOURLY_RATE_EUR;
+}
+
 export function computeEntryEffectiveAmount(
   entry: MatterFinanceEntry,
   fallbackHourlyRate = 0
@@ -40,12 +55,13 @@ export function computeEntryEffectiveAmount(
 
 export function summarizeMatterEconomy(
   entries: MatterFinanceEntry[],
-  matter?: Pick<Matter, "budgeted_hours" | "fee_type" | "fee_amount"> | null
+  matter?: Pick<Matter, "budgeted_hours" | "fee_type" | "fee_amount"> | null,
+  fallbackHourlyRate?: number
 ): MatterEconomySummary {
   const fallbackRate =
-    matter?.fee_type === "horas" && matter.fee_amount && matter.fee_amount > 0
-      ? Number(matter.fee_amount)
-      : 0;
+    typeof fallbackHourlyRate === "number" && Number.isFinite(fallbackHourlyRate)
+      ? Math.max(0, fallbackHourlyRate)
+      : resolveMatterDefaultHourlyRate(matter);
 
   let totalMinutes = 0;
   let unbilledHoursAmount = 0;

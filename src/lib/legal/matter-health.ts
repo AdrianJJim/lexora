@@ -600,9 +600,14 @@ function buildDeterministicSummary(
     }
     if (top.kind === "urgent_deadline") {
       const wd = top.workingDaysRemaining ?? 0;
+      const cal = top.calendarDaysDelta ?? 0;
       const whenText =
         wd <= 0
-          ? "vence hoy"
+          ? cal <= 0
+            ? "vence hoy"
+            : cal === 1
+            ? "vence mañana sin días hábiles previos"
+            : `vence en ${cal} días naturales sin días hábiles previos`
           : wd === 1
           ? "vence el próximo día hábil"
           : `vence en ${wd} días hábiles`;
@@ -919,7 +924,11 @@ export function evaluateMatterHealth(
     } else if (workingDays <= thresholds.urgentDeadlineWorkingDays) {
       const whenLabel =
         workingDays === 0
-          ? "vence hoy"
+          ? calendarDelta <= 0
+            ? "vence hoy"
+            : calendarDelta === 1
+            ? "vence mañana (sin días hábiles previos)"
+            : `vence en ${calendarDelta} días naturales (sin días hábiles previos)`
           : workingDays === 1
           ? "vence el próximo día hábil"
           : `vence en ${workingDays} días hábiles`;

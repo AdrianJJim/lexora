@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { AlertCircle, Loader2, Plus, Save, Tag, Trash2, X } from "lucide-react";
 import { SlideOver } from "@/components/ui/SlideOver";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -58,6 +64,13 @@ export function ClientFormDrawer({
   const [loading, setLoading] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -198,6 +211,7 @@ export function ClientFormDrawer({
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {error && (
           <div
+            ref={errorRef}
             role="alert"
             className="flex items-start gap-2.5 rounded-[var(--dd-radius-md)] border border-[var(--dd-danger-border)] bg-[var(--dd-danger-soft)] px-3.5 py-3 text-sm text-[var(--dd-danger)]"
           >

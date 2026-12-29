@@ -568,4 +568,27 @@ describe("Salud de los expedientes — motor determinista", () => {
       "m-green",
     ]);
   });
+
+  it("15. No etiqueta como 'vence hoy' un plazo futuro con 0 días hábiles durante periodo inhábil navideño", () => {
+    const diagnosis = evaluateMatterHealth({
+      matter: makeMatter(),
+      deadlines: [
+        makeDeadline({
+          due_date: "2027-01-01",
+          grace_date: "2027-01-07",
+        }),
+      ],
+      activities: [makeActivity({ occurred_at: "2026-12-28T10:00:00Z" })],
+      options: { ownerUserId: FIRM_A, todayIso: "2026-12-29" },
+    });
+
+    expect(diagnosis!.status).toBe("red");
+    expect(diagnosis!.issues[0].kind).toBe("urgent_deadline");
+    expect(diagnosis!.issues[0].workingDaysRemaining).toBe(0);
+    expect(diagnosis!.issues[0].detail).not.toContain("vence hoy");
+    expect(diagnosis!.issues[0].detail).toContain(
+      "vence en 3 días naturales (sin días hábiles previos)"
+    );
+    expect(diagnosis!.summary).not.toContain("vence hoy");
+  });
 });

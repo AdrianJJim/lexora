@@ -548,9 +548,12 @@ export function MatterDetailView({
                   <span>
                     {matter.court || "Órgano sin indicar"}
                     {matter.case_number && (
-                      <strong className="ml-1.5 font-mono text-[var(--dd-text-primary)] tabular-nums">
-                        · Autos {matter.case_number}
-                      </strong>
+                      <>
+                        {" "}
+                        <strong className="ml-1 font-mono text-[var(--dd-text-primary)] tabular-nums">
+                          · Autos {matter.case_number}
+                        </strong>
+                      </>
                     )}
                   </span>
                 </span>

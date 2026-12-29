@@ -44,6 +44,7 @@ import type {
   ClientMessage,
   DocumentRecord,
   Matter,
+  MatterCustomFieldDefinition,
   MessageChannel,
 } from "@/types/database";
 import {
@@ -94,6 +95,7 @@ interface ClientDetailViewProps {
   documents: DocumentRecord[];
   messages?: ClientMessage[];
   customFieldDefs?: ClientCustomFieldDefinition[];
+  matterCustomFieldDefs?: MatterCustomFieldDefinition[];
 }
 
 export function ClientDetailView({
@@ -102,6 +104,7 @@ export function ClientDetailView({
   documents,
   messages = [],
   customFieldDefs = [],
+  matterCustomFieldDefs = [],
 }: ClientDetailViewProps) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -152,6 +155,11 @@ export function ClientDetailView({
   useEffect(() => {
     setTagsList(client.tags ?? []);
   }, [client.tags]);
+
+  useEffect(() => {
+    const nextEmail = client.portal_email || client.email || "";
+    setPortalEmailInput((prev) => (prev.trim() ? prev : nextEmail));
+  }, [client.portal_email, client.email]);
 
   const unreadCount = messages.filter((m) => !m.read_by_lawyer).length;
 
@@ -1285,6 +1293,7 @@ export function ClientDetailView({
         open={newMatterOpen}
         clients={[{ id: client.id, full_name: client.full_name }]}
         defaultClientId={client.id}
+        customFieldDefs={matterCustomFieldDefs}
         onClose={() => setNewMatterOpen(false)}
         onSaved={(matterId) => {
           if (matterId) {

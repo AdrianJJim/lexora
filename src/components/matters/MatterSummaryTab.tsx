@@ -939,9 +939,13 @@ export function MatterSummaryTab({
               <p className="text-sm text-[var(--dd-text-secondary)]">
                 {currentInstance?.court || matter.court || "Órgano sin indicar"}
                 {(currentInstance?.case_number || matter.case_number) && (
-                  <span className="ml-2 font-mono text-xs text-[var(--dd-text-primary)] tabular-nums">
-                    · Autos {currentInstance?.case_number || matter.case_number}
-                  </span>
+                  <>
+                    {" "}
+                    <span className="ml-1 font-mono text-xs text-[var(--dd-text-primary)] tabular-nums">
+                      · Autos{" "}
+                      {currentInstance?.case_number || matter.case_number}
+                    </span>
+                  </>
                 )}
               </p>
             </div>

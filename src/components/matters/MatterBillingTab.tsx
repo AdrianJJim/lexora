@@ -27,6 +27,7 @@ import {
 import {
   computeEntryEffectiveAmount,
   downloadWordCompatibleDoc,
+  resolveMatterDefaultHourlyRate,
   summarizeMatterEconomy,
 } from "@/lib/legal/matter-tools";
 import { Badge } from "@/components/ui/StatusBadge";
@@ -57,10 +58,7 @@ export function MatterBillingTab({
   entries,
 }: MatterBillingTabProps) {
   const router = useRouter();
-  const defaultRate =
-    matter.fee_type === "horas" && matter.fee_amount && matter.fee_amount > 0
-      ? String(matter.fee_amount)
-      : "120";
+  const defaultRate = String(resolveMatterDefaultHourlyRate(matter));
 
   const [entryType, setEntryType] = useState<MatterFinanceEntryType>("tiempo");
   const [concept, setConcept] = useState("");
@@ -87,9 +85,11 @@ export function MatterBillingTab({
     subtotalEur: number;
   } | null>(null);
 
+  const effectiveHourlyRate = Math.max(0, Number(hourlyRate) || 0);
+
   const economy = useMemo(
-    () => summarizeMatterEconomy(entries, matter),
-    [entries, matter]
+    () => summarizeMatterEconomy(entries, matter, effectiveHourlyRate),
+    [entries, matter, effectiveHourlyRate]
   );
 
   const visibleEntries = useMemo(

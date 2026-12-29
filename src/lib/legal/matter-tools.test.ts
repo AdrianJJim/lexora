@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeEntryEffectiveAmount,
+  DEFAULT_HOURLY_RATE_EUR,
   detectMatterCleanupAndDuplicates,
   generateEngagementLetter,
   generateProceduralTemplate,
@@ -147,6 +149,53 @@ describe("Matter economy summary", () => {
     expect(summary.billedTotalAmount).toBe(120);
     expect(summary.retainersTotalAmount).toBe(900);
     expect(summary.pendingCount).toBe(2);
+  });
+
+  it("keeps KPI totals aligned with row amounts for fixed-fee matters with activity time entries", () => {
+    const fixedFeeMatter: Matter = {
+      ...BASE_MATTER,
+      fee_type: "fijo",
+      fee_amount: 1800,
+    };
+    const activityTimeEntry: MatterFinanceEntry = {
+      id: "e-act-1",
+      user_id: "u1",
+      matter_id: fixedFeeMatter.id,
+      activity_id: "act-1",
+      entry_type: "tiempo",
+      concept: "Presentación de demanda por LexNET",
+      entry_date: "2026-12-29",
+      minutes: 90,
+      hourly_rate: 0,
+      amount: 0,
+      billable: true,
+      billed: false,
+      invoice_ref: "",
+      created_at: "2026-12-29T12:00:00.000Z",
+    };
+
+    const defaultSummary = summarizeMatterEconomy([activityTimeEntry], fixedFeeMatter);
+    const defaultRowAmount = computeEntryEffectiveAmount(
+      activityTimeEntry,
+      DEFAULT_HOURLY_RATE_EUR
+    );
+    expect(defaultRowAmount).toBe(180);
+    expect(defaultSummary.unbilledTotalAmount).toBe(defaultRowAmount);
+    expect(defaultSummary.pendingCount).toBe(1);
+
+    const customRateSummary = summarizeMatterEconomy(
+      [activityTimeEntry],
+      fixedFeeMatter,
+      150
+    );
+    expect(customRateSummary.unbilledTotalAmount).toBe(225);
+
+    const zeroRateSummary = summarizeMatterEconomy(
+      [activityTimeEntry],
+      fixedFeeMatter,
+      0
+    );
+    expect(zeroRateSummary.unbilledTotalAmount).toBe(0);
   });
 });
 

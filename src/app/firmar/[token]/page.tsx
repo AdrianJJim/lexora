@@ -13,7 +13,7 @@ import type { SignatureDocType } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Firma electrónica de documento · Lexora",
+  title: "Firma electrónica de documento",
 };
 
 export default async function PublicSignaturePage({
