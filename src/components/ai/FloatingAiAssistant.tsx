@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { SimpleMarkdown } from "@/components/ui/SimpleMarkdown";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import type {
   AssistantNavigationTarget,
@@ -283,13 +284,17 @@ export function FloatingAiAssistant() {
                     )}
                     <div className="flex flex-col gap-1 min-w-0">
                       <div
-                        className={`rounded-[var(--dd-radius-lg)] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                        className={`rounded-[var(--dd-radius-lg)] px-3 py-2 text-xs leading-relaxed break-words ${
                           m.role === "user"
-                            ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
+                            ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium whitespace-pre-wrap"
                             : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
                         }`}
                       >
-                        {m.content}
+                        {m.role === "user" ? (
+                          m.content
+                        ) : (
+                          <SimpleMarkdown content={m.content} />
+                        )}
                       </div>
                       {m.navigateTo && (
                         <Link

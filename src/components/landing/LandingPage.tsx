@@ -98,13 +98,13 @@ export function LandingPage({
     <div className="min-h-dvh bg-[var(--dd-bg)] text-[var(--dd-text-primary)] flex flex-col">
       {/* Navegación pública */}
       <header className="sticky top-0 z-[var(--dd-z-topbar)] border-b border-[var(--dd-border)] bg-[var(--dd-surface)]">
-        <div className="mx-auto flex h-[var(--dd-topbar-height)] w-full max-w-[var(--dd-content-max-width)] items-center justify-between gap-3 sm:gap-6 px-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-[var(--dd-topbar-height)] w-full max-w-[var(--dd-content-max-width)] items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 lg:px-8">
           <Link
             href="/"
             aria-label="Inicio de Lexora"
             className="shrink-0"
           >
-            <LexoraLogo />
+            <LexoraLogo hideSubtitleOnMobile />
           </Link>
 
           <nav
@@ -131,12 +131,12 @@ export function LandingPage({
             </a>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:gap-4">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-4">
             <LanguageToggle compact />
             <ThemeToggle compact />
             <Link
               href={isAuthenticated ? authenticatedHref : "/login"}
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface)] px-2 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--dd-text-primary)] transition-colors hover:border-[var(--dd-border-strong)] hover:bg-[var(--dd-surface-hover)] min-h-[38px]"
             >
               {isAuthenticated ? (
                 <>
@@ -152,7 +152,7 @@ export function LandingPage({
             <button
               type="button"
               onClick={() => setCallModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--dd-radius-md)] bg-[var(--dd-primary)] px-2 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--dd-text-on-primary)] transition-colors hover:bg-[var(--dd-primary-hover)] min-h-[38px]"
             >
               <PhoneCall className="h-3.5 w-3.5 hidden sm:inline shrink-0" aria-hidden="true" />
               <span className="sm:hidden">Llamada</span>

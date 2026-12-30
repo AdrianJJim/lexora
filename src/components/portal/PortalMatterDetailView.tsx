@@ -441,7 +441,9 @@ export function PortalMatterDetailView({
                         </div>
                       </div>
 
-                      {!isDone && (
+                      {isDone ? (
+                        <Badge tone="success">Completado</Badge>
+                      ) : (
                         <Badge
                           tone={
                             delta <= 0

@@ -217,13 +217,17 @@ export function PortalSignaturesView({
         )}
       </section>
 
-      {/* Modal Revisar y firmar */}
+      {/* Modal Revisar y firmar / Ver documento firmado */}
       {selected && (
         <div
           className="fixed inset-0 z-[var(--dd-z-modal)] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Revisar y firmar documento"
+          aria-label={
+            selected.status === "firmado"
+              ? "Documento firmado"
+              : "Revisar y firmar documento"
+          }
         >
           <div
             className="fixed inset-0 bg-[var(--dd-surface-overlay)]"
@@ -235,7 +239,9 @@ export function PortalSignaturesView({
               <div className="flex items-center gap-2">
                 <FileSignature className="h-4 w-4 text-[var(--dd-primary)]" />
                 <span className="text-sm font-semibold text-[var(--dd-text-primary)]">
-                  Revisar y firmar documento
+                  {selected.status === "firmado"
+                    ? "Documento firmado"
+                    : "Revisar y firmar documento"}
                 </span>
               </div>
               <button

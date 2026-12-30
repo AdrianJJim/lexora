@@ -1716,9 +1716,9 @@ export function DocumentReviewerWorkspace({
 
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Columna izquierda: Selección de documento + Fuentes + Configuración */}
-        <div className="space-y-5 xl:col-span-7">
+        <div className="min-w-0 space-y-5 xl:col-span-7">
           {/* Paso 1: Documento a revisar */}
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-4">
+          <section className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[var(--dd-text-primary)]">
@@ -1748,7 +1748,7 @@ export function DocumentReviewerWorkspace({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label
                   htmlFor="rev-matter-filter"
                   className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -1768,7 +1768,7 @@ export function DocumentReviewerWorkspace({
                       setSelectedDocumentId(first?.id ?? "");
                     }
                   }}
-                  className="w-full rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
+                  className="w-full max-w-full min-w-0 rounded-[var(--dd-radius-md)] border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] px-3 py-2 text-xs font-medium text-[var(--dd-text-primary)] focus:border-[var(--dd-primary)] focus:outline-none min-h-[40px]"
                 >
                   <option value="">
                     Todos los documentos (o revisión individual)
@@ -1781,7 +1781,7 @@ export function DocumentReviewerWorkspace({
                 </select>
               </div>
 
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label
                   htmlFor="rev-doc-search"
                   className="block text-xs font-medium text-[var(--dd-text-secondary)]"
@@ -2055,8 +2055,8 @@ export function DocumentReviewerWorkspace({
         </div>
 
         {/* Columna derecha: Historial de revisiones y comparador */}
-        <div className="space-y-4 xl:col-span-5">
-          <section className="rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-5 space-y-4">
+        <div className="min-w-0 space-y-4 xl:col-span-5">
+          <section className="min-w-0 rounded-[var(--dd-radius-lg)] border border-[var(--dd-border)] bg-[var(--dd-surface)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-[var(--dd-primary)]" />

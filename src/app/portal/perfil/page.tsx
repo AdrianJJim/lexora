@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentUser } from "@/lib/supabase/auth-cache";
 import { ProfileSettings } from "@/components/profile/ProfileSettings";
 import { PortalDeleteAccessCard } from "@/components/portal/PortalDeleteAccessCard";
@@ -16,7 +17,10 @@ export default async function PortalPerfilPage() {
     redirect("/login?tipo=cliente");
   }
 
-  const profile = await getCurrentProfile();
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createServerSupabaseClient(),
+  ]);
 
   const fallbackFull =
     profile?.full_name ||
@@ -36,11 +40,25 @@ export default async function PortalPerfilPage() {
       ? user.user_metadata.last_name
       : parts.slice(1).join(" "));
 
-  const firmName =
+  let firmName =
     profile?.firm_name ||
     (typeof user.user_metadata?.firm_name === "string"
       ? user.user_metadata.firm_name
       : "Despacho Jurídico");
+
+  try {
+    const { data: firmInfo } = await supabase.rpc(
+      "get_client_portal_firm_info"
+    );
+    if (firmInfo && typeof firmInfo === "object") {
+      const info = firmInfo as { firm_name?: string };
+      if (typeof info.firm_name === "string" && info.firm_name.trim()) {
+        firmName = info.firm_name.trim();
+      }
+    }
+  } catch {
+    // Fallback silencioso
+  }
 
   const avatarUrl =
     profile?.avatar_url ||

@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LexorAvatar } from "@/components/ai/LexorAvatar";
+import { SimpleMarkdown } from "@/components/ui/SimpleMarkdown";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import {
   PORTAL_ASSISTANT_DISCLAIMER,
@@ -433,13 +434,17 @@ export function PortalAssistantView({
                         )}
                         <div className="flex flex-col gap-1.5 min-w-0">
                           <div
-                            className={`rounded-[var(--dd-radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                            className={`rounded-[var(--dd-radius-lg)] px-4 py-3 text-sm leading-relaxed break-words ${
                               isUser
-                                ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium"
+                                ? "bg-[var(--dd-primary)] text-[var(--dd-text-on-primary)] font-medium whitespace-pre-wrap"
                                 : "border border-[var(--dd-border)] bg-[var(--dd-surface-raised)] text-[var(--dd-text-primary)]"
                             }`}
                           >
-                            {msg.content}
+                            {isUser ? (
+                              msg.content
+                            ) : (
+                              <SimpleMarkdown content={msg.content} />
+                            )}
                           </div>
                         </div>
                       </div>
